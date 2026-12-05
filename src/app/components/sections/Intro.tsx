@@ -114,8 +114,9 @@ export default function Intro() {
           <p className="max-w-[54ch] text-[16px] leading-[1.75] text-[var(--text-muted)]">
             Outside work I build tools for problems I hit myself. Upflow2x
             exists because every interpolator I tried smeared the held frames
-            in my anime edits. On EternalMonitor, the iPad second-screen app, I
-            own AMD GPU support, from the AMF encoder to the software fallback.
+            in my anime edits. I co-founded EternalMonitor, the free app that
+            turns an iPad into a second screen for Windows. I own its Windows
+            display-driver setup and AMD video encoding.
           </p>
         </motion.div>
 

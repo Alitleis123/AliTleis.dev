@@ -111,7 +111,7 @@ export const timeline: TimelineEntry[] = [
     bullets: [
       "Wrote the technical proposal, then built and shipped the service to production, with Java and Spring Boot APIs and Python and FastAPI services.",
       "Retrieval combines Solr keyword and vector search, then reranks the candidates with Sentence Transformers before the model sees them. That cut query latency 70% and model tokens per request 40%.",
-      "Search results and generated answers keep the source documents' access controls. Retrieval is permission-aware and tied to the lab's existing identity services.",
+      "Used the lab's identity service to restrict search results and AI answers to documents each employee had permission to read.",
       "Norconex ingests content incrementally from SharePoint, internal documentation and the Laboratory's web properties, including pages behind authentication and pages rendered with JavaScript.",
       "Answers come from Llama, hosted internally on vLLM, with streamed responses, prompts grounded in the retrieved passages, and Redis caching for repeated queries.",
       "Runs as Docker containers on the lab's existing Kubernetes infrastructure, deployed with Helm and GitLab CI/CD. Automated integration tests and Prometheus and Grafana dashboards back the rollout and help diagnose failures.",
@@ -152,7 +152,7 @@ export const timeline: TimelineEntry[] = [
     desc: "One of five founding engineers at an independent software studio. I build the studio site and product pages in Next.js, and develop products across desktop, browser and web.",
     bullets: [
       "Own the studio site and product pages, built with the Next.js App Router, strict TypeScript and Tailwind CSS.",
-      "Build the Python and Lua pipeline behind Upflow2x, a DaVinci Resolve plugin, built Eternal Summary and Better Canvas, and own AMD GPU support in EternalMonitor.",
+      "I build the Python and Lua pipeline behind Upflow2x, co-founded EternalMonitor, and own its Windows display-driver setup and AMD encoding. I also built Eternal Summary and Better Canvas.",
       "Built the engineer roster from structured data, with a profile for each founder and links between products and the people who build them.",
       "Added Playwright checks for the studio pages and a shared copy-style check in CI. Helped move the live site and product links through the 2026 rebrand from Eternal Reverse to Sideband.",
     ],
@@ -353,6 +353,7 @@ export const featuredProjects: Project[] = [
     range: "Jan 2026 – Present",
     desc: "DaVinci Resolve Studio plugin that smooths and upscales video. It finds the held frames, draws the missing in-betweens with RIFE and upscales every frame 2x, all on your own machine.",
     bullets: [
+      "I cut a 190-frame 1080p-to-4K render from 93 to 33 seconds by upscaling each unique drawing once and generating intermediate frames in parallel from RIFE motion estimates.",
       `This one came out of my own edits. I create anime edits for an audience of ${followerLabel}, Twixtor smears the held frames, and every other interpolator invented motion between two identical drawings, so I wrote the tool I actually wanted. It was released as Eternal2x through v0.4.0 and is now called Upflow2x, made at Sideband Studio.`,
       "Anime is drawn on 2s or 3s. Twelve drawings a second, or eight, each held for two or three frames to fill 24fps. Most neighbouring frames are therefore identical, which is why running the footage straight through a frame interpolator does nothing. There is no motion between the frames to interpolate. Upflow2x recovers the unique drawings first, then draws only the frames that were never drawn. Footage with no held frames, like live action, still gets two new frames drawn between every pair.",
       "Analyse scores frame differences to find the held drawings and works out whether a clip is on 1s, 2s or 3s. A colour change, a slow fade or a slow pan counts as motion rather than a hold, and a Grainy source setting sees through film grain. It puts a marker on every drawing, so you can move, delete or add markers before rendering, and it never touches markers you placed yourself.",
@@ -379,13 +380,14 @@ export const featuredProjects: Project[] = [
     title: "EternalMonitor",
     subtitle: "eternalmonitor.dev",
     range: "Apr 2026 – Present",
-    desc: "I build it with the Sideband team and own its AMD GPU support. It turns an iPad into a second screen for Windows, extending or mirroring the desktop over Wi-Fi or USB with touch, keyboard and Apple Pencil input, and plays the PC's audio on the iPad.",
+    desc: "I co-founded this free, open-source app that turns an iPad into a second screen for Windows. It extends or mirrors the desktop over Wi-Fi or USB, with touch, keyboard, Apple Pencil input and PC audio.",
     metrics: [
-      { value: "500+", label: "users", icon: "users" },
-      { value: "175+", label: "GitHub stars", icon: "star" },
+      { value: "1,000+", label: "weekly active users", icon: "users" },
+      { value: "10,000+", label: "installs" },
+      { value: "180+", label: "GitHub stars", icon: "star" },
     ],
     bullets: [
-      "My part is AMD support, end to end. I wrote the Rust and FFmpeg AMF encoding path for H.264 and HEVC, keyframe recovery, and a software fallback, then validated AMD streaming on physical Windows and iPad hardware through DXGI capture, GPU encoding, Wi-Fi and USB transport, VideoToolbox decoding and Metal rendering.",
+      "I own Windows display-driver setup and AMD video encoding. I traced stream freezes to FFmpeg ignoring keyframe requests and fixed them by reopening the encoder session.",
       "The Windows host is Rust. It captures the desktop with DXGI and encodes on the graphics card through FFmpeg, with NVENC, AMF or Quick Sync, H.264 by default or HEVC, at 30 to 120 fps. The iPad app is native Swift. It decodes in hardware with VideoToolbox and draws NV12 frames with Metal.",
       "Each frame travels as numbered UDP fragments, and when one goes missing the iPad asks for that fragment again as soon as a later one shows the gap. The host keeps the last 96 frames, up to 12 MiB, to answer from, and the iPad waits an RTT-aware 8 to 25 ms before giving up and asking for a keyframe. One dropped packet rarely costs a frame, and the bitrate adapts between 4 and 50 Mbps from the iPad's loss and jitter reports.",
       "Over USB the same messages run through a length-framed tunnel that the host opens with Apple's device service. Plugging in a cable takes over a running Wi-Fi session, and unplugging falls back to the remembered Wi-Fi host without a manual reconnect.",
@@ -467,6 +469,17 @@ export const featuredProjects: Project[] = [
 ];
 
 export const otherWork: Project[] = [
+  {
+    id: "clawtrate",
+    title: "Clawtrate",
+    range: "Oct 2026 – Present",
+    desc: "I co-own this open-source desktop app for assigning tasks to AI agents and approving their tool requests. I own the Windows client, including packaging, updates and connections to local agent gateways.",
+    bullets: [],
+    tech: ["TypeScript", "Electron", "React"],
+    demo: "https://clawtrate.dev/",
+    repo: "https://github.com/sidebandstudio/clawtrate",
+    iconKey: "terminal",
+  },
   {
     id: "tcr-platform",
     title: "Top Choice Realty Platform",
