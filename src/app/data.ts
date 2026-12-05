@@ -91,6 +91,9 @@ export type TimelineEntry = {
   images?: { src: string; alt: string }[];
 };
 
+/** Mirrors the clearance line on the resume. */
+export const aboutClearance = "DoD Secret";
+
 export const timeline: TimelineEntry[] = [
   {
     id: "mit-ll-2026",
@@ -118,7 +121,7 @@ export const timeline: TimelineEntry[] = [
       { value: "70%", label: "Lower query latency" },
       { value: "40%", label: "Fewer tokens per request" },
     ],
-    note: "Security Clearance: DoD Investigation in Progress",
+    note: `Security Clearance: ${aboutClearance}`,
     icon: withBasePath("/timeline/mit-lincoln-lab.webp"),
     iconAlt: "MIT Lincoln Laboratory logo",
     iconText: "MIT LL",
@@ -613,7 +616,6 @@ export const offClockNote =
 
 
 
-/** Mirrors the clearance line on the resume. */
 /**
  * The links that appear on the slate, the end card and the written page.
  *
@@ -641,8 +643,6 @@ export const socials = {
  * hobbies in the slot a recruiter scans for a location.
  */
 export const LOCATION = "Greater Boston";
-
-export const aboutClearance = "DoD Investigation in Progress";
 
 export const aboutLanguages = [
   { name: "Arabic", level: "Native" },
