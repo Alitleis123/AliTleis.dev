@@ -25,25 +25,49 @@ function contentHash(relPath: string): string {
 }
 
 /**
- * The day a PDF was made, as "Oct 19, 2026", read from its /CreationDate.
+ * What scripts/render-resume-preview.py recorded about the PDF it drew: its
+ * sha256 on the first line and its /CreationDate on the second. `matches` says
+ * whether that was the resume.pdf this build ships.
+ */
+function readResumeRecord(): { matches: boolean; created: string } {
+  try {
+    const pdf = createHash("sha256")
+      .update(readFileSync(path.join(process.cwd(), "public/resume/resume.pdf")))
+      .digest("hex");
+    const [drawn, created = ""] = readFileSync(
+      path.join(process.cwd(), "scripts/resume-preview.sha256"),
+      "utf8",
+    )
+      .split("\n")
+      .map((line) => line.trim());
+    return { matches: pdf === drawn, created };
+  } catch {
+    // A missing PDF or record counts as a mismatch.
+    return { matches: false, created: "" };
+  }
+}
+const resumeRecord = readResumeRecord();
+
+/**
+ * The day the resume PDF was made, as "Oct 19, 2026", from its /CreationDate.
  *
  * The Resume repo pins pdfTeX's clock to the commit that last touched
- * resume.tex, so for the resume this is the day its content last changed, not
- * the day the site happened to be rebuilt.
+ * resume.tex, so this is the day its content last changed, not the day the
+ * site happened to be rebuilt.
+ *
+ * The date comes from the preview record because PyMuPDF reads it wherever it
+ * sits. A search of the PDF's bytes found nothing once a build kept it in a
+ * compressed object stream, as Tectonic does. A record drawn from another PDF
+ * gives no date rather than the wrong one.
  */
-function pdfDate(relPath: string): string {
-  try {
-    const m = /\/CreationDate\s*\(D:(\d{4})(\d{2})(\d{2})/.exec(
-      readFileSync(path.join(process.cwd(), relPath), "latin1"),
-    );
-    if (!m) return "";
-    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString(
-      "en-US",
-      { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" },
-    );
-  } catch {
-    return "";
-  }
+function resumeDate(): string {
+  const m =
+    resumeRecord.matches && /^D:(\d{4})(\d{2})(\d{2})/.exec(resumeRecord.created);
+  if (!m) return "";
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString(
+    "en-US",
+    { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" },
+  );
 }
 
 /**
@@ -55,18 +79,7 @@ function pdfDate(relPath: string): string {
  * else it only warns, since a local build is not what visitors see.
  */
 function checkResumePreview() {
-  try {
-    const pdf = createHash("sha256")
-      .update(readFileSync(path.join(process.cwd(), "public/resume/resume.pdf")))
-      .digest("hex");
-    const drawn = readFileSync(
-      path.join(process.cwd(), "scripts/resume-preview.sha256"),
-      "utf8",
-    ).trim();
-    if (pdf === drawn) return;
-  } catch {
-    // A missing PDF or record falls through to the same message.
-  }
+  if (resumeRecord.matches) return;
   const message =
     "public/studio/resume-page.webp was not drawn from the current resume.pdf. Run: python scripts/render-resume-preview.py";
   if (process.env.CI) throw new Error(message);
@@ -105,7 +118,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_NOW_LABEL: nowLabel,
     NEXT_PUBLIC_BUILD_YEAR: String(buildDate.getFullYear()),
     NEXT_PUBLIC_RESUME_V: contentHash("public/resume/resume.pdf"),
-    NEXT_PUBLIC_RESUME_DATE: pdfDate("public/resume/resume.pdf"),
+    NEXT_PUBLIC_RESUME_DATE: resumeDate(),
     NEXT_PUBLIC_RESUME_PREVIEW_V: contentHash("public/studio/resume-page.webp"),
     NEXT_PUBLIC_PHONE_V: contentHash("public/offclock/phone.webp"),
   },

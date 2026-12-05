@@ -92,7 +92,7 @@ export type TimelineEntry = {
 };
 
 /** Mirrors the clearance line on the resume. */
-export const aboutClearance = "Secret";
+export const aboutClearance = "DoD Secret";
 
 export const timeline: TimelineEntry[] = [
   {
