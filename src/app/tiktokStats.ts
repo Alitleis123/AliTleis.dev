@@ -8,6 +8,6 @@
 export const tiktokStats = {
   followerCount: 12700,
   heartCount: 1400000,
-  videoCount: 59,
-  fetchedAt: "2026-11-16",
+  videoCount: 60,
+  fetchedAt: "2026-12-07",
 };
