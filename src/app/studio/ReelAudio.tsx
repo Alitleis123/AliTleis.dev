@@ -95,17 +95,16 @@ export default function ReelAudio({
 
   const wanted = playing && !muted && !broken;
 
-  // Position. Runs on every playhead change, including while scrubbing, so a
-  // drag through the clip moves the audio with it.
+  // Seek when playback resumes. Scrubbing a silent reel needs no audio data.
   useEffect(() => {
     const el = elRef.current;
-    if (!el || broken) return;
+    if (!el || !wanted) return;
     if (Math.abs(el.currentTime - time) > DRIFT_MAX) {
       // Seeking past the end throws in some browsers, and the last frame of
       // the reel sits a hair under the duration.
       el.currentTime = Math.min(time, Math.max(0, (el.duration || time) - 0.05));
     }
-  }, [time, broken]);
+  }, [time, wanted]);
 
   // Transport.
   useEffect(() => {
@@ -127,6 +126,7 @@ export default function ReelAudio({
       return;
     }
 
+    if (el.paused) return;
     // Pause on a timer rather than from the fade's completion callback: a new
     // fade clears the interval before it finishes and the pause would be lost
     // with it.
@@ -155,13 +155,7 @@ export default function ReelAudio({
     <audio
       ref={elRef}
       src={AUDIO_SRC}
-      // Cut to the length of the sequence, so there is nothing to loop to.
-      //
-      // Metadata rather than auto: seeking needs the duration and the seek
-      // table, which is a few KB, and the browser range-fetches the rest when
-      // playback starts. Auto pulled the whole 1.2MB on every load of this
-      // route, including for the visitors who never press play.
-      preload="metadata"
+      preload="none"
       onError={() => {
         setBroken(true);
         onUnavailable();
