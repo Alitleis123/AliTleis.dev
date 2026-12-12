@@ -2,22 +2,6 @@
 @import "@fontsource/instrument-serif/latin-400-italic.css";
 
 :root {
-  /* White through warm gold and back. Used by the ask panel's ring and the
-     Ask AI pill, so the two never drift apart. A conic gradient seams unless
-     the first and last stop match, and it bands unless the steps between them
-     are small, so this is deliberately over-stopped. */
-  --ai-sweep:
-    rgba(255, 255, 255, 0.16) 0deg,
-    rgba(255, 255, 255, 0.55) 40deg,
-    rgba(255, 255, 255, 0.95) 80deg,
-    #ffe7bd 120deg,
-    #ffd58f 160deg,
-    #f2a93b 200deg,
-    #ffd58f 240deg,
-    rgba(255, 255, 255, 0.95) 285deg,
-    rgba(255, 255, 255, 0.55) 325deg,
-    rgba(255, 255, 255, 0.16) 360deg;
-
   /* ── Instrument ────────────────────────────────────────────────
      Warm near-black rather than blue-navy: the slate/indigo pairing
      is the default of every generated portfolio, and it fights the
@@ -344,58 +328,6 @@ p {
   @keyframes intro-rise { from { opacity: 0; transform: translateY(13px); } }
 }
 
-/* The search panel shows this meter while waiting for an answer. */
-@keyframes vu {
-  0%, 100% { height: 2px; }
-  50%      { height: 12px; }
-}
-
-.vu-bar   { height: 3px; animation: vu 900ms steps(4) infinite; }
-.vu-bar-2 { animation-duration: 1300ms; }
-.vu-bar-3 { animation-duration: 700ms; }
-
-@media (prefers-reduced-motion: reduce) {
-  .vu-bar { animation: none; height: 7px; }
-}
-
-/* The AI ring around the ask panel.
-   A rotating conic gradient behind a 1px inset, which marks the panel as the
-   model-backed surface without putting a badge on it. @property is what makes
-   the angle animatable, and where it is unsupported the gradient simply sits
-   still, which still reads as the same ring. */
-@property --ai-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
-@keyframes ai-ring-spin {
-  to { --ai-angle: 360deg; }
-}
-
-.ai-ring {
-  padding: 1.25px;
-  background: conic-gradient(from var(--ai-angle), var(--ai-sweep));
-  animation: ai-ring-spin 22s linear infinite;
-}
-
-/* The same spectrum, bloomed outward. Sits behind the panel so the ring reads
-   as emitting light rather than being a painted outline. */
-.ai-ring::before {
-  content: "";
-  position: absolute;
-  inset: -34px;
-  z-index: -1;
-  border-radius: inherit;
-  background: inherit;
-  filter: blur(44px);
-  opacity: 0.3;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ai-ring { animation: none; }
-}
-
 /* Caret for the typed answer in the ask panel. Steps rather than a fade, so it
    blinks like a terminal cursor instead of pulsing. */
 @keyframes ask-caret {
@@ -416,20 +348,6 @@ p {
   .ask-caret { animation: none; }
 }
 
-/* The ask panel's composer owns its own focus state.
-   The global :focus-visible outline is right for buttons and links, but on a
-   bare full-width text field it draws a 2px rectangle that reads as a browser
-   default. The row takes the signal instead, which stays just as visible to a
-   keyboard user. */
-.ask-composer:focus-within {
-  border-top-color: rgba(var(--signal-rgb), 0.55);
-  box-shadow: inset 0 1px 0 rgba(var(--signal-rgb), 0.22);
-}
-
-.ask-composer input:focus-visible {
-  outline: none;
-}
-
 /* A hairline scrollbar, so a long thread does not put a chrome-coloured bar
    down the side of the panel. */
 .ask-thread {
@@ -448,16 +366,6 @@ p {
 
 .ask-thread::-webkit-scrollbar-track {
   background: transparent;
-}
-
-/* The off-clock frame strip on mobile. Scrollable, but without a bar running
-   under the thumbnails. */
-.ask-strip {
-  scrollbar-width: none;
-}
-
-.ask-strip::-webkit-scrollbar {
-  display: none;
 }
 
 /* The studio and Media Pool share the same dark chrome. */
