@@ -29,7 +29,7 @@
 .scene {
   position: relative;
   grid-area: 1 / 1 / 2 / 3;
-  min-height: calc(.307 * var(--panorama));
+  min-height: calc(.30 * var(--panorama));
   pointer-events: none;
   background: #06080a;
 }
@@ -86,6 +86,17 @@
 }
 .terminal span { display: block; width: fit-content; white-space: nowrap; overflow: hidden; }
 .terminal span + span { color: #9ad5e5; }
+.laptop {
+  position: absolute;
+  left: 18.57%;
+  top: 52.1%;
+  width: 12.96%;
+  height: 20.8%;
+  overflow: hidden;
+  border-radius: .2cqw;
+}
+.laptop img { opacity: 0; }
+.split:has(.developer:is(:hover, :focus-visible)) .laptop img { opacity: 1; }
 .sky {
   position: absolute;
   inset: 0 50% 0 0;
@@ -176,15 +187,20 @@
 .copy strong {
   display: inline-flex;
   align-items: center;
-  height: 2.6em;
-  padding: 0 1.35em;
+  gap: .62em;
+  flex: none;
+  height: 2.85em;
+  padding: 0 1.25em;
   color: var(--tint);
-  border: 1px solid color-mix(in srgb,var(--tint) 50%,transparent);
-  border-radius: 99px;
+  background: linear-gradient(#ffffff0d, transparent), color-mix(in srgb,var(--tint) 8%,transparent);
+  border: 1px solid color-mix(in srgb,var(--tint) 38%,transparent);
+  border-radius: .8em;
+  box-shadow: inset 0 1px #ffffff17, 0 3px 10px #0004;
   font-size: 1.05em;
-  font-weight: 550;
+  font-weight: 600;
 }
-.split a:is(:hover, :focus-visible) strong { background: var(--tint); color: #09090a; }
+.copy strong svg { width: 1.2em; height: 1.2em; }
+.split a:is(:hover, :focus-visible, :active) strong { background-color: var(--tint); color: #100d09; }
 @media (max-aspect-ratio: 1/1) {
   .header { padding: 8px 5vw; }
 }
@@ -233,6 +249,50 @@
   .copy { padding-block: 11px; }
   .copy > div { margin-top: 8px; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .laptop::before, .laptop::after {
+    position: absolute;
+    inset: auto 5% 5%;
+    opacity: 0;
+  }
+  .laptop::before {
+    content: "> building...";
+    background: #0a0b0d;
+    color: #ffce95;
+    font: .63cqw/1.8 var(--font-geist-mono);
+  }
+  .laptop::after {
+    content: "";
+    height: max(1px,.11cqw);
+    background: #ffbf79;
+    transform-origin: left;
+  }
+  .laptop img { transition: opacity .22s; }
+  .split:has(.developer:is(:hover, :focus-visible)) .laptop {
+    &::before { animation: compile .48s; }
+    &::after { animation: compile .48s, progress .45s steps(9); }
+    img { transition-delay: .38s; }
+  }
+  .developer:is(:hover, :focus-visible) strong svg { animation: prompt .48s var(--ease); }
+  .developer:is(:hover, :focus-visible) strong svg > :last-child { animation: cursor .65s step-end 3; }
+  .editor:is(:hover, :focus-visible) strong path {
+    transform-origin: center;
+    animation: meter .38s ease-in-out infinite alternate;
+  }
+  .editor strong path:nth-child(even) { animation-delay: -.32s; }
+  .editor strong path:nth-child(3) { animation-delay: -.58s; }
+}
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .laptop::before { animation: compile .48s 1.8s; }
+  .laptop::after { animation: compile .48s 1.8s, progress .45s 1.8s steps(9); }
+  .laptop img { animation: preview 4s 2.18s; }
+}
+@keyframes compile { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes progress { from { transform: scaleX(0); } }
+@keyframes preview { 0%, 100% { opacity: 0; } 7%, 89% { opacity: 1; } }
+@keyframes prompt { 0% { transform: translateX(-.38em); } 50% { transform: translateX(.16em); } }
+@keyframes cursor { 50% { opacity: 0; } }
+@keyframes meter { from { transform: scaleY(.34); } to { transform: scaleY(1.05); } }
 @media (prefers-reduced-motion: no-preference) {
   /* Leave the skyline lit while the desk lamp warms up. */
   .desk::before {

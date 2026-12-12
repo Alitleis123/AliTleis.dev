@@ -35,6 +35,9 @@ export default function Desk() {
         <span>const portfolio = await build();</span>
         <span>await portfolio.open();</span>
       </div>
+      <div className={styles.laptop}>
+        <Image src={withBasePath("/choose/portfolio.webp")} fill loading="eager" sizes="20vw" alt="" />
+      </div>
       <div className={styles.screen}>
         <video className={styles.monitor} ref={screen} playsInline muted loop preload="none" disablePictureInPicture
           poster={withBasePath("/choose/monitor.webp")} src={withBasePath("/choose/monitor.mp4")} />
