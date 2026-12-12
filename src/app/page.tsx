@@ -24,7 +24,7 @@ export default function Choose() {
         <Desk />
         <div className={styles.sky}><SpaceField /></div>
       </div>
-      <Link prefetch={false} href="/galaxy/" data-choice="developer" className={styles.developer}
+      <Link href="/galaxy/" data-choice="developer" className={styles.developer}
         aria-labelledby="open-portfolio" aria-describedby="portfolio-summary">
         <div className={styles.copy}>
           <span><LuAlignLeft aria-hidden /> Recruiter friendly</span>
@@ -33,7 +33,7 @@ export default function Choose() {
           <strong id="open-portfolio"><LuTerminal aria-hidden />Open portfolio</strong>
         </div>
       </Link>
-      <Link prefetch={false} href="/studio/" data-choice="editor" className={styles.editor}
+      <Link href="/studio/" data-choice="editor" className={styles.editor}
         aria-labelledby="open-suite" aria-describedby="suite-summary">
         <div className={styles.copy}>
           <span><LuClapperboard aria-hidden /> The creative one</span>

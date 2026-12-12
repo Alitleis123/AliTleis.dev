@@ -19,7 +19,7 @@ export default function OffClock() {
     <section id="offclock" className="relative pt-16 sm:pt-20">
       <SectionHeading>Off the clock</SectionHeading>
       <div className="grid items-center gap-7 md:grid-cols-2 md:gap-12">
-        <Link prefetch={false} href="/studio/" className="group block">
+        <Link href="/studio/" className="group block">
           <div className="relative aspect-video overflow-hidden rounded-xl border border-white/15">
             <Image src={withBasePath("/switch/studio.webp")} alt="Featured edit player with a filmstrip and waveform"
               fill sizes="(min-width: 768px) 480px, 90vw"

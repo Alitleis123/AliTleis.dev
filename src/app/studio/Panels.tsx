@@ -8,7 +8,7 @@ import ViewSwitch from "../components/ViewSwitch";
 export function TopBar({ featured = false }: { featured?: boolean }) {
   return (
     <header className="relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-white/10 bg-[#0d0d0e] px-4 sm:px-6">
-      <Link prefetch={false} href="/" aria-label="Ali Tleis, home" className="flex h-14 items-center">
+      <Link href="/" aria-label="Ali Tleis, home" className="flex h-14 items-center">
         <Wordmark />
       </Link>
       <nav
@@ -23,7 +23,7 @@ export function TopBar({ featured = false }: { featured?: boolean }) {
             key={label}
             href={href}
             onNavigate={(event) => { if (active) event.preventDefault(); }}
-            prefetch={false}
+            prefetch={active ? false : null}
             aria-current={active ? "page" : undefined}
             className={`flex h-10 items-center gap-2 border-b-2 sm:h-auto ${active ? "border-[#ffb465] text-white" : "border-transparent text-white/65 hover:text-white"}`}
           >

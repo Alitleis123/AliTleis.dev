@@ -198,7 +198,7 @@ function PortfolioReel({ start }: { start: number }) {
                         <div className={styles.actions}>
                           {scene.id === "projects" ?
                             <a href={project.demo ?? project.repo} target="_blank" rel="noopener noreferrer">Visit project <LuArrowUpRight /></a>
-                            : <Link prefetch={false} href="/galaxy/#timeline">Full experience <LuArrowUpRight /></Link>}
+                            : <Link href="/galaxy/#timeline">Full experience <LuArrowUpRight /></Link>}
                         </div>
                       </div>
                       <div className={styles.picks}>
@@ -223,7 +223,7 @@ function PortfolioReel({ start }: { start: number }) {
                       <span className={styles.eyebrow}>Skills</span>
                       <h1>My <em>toolkit</em></h1>
                       <p>Python for video processing, Rust for streaming and TypeScript for the web.</p>
-                      <div className={styles.actions}><Link prefetch={false} href="/galaxy/#stack">All technical skills <LuArrowUpRight /></Link></div>
+                      <div className={styles.actions}><Link href="/galaxy/#stack">All technical skills <LuArrowUpRight /></Link></div>
                     </div>
                     <ul className={styles.tools}>
                       {coreStack.map((tool, i) => {
@@ -241,7 +241,7 @@ function PortfolioReel({ start }: { start: number }) {
                       <span className={styles.eyebrow}>Editing</span>
                       <h1>Eyes Without<br /><em>a Face</em></h1>
                       <p>Drag across the original shot to reveal the light, reflections and type I added.</p>
-                      <div className={styles.actions}><Link prefetch={false} href="/studio/">Open featured edit <LuArrowUpRight /></Link></div>
+                      <div className={styles.actions}><Link href="/studio/">Open featured edit <LuArrowUpRight /></Link></div>
                     </div>
                     <div className={styles.preview}>
                       <Image src={withBasePath("/studio/reflection.webp")} alt="An eye with a face in the reflection" fill sizes="50vw" />
