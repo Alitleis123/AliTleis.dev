@@ -4,7 +4,7 @@ import { RESUME_HREF, RESUME_PREVIEW_SRC } from "../../data";
 
 export default function Resume() {
   return (
-    <section id="resume" className="relative mx-auto max-w-6xl px-6 pt-16">
+    <section id="resume" className="relative pt-16">
       <div className="relative flex flex-wrap items-center gap-6 overflow-hidden rounded-2xl border border-white/15 bg-[#141415] p-6 sm:gap-12 sm:p-10">
         <a href={RESUME_HREF} target="_blank" rel="noopener noreferrer"
           aria-label="Open the resume PDF in a new tab"

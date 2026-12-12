@@ -35,15 +35,6 @@ export const staggerChild: Variants = {
   },
 };
 
-export const timelineEntry: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.55, ease: "easeOut" },
-  },
-};
-
 export const mitGlow: Variants = {
   hidden: { opacity: 0, y: 24, scale: 0.96 },
   visible: {

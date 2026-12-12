@@ -22,12 +22,8 @@ export const metadata: Metadata = {
  * is a chooser now, and this sits one click behind it.
  */
 export default function Galaxy() {
-  // overflow-x-clip, not overflow-hidden: `hidden` makes this a scroll
-  // container, which silently disables `position: sticky` for every descendant
-  // (the timeline's meta column). `clip` still prevents sideways scroll
-  // without creating that container.
   return (
-    <div className="relative min-h-screen overflow-x-clip text-white">
+    <div className="reading relative mx-auto min-h-screen max-w-5xl px-5 text-[#f6f4f0] sm:px-8">
       <Intro />
       <Timeline />
       <Projects />

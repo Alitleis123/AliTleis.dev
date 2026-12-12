@@ -44,13 +44,13 @@ export default function Stack() {
   return (
     <motion.section
       id="stack"
-      className="relative z-10 mx-auto max-w-6xl px-6 pt-16 md:pt-24"
+      className="relative pt-16 sm:pt-20"
       variants={fadeUp}
       initial="hidden"
       whileInView="visible"
       viewport={{ once: true, amount: 0.05 }}
     >
-      <SectionHeading number="03">Technical skills</SectionHeading>
+      <SectionHeading>Technical skills</SectionHeading>
 
       {/* Core grid, featured, visual */}
       <motion.div

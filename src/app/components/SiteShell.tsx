@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { usePageArrival } from "./PageLink";
 import { BUILD_YEAR } from "../data";
-import BackgroundRings from "./BackgroundRings";
 import NavBar from "./NavBar";
 import CommandPalette from "./CommandPalette";
 import { askEndpoint } from "../lib/askApi";
@@ -13,24 +12,6 @@ import { askEndpoint } from "../lib/askApi";
 /** The referrer and ?ref= belong to the page load, so only its first view sends them. */
 let firstView = true;
 
-/**
- * The document chrome, which the studio does not want.
- *
- * The studio is a full viewport application shell rather than a page, so a nav
- * bar, a footer and a set of floating controls would all be fighting it for
- * the same edges. A nested layout cannot remove a parent's chrome, so the
- * parent asks where it is instead.
- *
- * The test names the studio rather than the reading view, because the reading
- * view is the root route. Matching on "/" would match every path there is.
- *
- * The starfield stays on this route. Stripping it when the studio arrived was
- * a mistake: these are two presentations over one dataset rather than one
- * theme in two skins, so there is no consistency to enforce between them and
- * each gets its own atmosphere. The canvas draws a single static frame under
- * prefers-reduced-motion and its edge falloff is tuned so it never competes
- * with the reading column, so it costs legibility nothing.
- */
 export default function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
@@ -90,7 +71,6 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
   // through Framer Motion, and none of it checked the preference before.
   return (
     <MotionConfig reducedMotion="user">
-      <BackgroundRings />
       <NavBar />
 
       <main
@@ -100,7 +80,7 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
       </main>
 
       <footer className="relative z-10 border-t border-[var(--border-hairline)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-8 text-sm text-white/65">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-8 text-sm text-white/65">
           <span>&copy; {BUILD_YEAR} Ali Tleis</span>
           <a className="py-2 hover:text-white" href="#about">Back to top &uarr;</a>
         </div>
