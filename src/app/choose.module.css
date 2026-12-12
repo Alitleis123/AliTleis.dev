@@ -155,7 +155,12 @@
 @media (max-aspect-ratio: 1/1) {
   .header { padding: 8px 5vw; }
 }
-@media (max-width: 740px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+@media (min-width: 521px) and (max-width: 740px) {
+  .copy { width: 44vw; }
+  .copy h2 { font-size: 4.8vw; }
+  .copy > div { font-size: 12px; gap: .8em; }
+}
+@media (max-width: 520px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
   .split { --panorama: 116vw; grid-template-rows: 1fr auto auto; }
   .scene { min-height: calc(42vw + 44px); }
   .sky { inset: 0; mask-image: linear-gradient(black, #000b 35%, transparent 70%); }
