@@ -2,13 +2,11 @@
  * The Ask panel's backend, deployed to Vercel on its own.
  *
  * The site is a static export on GitHub Pages, so it has nowhere to keep an
- * API key. This function holds the Gemini key, reads the profile the site
+ * API key. This function holds the provider keys, reads the profile the site
  * publishes at /ask-context.txt, and answers one question at a time.
  *
- * Free-tier Gemini, so no card on file. Each model has its own daily quota,
- * which is why there are two: when the first is out or busy, the second
- * answers. If both fail, the panel falls back to its in-browser reader, so a
- * dead backend costs answer quality rather than the whole feature.
+ * Try OpenAI first when configured. Gemini has two separate model quotas.
+ * If no provider can answer, the panel falls back to its in-browser reader.
  *
  * Every question that reaches a model is logged with its outcome for
  * Media Pool's Site screen, through lib/track.js.
@@ -17,28 +15,18 @@
 import { ASKS, later, record, visitor } from "../lib/track.js";
 
 const CONTEXT_URL = "https://alitleis.dev/ask-context.txt";
-const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+const OPENAI_MODEL = "gpt-6-luna";
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 
 /** The profile changes once per site deploy at most, so a warm instance keeps it. */
 const CONTEXT_TTL_MS = 10 * 60 * 1000;
 
-/**
- * 4s for the profile plus 8s for each model is 20s at worst, inside the
- * panel's 25s. Longer, and the panel would give up on an answer the backup
- * model was about to return.
- */
 const PROFILE_TIMEOUT_MS = 4000;
-const MODEL_TIMEOUT_MS = 8000;
 
 const MAX_QUESTION = 500;
 const MAX_TURNS = 4;
 
-/**
- * Per IP, per warm instance. The free quota is shared by every visitor, and
- * one script looping on this endpoint would otherwise spend it for the day.
- * It cannot stop requests spread across instances or addresses, but those
- * only cost the day's quota, after which the panel falls back to its reader.
- */
+/** Per IP, per warm instance. This does not cap total API spend. */
 const LIMIT = 20;
 const LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const seen = new Map();
@@ -91,6 +79,63 @@ async function profile() {
   return cached.text;
 }
 
+async function openAI(key, instructions, input, signal) {
+  const res = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model: OPENAI_MODEL,
+      instructions,
+      input,
+      store: false,
+      reasoning: { effort: "none" },
+      max_output_tokens: 512,
+    }),
+    signal,
+  });
+  if (res.status === 429) {
+    const error = await res.json().catch(() => null);
+    if (error?.error?.code === "credit_balance_exhausted") throw new Error("API balance exhausted");
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  if (data.status !== "completed") throw new Error(data.status || "No response");
+  return data.output
+    .filter((item) => item.type === "message")
+    .flatMap((item) => item.content)
+    .map((part) => part.type === "output_text" ? part.text : part.refusal)
+    .join("")
+    .trim();
+}
+
+async function gemini(key, model, instructions, input, signal) {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: instructions }] },
+        contents: input.map(({ role, content }) => ({
+          role: role === "assistant" ? "model" : "user",
+          parts: [{ text: content }],
+        })),
+        generationConfig: { maxOutputTokens: 1024 },
+      }),
+      signal,
+    },
+  );
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const candidate = data.candidates?.[0];
+  if (candidate?.finishReason !== "STOP") throw new Error(candidate?.finishReason || "No candidate");
+  return (candidate.content?.parts ?? [])
+    .filter((p) => !p.thought && typeof p.text === "string")
+    .map((p) => p.text)
+    .join("")
+    .trim();
+}
+
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: CORS });
 
@@ -99,8 +144,13 @@ export function OPTIONS() {
 }
 
 export async function POST(request) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return json({ error: "GEMINI_API_KEY is not set." }, 503);
+  const openAIKey = process.env.OPENAI_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const models = [
+    ...(openAIKey ? [OPENAI_MODEL] : []),
+    ...(geminiKey ? GEMINI_MODELS : []),
+  ];
+  if (!models.length) return json({ error: "No search provider configured." }, 503);
 
   // Vercel sets x-forwarded-for itself, so a client cannot pick its own.
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
@@ -123,8 +173,8 @@ export async function POST(request) {
     .filter((t) => typeof t?.q === "string" && typeof t?.a === "string")
     .slice(-MAX_TURNS)
     .flatMap((t) => [
-      { role: "user", parts: [{ text: t.q.slice(0, MAX_QUESTION) }] },
-      { role: "model", parts: [{ text: t.a.slice(0, 2000) }] },
+      { role: "user", content: t.q.slice(0, MAX_QUESTION) },
+      { role: "assistant", content: t.a.slice(0, 2000) },
     ]);
 
   // The network lookup runs while the model writes, and the log is written
@@ -161,46 +211,20 @@ export async function POST(request) {
     timeZone: "America/New_York",
   });
 
-  const payload = JSON.stringify({
-    systemInstruction: {
-      parts: [{ text: `${RULES}\n\nToday is ${today}.\n\n${context}` }],
-    },
-    contents: [...history, { role: "user", parts: [{ text: question }] }],
-    generationConfig: { maxOutputTokens: 1024 },
-  });
+  const instructions = `${RULES}\n\nToday is ${today}.\n\n${context}`;
+  const input = [...history, { role: "user", content: question }];
+  // Allow 4s for the profile and up to 18s for models inside the panel's 25s timeout.
+  const timeout = models.length === 3 ? 6000 : 8000;
 
-  for (const model of MODELS) {
+  for (const model of models) {
     try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: payload,
-          signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
-        },
-      );
-      if (!res.ok) {
-        console.error(`${model} returned ${res.status}: ${(await res.text()).slice(0, 300)}`);
-        misses.push(`${model}: HTTP ${res.status}`);
-        continue;
-      }
-      const data = await res.json();
-      const candidate = data.candidates?.[0];
-      // Thinking models can return their reasoning as parts flagged `thought`.
-      const answer = (candidate?.content?.parts ?? [])
-        .filter((p) => !p.thought && typeof p.text === "string")
-        .map((p) => p.text)
-        .join("")
-        .trim();
-      // Only a natural stop. A MAX_TOKENS cut leaves text that ends mid
-      // sentence, which would read as an answer and then go back as history.
-      if (answer && candidate.finishReason === "STOP") {
-        await later(log({ a: answer, model }));
-        return json({ answer, model });
-      }
-      console.error(`${model} gave no usable answer, finishReason ${candidate?.finishReason}`);
-      misses.push(`${model}: ${candidate?.finishReason ?? "no candidate"}`);
+      const signal = AbortSignal.timeout(timeout);
+      const answer = model === OPENAI_MODEL
+        ? await openAI(openAIKey, instructions, input, signal)
+        : await gemini(geminiKey, model, instructions, input, signal);
+      if (!answer) throw new Error("Empty answer");
+      await later(log({ a: answer, model }));
+      return json({ answer, model });
     } catch (err) {
       console.error(`${model} failed:`, err.message);
       misses.push(`${model}: ${err.message}`);

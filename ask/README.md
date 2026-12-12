@@ -3,16 +3,25 @@
 One Vercel function, `api/ask.js`, that answers questions in the Ask panel on
 `/galaxy`. It reads the profile the site publishes at
 `https://alitleis.dev/ask-context.txt` (built from `src/app/data.ts` and
-`src/app/askExtras.md`) and sends it to Gemini with the question.
+`src/app/askExtras.md`) and sends it with the question and up to four prior
+turns to the configured model.
 
-Both halves are free. Vercel's Hobby plan hosts the function, and Gemini's free
-tier answers. Neither needs a card.
+With `OPENAI_API_KEY` set, the function tries GPT-6 Luna via the Responses API
+first. It sets `store: false` on that request. The site's own log still applies.
+If OpenAI is unavailable or the key is absent, the function tries Gemini
+when `GEMINI_API_KEY` is set. The browser can still search the portfolio if
+neither provider answers.
+
+The OpenAI project uses its organization's API balance. Check
+[credit grants](https://platform.openai.com/settings/organization/billing/credit-grants)
+before enabling it. Requests can use paid credits once a grant runs out.
+The per-IP limit does not cap overall spend.
 
 ## Deploying
 
 The Vercel project is `alitleis-ask` on the Hobby plan, at
 `https://alitleis-ask.vercel.app/api/ask`, the URL `ASK_API` in
-`src/app/components/CommandPalette.tsx` points at.
+`src/app/lib/askApi.ts` points at.
 
 It is deployed from this folder with the Vercel CLI and is not connected to
 Git. Site content reaches it through `/ask-context.txt`, so only an edit to
@@ -23,10 +32,9 @@ cd ask
 npx vercel deploy --prod
 ```
 
-The key is the `GEMINI_API_KEY` production variable, from
-[aistudio.google.com/apikey](https://aistudio.google.com/apikey). To replace
-it, run `npx vercel env add GEMINI_API_KEY --environment production --sensitive --force`
-here and paste the new key, then deploy again.
+Keep the [OpenAI project key](https://platform.openai.com/api-keys) and
+[Gemini key](https://aistudio.google.com/apikey) in the backend's sensitive
+Vercel environment variables. Redeploy the function after a change.
 
 ## The log
 
