@@ -683,7 +683,6 @@ export default function CommandPalette() {
                       {destination ? <span className="px-2 text-sm font-medium">Jump to {destination.label}</span> : <LuArrowUp aria-hidden className="text-xl" />}
                     </button>
                   </form>
-                  <p className="mt-2.5 text-center text-xs text-white/60">Answers by Gemini · Questions are saved</p>
                 </div>
               </div>
             </div>
