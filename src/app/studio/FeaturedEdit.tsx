@@ -37,6 +37,8 @@ export default function FeaturedEdit() {
   const heldTime = useRef<number | null>(null);
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [sourceReady, setSourceReady] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [split, setSplit] = useState(50);
   const [time, setTime] = useState(0);
@@ -177,8 +179,10 @@ export default function FeaturedEdit() {
               ref={final}
               aria-label="Ali Tleis's Attack on Titan edit with music and on-screen lyrics"
               playsInline muted preload="none" src={withBasePath("/studio/eyes.mp4")}
-              onPlaying={() => { setPlaying(true); startSound(); }}
-              onWaiting={() => { setPlaying(false); source.current?.pause(); sound.current?.pause(); }}
+              onLoadedData={() => setReady(true)}
+              onPlay={() => setPlaying(true)}
+              onPlaying={startSound}
+              onWaiting={() => { source.current?.pause(); sound.current?.pause(); }}
               onPause={(e) => {
                 sound.current?.pause();
                 source.current?.pause();
@@ -199,18 +203,22 @@ export default function FeaturedEdit() {
                 <video
                   ref={source} muted playsInline aria-hidden
                   src={withBasePath("/studio/source.mp4")}
+                  onLoadStart={() => setSourceReady(false)}
+                  onLoadedData={() => setSourceReady(true)}
                   onLoadedMetadata={syncTracks}
                   onError={() => { setComparing(false); setError("The source footage couldn't load."); }}
-                  style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+                  style={{ clipPath: `inset(0 ${100 - split}% 0 0)`, opacity: sourceReady ? 1 : 0 }}
                 />
-                <span className={styles.before}>Source</span>
-                <span className={styles.after}>Edit</span>
-                <span className={styles.divider} style={{ left: `${split}%` }}>
-                  <LuChevronsLeftRight aria-hidden />
-                </span>
-                <input className={styles.wipe} type="range" min="0" max="100" value={split}
-                  aria-label="Reveal source footage" aria-valuetext={`${split}% source`}
-                  onChange={(e) => setSplit(e.target.valueAsNumber)} />
+                {sourceReady && <>
+                  <span className={styles.before}>Source</span>
+                  <span className={styles.after}>Edit</span>
+                  <span className={styles.divider} style={{ left: `${split}%` }}>
+                    <LuChevronsLeftRight aria-hidden />
+                  </span>
+                  <input className={styles.wipe} type="range" min="0" max="100" value={split}
+                    aria-label="Reveal source footage" aria-valuetext={`${split}% source`}
+                    onChange={(e) => setSplit(e.target.valueAsNumber)} />
+                </>}
               </>
             )}
             {started && !comparing && (
@@ -220,10 +228,10 @@ export default function FeaturedEdit() {
             )}
           </div>
 
-          {!started && (
+          {(!started || !ready) && (
             <div className={styles.poster}>
               <Image fill priority sizes="100vw" src={withBasePath("/studio/reflection.webp")} alt="" />
-              <div className={styles.title}>
+              <div className={styles.title} hidden={started}>
                 <span className={styles.kicker}>Attack on Titan <i /> 2026</span>
                 <h1>Eyes Without<br /><em>a Face</em></h1>
                 <a href={POST} target="_blank" rel="noopener noreferrer">
@@ -236,7 +244,10 @@ export default function FeaturedEdit() {
               </div>
             </div>
           )}
-          {started && comparing && (
+          {started && !error && (!ready || (comparing && !sourceReady)) && (
+            <span className={styles.loading} role="status">{ready ? "Loading source\u2026" : "Loading edit\u2026"}</span>
+          )}
+          {started && ready && comparing && sourceReady && (
             <span className={styles.caption}>{selected?.note ?? "Drag the divider to compare both shots."}</span>
           )}
           {error && (
