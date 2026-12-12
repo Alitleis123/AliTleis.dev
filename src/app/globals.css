@@ -226,13 +226,112 @@ p {
 #timeline summary::-webkit-details-marker,
 #projects summary::-webkit-details-marker { display: none; }
 #timeline summary, #projects summary { list-style: none; }
-.reading section { scroll-margin-top: 2.5rem; }
+
+.reading section { scroll-margin-top: 3rem; }
+
+.career article {
+  --axis: clamp(165px, 19vw, 212px);
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--axis) 1fr;
+  gap: 0 38px;
+  padding: 15px 0 23px;
+}
+.career .dates { margin-top: 4px; color: #e0dcd6; font-size: 14px; font-variant-numeric: tabular-nums; }
+.career .stem, .career article::after {
+  content: "";
+  position: absolute;
+  top: 30px;
+  left: var(--axis);
+  background: #ffffff35;
+  width: 1px;
+  height: 100%;
+}
+.career article:last-child .stem { display: none; }
+.career article::after {
+  width: 11px;
+  height: 11px;
+  translate: -46% -50%;
+  border-radius: 50%;
+  border: 1px solid #94867b;
+  background: #1d1c1b;
+  box-shadow: 0 0 0 5px #0a0a0b;
+}
+.career article[data-current=true]::after, .career article:hover::after, .career article:focus-within::after {
+  background: #ffc07d;
+  border-color: #ffe2a7;
+  box-shadow: 0 0 0 5px #241d15, 0 0 18px 6px #ffa74355;
+}
+.career article:has(details[open]) .stem { background: linear-gradient(#ffbc74,#ffffff35); }
 @media (prefers-reduced-motion: no-preference) {
-  .intro > * { animation: intro-rise .65s var(--ease) backwards; }
-  .intro > :nth-child(2) { animation-delay: .05s; }
-  .intro > :nth-child(3) { animation-delay: .1s; }
-  .intro > :nth-child(4) { animation-delay: .15s; }
-  .project-preview { animation: change-project .45s var(--ease); }
+  .career .stem { transform-origin: top; }
+  .career article::after { transition: box-shadow .4s, background-color .4s; }
+}
+@media(max-width: 720px) {
+  .career article { --axis: 6px; display: block; padding-left: 30px; }
+  .career .dates { font-size: 13px; margin-bottom: 10px; }
+}
+.ai-trigger {
+  border: 1px solid transparent;
+  background: linear-gradient(106deg,#211b15,#121213 58%,#1a1816) padding-box,
+    linear-gradient(110deg,#ffb45f,#ffcf9580 26%,#fff4 60%,#fff9) border-box;
+  box-shadow: -10px 2px 32px #ffaf4924, 9px -1px 22px #ffe5bd0d;
+}
+.ai-trigger:is(:hover,:focus-visible) {
+  box-shadow: -7px 0 36px #ffaf4954, 9px 0 24px #ffdaa81a;
+}
+.orbit-photo {
+  position: relative;
+  grid-area: 1 / 2 / 4;
+  width: clamp(160px,19vw,245px);
+  margin-inline: 5vw 4vw;
+  border-radius: 50%;
+  box-shadow: -8px -7px 36px #ffb66424, 0 0 80px #ffa9410d;
+}
+.orbit-photo span {
+  position: absolute;
+  inset: -7%;
+  border: 1px solid #ffcc8f45;
+  border-radius: inherit;
+  transform: rotate(-38deg);
+}
+.orbit-photo span + span { inset: -19%; border-color: #ffce901e; transform: rotate(135deg); }
+.orbit-photo span::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -50%;
+  width: 8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffdda7;
+  box-shadow: 0 0 9px 2px #ffbb6a, 0 0 33px 9px #ff9c4366;
+}
+.orbit-photo span + span::before { width: 5px; }
+@media (max-width: 639px) {
+  .orbit-photo { width: 20vw; grid-row: 1; margin-inline: 0 4vw; }
+  .orbit-photo span::before { width: 4px; }
+  .intro-title p { font-size: clamp(9px,2.65vw,12px); letter-spacing: .08em; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ai-trigger svg { transition: transform .55s var(--ease); }
+  .ai-trigger:hover svg { transform: rotate(-20deg) scale(1.25); }
+  .intro-title h1 { animation: title-rise .9s var(--ease) .08s backwards; }
+  .intro > p, .intro > div:last-child { animation: intro-rise .75s .23s var(--ease) backwards; }
+  .intro > div:last-child { animation-delay: .32s; }
+  .orbit-photo { animation: orbit-arrive 1.15s var(--ease) backwards; }
+  .orbit-photo span { animation: orbit-turn 38s linear infinite; }
+  .orbit-photo span + span { animation-duration: 61s; animation-direction: reverse; }
+  @keyframes orbit-turn { to { rotate: 1turn; } }
+  @keyframes orbit-arrive { from { opacity: 0; transform: rotate(12deg) scale(.65); } }
+  @keyframes title-rise {
+    from { opacity: 0; clip-path: inset(0 0 100%); transform: translateY(42%); }
+    to { clip-path: inset(-15%); }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
   .reading details[open] > :not(summary) { animation: intro-rise .35s var(--ease); }
   .reading details::details-content {
     interpolate-size: allow-keywords;
@@ -242,16 +341,9 @@ p {
   }
   .reading details[open]::details-content { block-size: auto; }
   @keyframes intro-rise { from { opacity: 0; transform: translateY(13px); } }
-  @keyframes change-project { from { opacity: .15; transform: translateX(14px); } }
 }
 
-/* =========================
-   Ambient audio control
-   ========================= */
-
-/* Level meter on the ambient-audio button. Height-only animation on three
-   short bars, cheap to paint, and it reads as "sound is playing" without
-   needing an analyser node hooked to the graph. */
+/* The search panel shows this meter while waiting for an answer. */
 @keyframes vu {
   0%, 100% { height: 2px; }
   50%      { height: 12px; }

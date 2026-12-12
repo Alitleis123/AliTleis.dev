@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LuArrowUpRight, LuChevronDown, LuImages } from "react-icons/lu";
 import { motion } from "framer-motion";
 import { featuredProjects, otherWork, type Project } from "../../data";
-import { COVER_MAP } from "../../lib/projectCovers";
+import ProjectArt from "./ProjectArt";
 import { fadeUp } from "../../lib/animations";
 import SectionHeading from "../SectionHeading";
 import Lightbox, { type LightboxState } from "../Lightbox";
@@ -31,57 +31,49 @@ function Links({ project }: { project: Project }) {
 }
 
 export default function Projects() {
-  const [project, select] = useState(featuredProjects[0]);
   const [gallery, setGallery] = useState<LightboxState>(null);
-  const Cover = COVER_MAP[project.coverKey!];
 
   return (
     <motion.section id="projects" className="pt-16 sm:pt-20" variants={fadeUp}
       initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.04 }}>
       <SectionHeading>Selected projects</SectionHeading>
-      <div className="grid items-start gap-6 md:grid-cols-[.92fr_1.08fr] md:gap-12">
-        <div className="grid grid-cols-2 gap-1 md:grid-cols-1">
-          {featuredProjects.map((item) => (
-            <button type="button" key={item.id} onClick={() => select(item)} aria-pressed={project === item}
-              className="group relative rounded-lg py-3 text-[14px] tracking-[-.02em] text-white/70 hover:text-white aria-pressed:bg-white/[.065] aria-pressed:text-white min-[375px]:text-base md:px-5 md:py-4 md:text-left md:text-lg">
-              <span className="font-medium">{item.title}</span>
-              <span className="mt-1 hidden text-sm text-white/60 md:block">{summaries[item.id]}</span>
-              <span aria-hidden className="absolute inset-x-5 bottom-0 h-0.5 origin-left scale-x-0 rounded-full bg-[#ffbf82] transition-transform duration-300 group-aria-pressed:scale-x-100 md:inset-y-4 md:left-0 md:h-auto md:w-0.5" />
-            </button>
-          ))}
-        </div>
-        <div key={project.id} className="project-preview min-w-0" aria-live="polite">
-          {project.gallery ? (
-            <button className="group relative block aspect-video w-full overflow-hidden rounded-xl" type="button"
-              aria-label={`Open ${project.title} gallery`}
-              onClick={() => setGallery({ images: project.gallery!, index: 0, title: project.title })}>
-              <div className="absolute inset-0 motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-[1.025]"><Cover /></div>
-              <span className="absolute right-3 bottom-3 flex items-center gap-1.5 rounded-md bg-black/80 px-2.5 py-1.5 text-xs">
-                <LuImages aria-hidden /> {project.gallery.length} screenshots
-              </span>
-            </button>
-          ) : <div className="relative aspect-video overflow-hidden rounded-xl"><Cover /></div>}
-          <p className="mt-4 text-[15px] leading-relaxed text-white/80">{project.desc}</p>
-          {project.metrics && (
-            <p className="mt-3 text-sm text-white/65">{project.metrics.map((m) => m.value + " " + m.label).join(" · ")}</p>
-          )}
-          <Links project={project} />
-        </div>
+      <div className="grid items-start gap-x-7 gap-y-9 md:grid-cols-2">
+        {featuredProjects.map((project) => (
+          <motion.article key={project.id} variants={fadeUp} initial="hidden" whileInView="visible"
+            viewport={{ once: true, amount: .12 }}>
+            {project.gallery ? (
+              <button type="button" className="group relative block w-full"
+                aria-label={`Open ${project.title} gallery`}
+                onClick={() => setGallery({ images: project.gallery!, index: 0, title: project.title })}>
+                <ProjectArt id={project.id} />
+                <span className="absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/70 px-2.5 py-1.5 text-xs text-white/75 group-hover:text-white">
+                  <LuImages aria-hidden /> {project.gallery.length} screenshots
+                </span>
+              </button>
+            ) : <ProjectArt id={project.id} />}
+            <h3 className="mt-4 text-2xl font-medium tracking-[-.035em]">{project.title}</h3>
+            <p className="mt-1.5 text-[15px] text-white/75 sm:text-base">{summaries[project.id]}</p>
+            <Links project={project} />
+            <details className="group border-t border-white/10">
+              <summary className="flex min-h-11 items-center justify-between gap-2 text-sm text-white/75 hover:text-[#ffca90]">
+                <span>How I built it<span className="sr-only">, {project.title}</span></span>
+                <LuChevronDown className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="pb-5 text-[15px] leading-[1.65] text-white/75">
+                <p>{project.desc}</p>
+                {project.metrics && (
+                  <p className="mt-3 text-sm">{project.metrics.map((m) => m.value + " " + m.label).join(" · ")}</p>
+                )}
+                <p className="my-4 text-sm leading-relaxed text-[#e7bb8f]">{project.range} · {project.tech?.join(" · ")}</p>
+                <ul className="list-disc space-y-4 pl-4 marker:text-white/40">
+                  {project.bullets.map((b) => <li key={b}>{b}</li>)}
+                </ul>
+              </div>
+            </details>
+          </motion.article>
+        ))}
       </div>
-
-      <div className="mt-5 divide-y divide-white/10 border-y border-white/10 text-sm">
-        <details key={project.id} className="group">
-          <summary className="flex items-center justify-between gap-2 py-4 hover:text-[#ffca90]">
-            How I built {project.title}
-            <LuChevronDown className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <div className="max-w-[76ch] pb-7 text-[15px] leading-[1.7] text-white/75">
-            <p className="mb-5 text-sm text-[#e7bb8f]">{project.range} · {project.tech?.join(" · ")}</p>
-            <ul className="list-disc space-y-4 pl-4 marker:text-white/40">
-              {project.bullets.map((b) => <li key={b}>{b}</li>)}
-            </ul>
-          </div>
-        </details>
+      <div className="mt-5 border-y border-white/15 text-sm">
         <details className="group">
           <summary className="flex items-center justify-between py-4 hover:text-[#ffca90]">
             {otherWork.length} more projects

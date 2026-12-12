@@ -23,7 +23,7 @@ export const metadata: Metadata = {
  */
 export default function Galaxy() {
   return (
-    <div className="reading relative mx-auto min-h-screen max-w-5xl px-5 text-[#f6f4f0] sm:px-8">
+    <div className="reading relative mx-auto min-h-screen max-w-[1120px] px-5 text-[#f6f4f0] sm:px-8">
       <Intro />
       <Timeline />
       <Projects />

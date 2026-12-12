@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { usePageArrival } from "./PageLink";
 import { BUILD_YEAR } from "../data";
+import BackgroundRings from "./BackgroundRings";
 import NavBar from "./NavBar";
 import CommandPalette from "./CommandPalette";
 import { askEndpoint } from "../lib/askApi";
@@ -71,11 +72,10 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
   // through Framer Motion, and none of it checked the preference before.
   return (
     <MotionConfig reducedMotion="user">
+      <BackgroundRings />
       <NavBar />
 
-      <main
-        className="relative z-10 pt-16"
-      >
+      <main className="relative z-10 overflow-x-clip pt-16">
         {children}
       </main>
 

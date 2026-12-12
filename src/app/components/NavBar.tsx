@@ -1,7 +1,6 @@
 "use client";
 
-import { LuSearch } from "react-icons/lu";
-import AmbientAudio from "./AmbientAudio";
+import { LuSparkles } from "react-icons/lu";
 import PageLink from "./PageLink";
 import ViewSwitch from "./ViewSwitch";
 import Wordmark from "./Wordmark";
@@ -17,17 +16,16 @@ export default function NavBar() {
         <button
           type="button"
           aria-haspopup="dialog"
-          aria-label="Search sections or ask AI"
+          aria-label="AI Search, find a section or ask about Ali"
           onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
-          className="group mx-auto flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[.04] px-2 text-[13px] text-white/70 hover:border-[#ffbe7d]/55 hover:bg-white/[.07] hover:text-white sm:w-full sm:max-w-[480px] sm:justify-start sm:gap-3 sm:px-4 sm:text-sm"
+          className="ai-trigger group mx-auto flex h-10 min-w-0 items-center gap-1.5 rounded-full px-3 text-[13px] sm:w-full sm:max-w-[460px] sm:gap-3 sm:px-4 sm:text-sm"
         >
-          <LuSearch aria-hidden className="shrink-0 text-base text-[#f2c089] motion-safe:transition-transform group-hover:scale-110" />
-          <span className="hidden truncate sm:inline">Find a section or ask AI about Ali</span>
-          <span className="whitespace-nowrap max-[355px]:hidden sm:hidden">Search</span>
-          <kbd className="ml-auto hidden shrink-0 font-mono text-xs text-white/55 md:inline">⌘ K</kbd>
+          <LuSparkles aria-hidden className="shrink-0 text-base text-[#ffcb88] max-[350px]:hidden" />
+          <span className="shrink-0 font-medium text-[#ffdfaf]">AI Search</span>
+          <span className="hidden truncate border-l border-white/20 pl-3 text-white/65 lg:inline">Ask about Ali or jump to a section</span>
+          <kbd className="ml-auto hidden shrink-0 font-mono text-xs text-white/60 sm:inline">⌘ K</kbd>
         </button>
-        <div className="flex items-center justify-end gap-0 sm:gap-3">
-          <AmbientAudio />
+        <div className="flex justify-end">
           <ViewSwitch tone="document" />
         </div>
       </div>

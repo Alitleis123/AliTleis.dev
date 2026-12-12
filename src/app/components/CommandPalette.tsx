@@ -617,7 +617,7 @@ export default function CommandPalette() {
                   aria-hidden
                   className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-faint)]"
                 >
-                  Search
+                  AI Search
                 </span>
                 <input
                   ref={inputRef}

@@ -1,27 +1,28 @@
 import Image from "next/image";
 import { FaGithub, FaLinkedin } from "react-icons/fa";
-import { LuArrowUpRight, LuMail } from "react-icons/lu";
+import { LuArrowUpRight, LuCodeXml, LuMail } from "react-icons/lu";
 import { RESUME_HREF, socials, withBasePath } from "../../data";
 
 export default function Intro() {
   return (
-    <section id="about" className="intro grid items-center gap-x-10 gap-y-5 pt-12 sm:grid-cols-[1fr_auto] sm:pt-20 md:gap-x-16">
-      <div className="flex items-center gap-5">
-        <Image src={withBasePath("/portrait/ali.webp")} alt="Ali Tleis" width={900} height={1050} priority
-          className="size-16 shrink-0 rounded-full object-cover object-[50%_36%] sm:hidden" />
-        <div>
-          <h1 className="text-[clamp(2.75rem,5.6vw,4.75rem)] font-medium leading-none tracking-[-.055em]">Ali Tleis</h1>
-          <p className="mt-2 text-base text-[#f5c590] sm:mt-3 sm:text-lg">Software developer</p>
-        </div>
+    <section id="about" className="intro grid grid-cols-[1fr_auto] items-center gap-y-5 pt-12 sm:gap-x-12 sm:pt-20 lg:pt-24">
+      <div className="intro-title">
+        <p className="mb-3 flex items-center gap-2 font-mono text-xs tracking-[.14em] text-[#ffbf78] uppercase sm:text-sm">
+          <LuCodeXml aria-hidden className="text-lg" /> Software developer
+        </p>
+        <h1 className="-ml-[.045em] text-[clamp(2.8rem,7vw,6.25rem)] font-[525] leading-none tracking-[-.065em]">Ali Tleis<span className="text-[#ffbb70]">.</span></h1>
       </div>
-      <Image src={withBasePath("/portrait/ali.webp")} alt="Ali Tleis" width={900} height={1050} priority
-        className="col-start-2 row-span-3 row-start-1 hidden w-[clamp(135px,17vw,190px)] rounded-2xl sm:block" />
-      <p className="max-w-[53ch] text-[17px] leading-[1.65] tracking-[-.012em] text-white/75 sm:text-[19px]">
-        I study computer science and sociology at Northeastern and build video tools at Sideband. At MIT Lincoln Laboratory, I cut search latency by 70%.
+      <div className="orbit-photo">
+        <span aria-hidden /><span aria-hidden />
+        <Image src={withBasePath("/portrait/ali.webp")} alt="Ali Tleis" width={900} height={1050} priority
+          className="relative aspect-square w-full rounded-full border border-white/20 object-cover object-[50%_36%]" />
+      </div>
+      <p className="max-w-[52ch] max-sm:col-span-2 text-[17px] leading-[1.65] tracking-[-.012em] text-white/75 sm:text-[19px]">
+        I study computer science and sociology at Northeastern and build video tools at Sideband. At <strong className="font-medium text-white">MIT Lincoln Laboratory</strong>, I cut search latency by 70%.
       </p>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm sm:gap-x-6">
+      <div className="flex flex-wrap items-center max-sm:col-span-2 gap-x-5 gap-y-2 pt-1 text-sm sm:gap-x-6">
         <a href={RESUME_HREF} target="_blank" rel="noopener noreferrer"
-          className="inline-flex h-11 items-center gap-2 rounded-full bg-[#f5eee4] px-5 font-medium text-black hover:bg-[#ffcc93]">
+          className="inline-flex h-11 items-center gap-2 rounded-full bg-[#ffbc74] px-5 font-medium text-black hover:bg-[#ffcc93]">
           View resume <LuArrowUpRight aria-hidden className="text-base" />
         </a>
         {[
