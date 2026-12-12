@@ -24,28 +24,27 @@ export default function Choose() {
         <Desk />
         <div className={styles.sky}><SpaceField /></div>
       </div>
-      <Link prefetch={false} href="/galaxy/" data-choice="developer" className={styles.developer}>
+      <Link prefetch={false} href="/galaxy/" data-choice="developer" className={styles.developer}
+        aria-labelledby="open-portfolio" aria-describedby="portfolio-summary">
         <div className={styles.copy}>
           <span><LuAlignLeft aria-hidden /> Recruiter friendly</span>
           <h2><span>The portfolio</span></h2>
-          <p>Everything in order, straight down the page. Roles, projects, stack and the resume, where you expect them to be.</p>
-          <div><strong><LuTerminal aria-hidden />Open</strong> Scroll it like any other site</div>
+          <p id="portfolio-summary">My experience, projects, tech stack and resume. Read straight through or ask AI about my work.</p>
+          <strong id="open-portfolio"><LuTerminal aria-hidden />Open portfolio</strong>
         </div>
       </Link>
-      <Link prefetch={false} href="/studio/" data-choice="editor" className={styles.editor}>
+      <Link prefetch={false} href="/studio/" data-choice="editor" className={styles.editor}
+        aria-labelledby="open-suite" aria-describedby="suite-summary">
         <div className={styles.copy}>
           <span><LuClapperboard aria-hidden /> The creative one</span>
           <h2><span>The editing suite</span></h2>
-          <p>The same work as a sequence in an editor. Scrub the timeline and every section composes itself to that moment, with the audio cut to match.</p>
-          <div>
-            <strong>
-              <svg aria-hidden viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M2 8v4" /><path d="M6 4v12" /><path d="M10 2v16" /><path d="M14 6v8" /><path d="M18 8v4" />
-              </svg>
-              Open
-            </strong>
-            Slower to read, more to look at
-          </div>
+          <p id="suite-summary">Watch my edit, compare it with the original footage, or scrub through my portfolio reel.</p>
+          <strong id="open-suite">
+            <svg aria-hidden viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M2 8v4" /><path d="M6 4v12" /><path d="M10 2v16" /><path d="M14 6v8" /><path d="M18 8v4" />
+            </svg>
+            Open editing suite
+          </strong>
         </div>
       </Link>
     </main>

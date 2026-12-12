@@ -17,7 +17,7 @@ export default function Desk() {
   const reflection = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const enabled = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (min-width: 521px) and (aspect-ratio > 4/5)");
+    const enabled = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (min-width: 521px) and (orientation: landscape)");
     const room = desk.current!, city = skyline.current!, keys = foreground.current!;
     const shift = (x: number, y: number) => {
       room.style.transform = `translate(${-x * .24}%, ${-y * .36}%)`;
