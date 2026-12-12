@@ -3,9 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
-  LuArrowUpRight, LuChevronLeft, LuChevronRight, LuPause, LuPlay, LuRotateCcw, LuVolume2, LuVolumeX,
+  LuArrowUpRight, LuSkipBack, LuSkipForward, LuPanelLeft, LuFilm, LuStepBack, LuStepForward, LuPause, LuPlay, LuRotateCcw, LuVolume2, LuVolumeX,
 } from "react-icons/lu";
 import {
   coreStack, featuredProjects, RESUME_HREF, RESUME_PREVIEW_SRC, socials, timeline, withBasePath,
@@ -17,6 +17,7 @@ import FeaturedEdit from "./FeaturedEdit";
 import { TopBar } from "./Panels";
 import ReelAudio, { useReelAudioPref } from "./ReelAudio";
 import { COMPS, TOTAL, clock } from "./comps";
+import { MediaBin, ReelTimeline } from "./ReelTimeline";
 import styles from "./reel.module.css";
 
 const projectLines: Record<string, string> = {
@@ -41,6 +42,7 @@ export default function Studio() {
 }
 
 function PortfolioReel({ start }: { start: number }) {
+  const [binToggled, toggleBin] = useState(false);
   const [time, setTime] = useState(start);
   const [running, setRunning] = useState(false);
   const { muted, toggle } = useReelAudioPref();
@@ -71,6 +73,10 @@ function PortfolioReel({ start }: { start: number }) {
     setTime(seconds);
   }
 
+  function frame(offset: number) {
+    seek(Math.max(0, Math.min(TOTAL, (Math.round(time * 24) + offset) / 24)));
+  }
+
   function jump(offset: number) {
     const next = (index + offset + COMPS.length) % COMPS.length;
     seek(COMPS[next].start);
@@ -92,7 +98,7 @@ function PortfolioReel({ start }: { start: number }) {
       const elapsed = (now - previous) / 1000;
       previous = now;
       setTime((t) => Math.min(TOTAL, t + elapsed));
-    }, 50);
+    }, 1000 / 24);
     const pause = () => { if (document.hidden) setRunning(false); };
     document.addEventListener("visibilitychange", pause);
     return () => {
@@ -103,7 +109,11 @@ function PortfolioReel({ start }: { start: number }) {
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement) return;
-    if (event.key === "ArrowLeft") jump(-1);
+    if (event.key === "Escape") toggleBin(false);
+    else if (event.key === ",") frame(-1);
+    else if (event.key === ".") frame(1);
+    else if (event.key === "k") play();
+    else if (event.key === "ArrowLeft") jump(-1);
     else if (event.key === "ArrowRight") jump(1);
     else if (event.key === " " && !(event.target as Element).closest("a,button")) play();
     else return;
@@ -119,144 +129,152 @@ function PortfolioReel({ start }: { start: number }) {
       <TopBar />
       <ReelAudio time={time} playing={playing} muted={muted} onUnavailable={() => setAudioFailed(true)} />
       <main className={styles.player} aria-label="Portfolio reel">
-        <div className={styles.stage}
-          onTouchStart={(e) => { touch.current = [e.touches[0].clientX, e.touches[0].clientY]; }}
-          onTouchEnd={(e) => {
-            if (!touch.current) return;
-            const dx = e.changedTouches[0].clientX - touch.current[0];
-            const dy = e.changedTouches[0].clientY - touch.current[1];
-            if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) jump(dx < 0 ? 1 : -1);
-            touch.current = null;
-          }}>
-          <section key={scene.id} className={styles.scene} data-scene={scene.id} aria-label={scene.name}>
-            <Image className={styles.backdrop} alt="" fill priority sizes="100vw"
-              src={withBasePath(`/studio/${scene.art}.webp`)} />
-            {scene.id === "intro" && <>
-              <div className={styles.rain} aria-hidden />
-              <div className={styles.copy}>
-                <span className={styles.eyebrow}>Portfolio reel</span>
-                <h1>Ali <em>Tleis</em></h1>
-                <p>Software developer &amp; video editor</p>
-                <div className={styles.actions}>
-                  <button type="button" className={styles.primary} onClick={play}>
-                    <Play fill="currentColor" aria-hidden /> {playText}
-                  </button>
-                  <span>1 min 15 sec</span>
-                </div>
-              </div>
-            </>}
-            {items.length > 0 && (
-              <div className={styles.feature}>
-                <div className={styles.copy}>
-                  <span className={styles.eyebrow}>{scene.name} &nbsp; {shot + 1} / {items.length}</span>
-                  <div key={shot} className={styles.shot}>
-                    <h1>{items[shot].title}</h1>
-                    {scene.id === "timeline" && <small>{entry.subtitle} · {entry.range}</small>}
-                    <p>{scene.id === "projects" ? projectLines[project.id] : experienceLines[entry.id]}</p>
+        <div className={styles.workspace} data-toggled={binToggled}>
+          <MediaBin index={index} seek={(t) => {
+            seek(t);
+            if (matchMedia("(max-width: 900px), (max-height: 645px)").matches) toggleBin(false);
+          }} />
+          <div className={styles.monitor}>
+            <div className={styles.bar}>
+              <button aria-label="Toggle chapters" title="Toggle chapters" aria-controls="reel-bin" onClick={() => toggleBin(!binToggled)}>
+                <LuPanelLeft aria-hidden /> <span>Chapters</span>
+              </button>
+              <LuFilm aria-hidden /> {scene.name}
+              <small>24 fps</small>
+            </div>
+            <div className={styles.stage}
+              onTouchStart={(e) => { touch.current = [e.touches[0].clientX, e.touches[0].clientY]; }}
+              onTouchEnd={(e) => {
+                if (!touch.current) return;
+                const dx = e.changedTouches[0].clientX - touch.current[0];
+                const dy = e.changedTouches[0].clientY - touch.current[1];
+                if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) jump(dx < 0 ? 1 : -1);
+                touch.current = null;
+              }}>
+              <section key={scene.id} className={styles.scene} data-scene={scene.id} aria-label={scene.name}>
+                <Image className={styles.backdrop} alt="" fill priority sizes="100vw"
+                  src={withBasePath(`/studio/${scene.art}.webp`)} />
+                {scene.id === "intro" && <>
+                  <div className={styles.rain} aria-hidden />
+                  <div className={styles.copy}>
+                    <span className={styles.eyebrow}>Portfolio reel</span>
+                    <h1 aria-label="Ali Tleis"><span aria-hidden>Ali</span>{" "}<em aria-hidden>Tleis</em></h1>
+                    <p>Software developer &amp; video editor</p>
                     <div className={styles.actions}>
-                      {scene.id === "projects" ?
-                        <a href={project.demo ?? project.repo} target="_blank" rel="noopener noreferrer">Visit project <LuArrowUpRight /></a>
-                        : <PageLink href="/galaxy/#timeline">Full experience <LuArrowUpRight /></PageLink>}
+                      <button type="button" className={styles.primary} onClick={play}>
+                        <Play fill="currentColor" aria-hidden /> {playText}
+                      </button>
+                      <span>1 min 15 sec</span>
                     </div>
                   </div>
-                  <div className={styles.picks}>
-                    {items.map((item, i) => (
-                      <button key={item.id} onClick={() => seek(scene.start + step * i)}
-                        aria-current={i === shot ? "true" : undefined} aria-label={item.title} title={item.title}>
-                        {String(i + 1).padStart(2, "0")}
-                      </button>
-                    ))}
+                </>}
+                {items.length > 0 && (
+                  <div className={styles.feature}>
+                    <div className={styles.copy}>
+                      <span className={styles.eyebrow}>{scene.name} &nbsp; {shot + 1} / {items.length}</span>
+                      <div key={shot} className={styles.shot}>
+                        <h1>{items[shot].title}</h1>
+                        {scene.id === "timeline" && <small>{entry.subtitle} · {entry.range}</small>}
+                        <p>{scene.id === "projects" ? projectLines[project.id] : experienceLines[entry.id]}</p>
+                        <div className={styles.actions}>
+                          {scene.id === "projects" ?
+                            <a href={project.demo ?? project.repo} target="_blank" rel="noopener noreferrer">Visit project <LuArrowUpRight /></a>
+                            : <PageLink href="/galaxy/#timeline">Full experience <LuArrowUpRight /></PageLink>}
+                        </div>
+                      </div>
+                      <div className={styles.picks}>
+                        {items.map((item, i) => (
+                          <button key={item.id} onClick={() => seek(scene.start + step * i)}
+                            aria-current={i === shot ? "true" : undefined} aria-label={item.title} title={item.title}>
+                            {String(i + 1).padStart(2, "0")}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {scene.id === "projects" && Cover ?
+                      <div key={shot} className={styles.cover}><Cover /></div>
+                      : <div key={shot} className={styles.logo}>
+                          {entry.icon && <Image src={entry.icon} width={180} height={180} alt="" />}
+                        </div>}
                   </div>
-                </div>
-                {scene.id === "projects" && Cover ?
-                  <div key={shot} className={styles.cover}><Cover /></div>
-                  : <div key={shot} className={styles.logo}>
-                      {entry.icon && <Image src={entry.icon} width={180} height={180} alt="" />}
-                    </div>}
-              </div>
-            )}
-            {scene.id === "stack" && (
-              <div className={styles.feature}>
-                <div className={styles.copy}>
-                  <span className={styles.eyebrow}>Skills</span>
-                  <h1>My <em>toolkit</em></h1>
-                  <p>Python for video processing, Rust for streaming and TypeScript for the web.</p>
-                  <div className={styles.actions}><PageLink href="/galaxy/#stack">All technical skills <LuArrowUpRight /></PageLink></div>
-                </div>
-                <ul className={styles.tools}>
-                  {coreStack.map((tool, i) => {
-                    const Icon = tool.iconKey && ICON_MAP[tool.iconKey];
-                    return <li key={tool.name} style={{ animationDelay: `${i * 70}ms` }}>
-                      {Icon && <Icon style={{ color: techColor(tool.name) }} />}{tool.name}
-                    </li>;
-                  })}
-                </ul>
-              </div>
-            )}
-            {scene.id === "offclock" && (
-              <div className={styles.feature}>
-                <div className={styles.copy}>
-                  <span className={styles.eyebrow}>Editing</span>
-                  <h1>Eyes Without<br /><em>a Face</em></h1>
-                  <p>Drag across the original shot to reveal the light, reflections and type I added.</p>
-                  <div className={styles.actions}><Link prefetch={false} href="/studio/">Open featured edit <LuArrowUpRight /></Link></div>
-                </div>
-                <div className={styles.preview}>
-                  <Image src={withBasePath("/studio/reflection.webp")} alt="An eye with a face in the reflection" fill sizes="50vw" />
-                  <Image src={withBasePath("/offclock/eye-edit.webp")} alt="An editing session in After Effects" fill sizes="50vw" />
-                </div>
-              </div>
-            )}
-            {scene.id === "resume" && (
-              <div className={styles.feature}>
-                <div className={styles.copy}>
-                  <span className={styles.eyebrow}>Resume</span>
-                  <h1>On <em>paper</em></h1>
-                  <p>Experience, education and selected work in a one-page PDF.</p>
-                  <div className={styles.actions}>
-                    <a className={styles.primary} href={RESUME_HREF} download>Download PDF</a>
-                    <a href={RESUME_HREF} target="_blank" rel="noopener noreferrer">Open <LuArrowUpRight /></a>
+                )}
+                {scene.id === "stack" && (
+                  <div className={styles.feature}>
+                    <div className={styles.copy}>
+                      <span className={styles.eyebrow}>Skills</span>
+                      <h1>My <em>toolkit</em></h1>
+                      <p>Python for video processing, Rust for streaming and TypeScript for the web.</p>
+                      <div className={styles.actions}><PageLink href="/galaxy/#stack">All technical skills <LuArrowUpRight /></PageLink></div>
+                    </div>
+                    <ul className={styles.tools}>
+                      {coreStack.map((tool, i) => {
+                        const Icon = tool.iconKey && ICON_MAP[tool.iconKey];
+                        return <li key={tool.name} style={{ animationDelay: `${i * 70}ms` }}>
+                          {Icon && <Icon style={{ color: techColor(tool.name) }} />}{tool.name}
+                        </li>;
+                      })}
+                    </ul>
                   </div>
-                </div>
-                <Image className={styles.paper} src={RESUME_PREVIEW_SRC} alt="" width={900} height={1165} sizes="330px" />
-              </div>
-            )}
-            {scene.id === "contact" && (
-              <div className={styles.copy}>
-                <span className={styles.eyebrow}>Contact</span>
-                <h1>Get in <em>touch</em></h1>
-                <div className={styles.actions}>
-                  <a className={styles.primary} href={`mailto:${socials.email}`}>Email me <LuArrowUpRight /></a>
-                  <a href={socials.github} target="_blank" rel="noopener noreferrer">GitHub <LuArrowUpRight /></a>
-                  <a href={socials.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn <LuArrowUpRight /></a>
-                </div>
-              </div>
-            )}
-          </section>
-        </div>
+                )}
+                {scene.id === "offclock" && (
+                  <div className={styles.feature}>
+                    <div className={styles.copy}>
+                      <span className={styles.eyebrow}>Editing</span>
+                      <h1>Eyes Without<br /><em>a Face</em></h1>
+                      <p>Drag across the original shot to reveal the light, reflections and type I added.</p>
+                      <div className={styles.actions}><Link prefetch={false} href="/studio/">Open featured edit <LuArrowUpRight /></Link></div>
+                    </div>
+                    <div className={styles.preview}>
+                      <Image src={withBasePath("/studio/reflection.webp")} alt="An eye with a face in the reflection" fill sizes="50vw" />
+                      <Image src={withBasePath("/offclock/eye-edit.webp")} alt="An editing session in After Effects" fill sizes="50vw" />
+                    </div>
+                  </div>
+                )}
+                {scene.id === "resume" && (
+                  <div className={styles.feature}>
+                    <div className={styles.copy}>
+                      <span className={styles.eyebrow}>Resume</span>
+                      <h1>On <em>paper</em></h1>
+                      <p>Experience, education and selected work in a one-page PDF.</p>
+                      <div className={styles.actions}>
+                        <a className={styles.primary} href={RESUME_HREF} download>Download PDF</a>
+                        <a href={RESUME_HREF} target="_blank" rel="noopener noreferrer">Open <LuArrowUpRight /></a>
+                      </div>
+                    </div>
+                    <Image className={styles.paper} src={RESUME_PREVIEW_SRC} alt="" width={900} height={1165} sizes="330px" />
+                  </div>
+                )}
+                {scene.id === "contact" && (
+                  <div className={styles.copy}>
+                    <span className={styles.eyebrow}>Contact</span>
+                    <h1>Get in <em>touch</em></h1>
+                    <div className={styles.actions}>
+                      <a className={styles.primary} href={`mailto:${socials.email}`}>Email me <LuArrowUpRight /></a>
+                      <a href={socials.github} target="_blank" rel="noopener noreferrer">GitHub <LuArrowUpRight /></a>
+                      <a href={socials.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn <LuArrowUpRight /></a>
+                    </div>
+                  </div>
+                )}
+              </section>
+            </div>
 
-        <div className={styles.deck}>
-          <div className={styles.controls}>
-            <button type="button" aria-label="Previous chapter" onClick={() => jump(-1)}><LuChevronLeft /></button>
-            <button type="button" aria-label={playText} onClick={play} className={styles.play}><Play fill={ended ? "none" : "currentColor"} /></button>
-            <button type="button" aria-label="Next chapter" onClick={() => jump(1)}><LuChevronRight /></button>
-            <span>{clock(time)}</span>
-            <input type="range" min="0" max={TOTAL} step=".05" value={time} aria-label="Reel timeline"
-              aria-valuetext={`${scene.name}, ${clock(time)} of ${clock(TOTAL)}`}
-              onChange={(e) => seek(e.target.valueAsNumber)}
-              style={{ "--played": `${time / TOTAL * 100}%` } as CSSProperties} />
-            <span>{clock(TOTAL)}</span>
-            <button type="button" title="Eyes Without a Face, instrumental by Billy Idol" disabled={audioFailed} aria-label={audioFailed ? "Audio unavailable" : muted ? "Unmute" : "Mute"} onClick={toggle}><Volume /></button>
+            <div className={styles.controls}>
+              <span>{clock(time)}:{String(Math.floor(time * 24 + 0.0001) % 24).padStart(2, "0")}</span>
+              <div>
+                <button type="button" aria-label="Previous chapter" title="Previous chapter" onClick={() => jump(-1)}><LuSkipBack /></button>
+                <button type="button" aria-label="Previous frame" title="Previous frame (,)" onClick={() => frame(-1)}><LuStepBack /></button>
+                <button type="button" aria-label={playText} title={playText + " (K)"} onClick={play} className={styles.play}>
+                  <Play fill={ended ? "none" : "currentColor"} />
+                </button>
+                <button type="button" aria-label="Next frame" title="Next frame (.)" onClick={() => frame(1)}><LuStepForward /></button>
+                <button type="button" aria-label="Next chapter" title="Next chapter" onClick={() => jump(1)}><LuSkipForward /></button>
+              </div>
+              <button type="button" title="Eyes Without a Face, instrumental by Billy Idol" disabled={audioFailed}
+                aria-label={audioFailed ? "Audio unavailable" : muted ? "Unmute" : "Mute"} onClick={toggle}><Volume /></button>
+            </div>
           </div>
-          <nav aria-label="Reel chapters" className={styles.chapters}>
-            {COMPS.map((c, i) => (
-              <button type="button" key={c.id} aria-current={i === index ? "step" : undefined} onClick={() => seek(c.start)}>
-                <Image src={withBasePath(`/studio/${c.art}.webp`)} alt="" fill sizes="210px" />
-                <span>{c.name}</span>
-              </button>
-            ))}
-          </nav>
         </div>
+        <ReelTimeline index={index} time={time} muted={muted || audioFailed} seek={seek} />
       </main>
     </div>
   );
