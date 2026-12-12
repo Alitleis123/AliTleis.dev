@@ -1028,57 +1028,35 @@ section {
   .ask-reading { animation: none; opacity: 0.7; }
 }
 
-/* =========================
-   Arriving from the other view
-   ========================= */
-
-/* A plain mount animation, not a view transition.
-
-   The morph this replaces snapshotted the whole document on every toggle, and
-   the reading view is nearly nine thousand pixels tall with a live canvas on
-   it, so each move captured and composited two full page images. These are
-   ordinary keyframes on a handful of elements, so nothing is captured and the
-   compositor has four boxes to move rather than two page-sized textures.
-
-   Only the parts that differ between the views animate. The wordmark and the
-   view switch sit within three pixels of the same place on both routes, so
-   moving them would invent a difference that is not there, and the switch in
-   particular should hold still under the cursor that just clicked it. */
-
-.enter-swap {
-  animation: enter-swap 300ms cubic-bezier(0.32, 0.72, 0, 1) both;
+/* Navigation between the desk, portfolio and studio. */
+.signature {
+  display: inline-block;
+  font-size: 20px;
+  font-weight: 520;
+  letter-spacing: -.04em;
+  white-space: nowrap;
+  line-height: 1.1;
+  view-transition-name: signature;
+}
+@media (max-width: 460px) {
+  .signature { font-size: 18px; }
 }
 
-/* A short stagger, so the bar fills in rather than appearing at once. */
-.enter-swap-1 {
-  animation-delay: 40ms;
-}
-
-/* The page under the bar is wholly different, so it gets the longer fade and
-   no movement. Sliding a full page reads as jank at any speed. */
-.enter-page {
-  animation: enter-page 360ms ease-out both;
-}
-
-@keyframes enter-swap {
-  from {
-    opacity: 0;
-    transform: translateY(-7px);
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, summary, a):not([disabled]) {
+    transition: scale .28s var(--ease), background-color .24s, color .2s, border-color .24s, box-shadow .24s;
   }
-}
-
-@keyframes enter-page {
-  from {
-    opacity: 0;
+  :where(button, summary, a):not([disabled]):active {
+    scale: .95;
+    transition-duration: .09s;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .enter-swap,
-  .enter-swap-1,
-  .enter-page {
-    animation: none;
-  }
+  a .signature { transition: color .2s, transform .4s var(--ease); }
+  a:hover .signature { color: #ffbe7d; transform: translateX(2px); }
+  ::view-transition-group(signature) { animation-duration: .52s; animation-timing-function: var(--ease); }
+  ::view-transition-old(root) { animation: depart .38s ease-in both; }
+  ::view-transition-new(root) { animation: arrive .56s var(--ease) both; }
+  @keyframes depart { to { transform: scale(1.045); opacity: 0; } }
+  @keyframes arrive { from { transform: translateY(18px) scale(.975); opacity: 0; } }
 }
 
 /* ── Media Pool door ───────────────────────────────────────────

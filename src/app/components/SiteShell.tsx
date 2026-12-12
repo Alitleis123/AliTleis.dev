@@ -3,7 +3,7 @@
 import { MotionConfig } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { clearSwitchArrival, isSwitchArrival } from "../lib/switchArrival";
+import { usePageArrival } from "./PageLink";
 import { BUILD_YEAR } from "../data";
 import BackgroundRings from "./BackgroundRings";
 import NavBar from "./NavBar";
@@ -34,28 +34,7 @@ let firstView = true;
 export default function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  /**
-   * Arrived from the editing suite.
-   *
-   * Read here rather than in NavBar because consuming the flag clears it and
-   * there has to be exactly one reader per navigation.
-   *
-   * Keyed on the pathname rather than held in useState, because the root
-   * layout keeps this component mounted across every route, so a state
-   * initialiser runs once for the life of the tab and never again. Read
-   * during render rather than from an effect, or the page paints at full
-   * opacity and then jumps back to zero to animate.
-   *
-   * A cold open does not fade. This is the page a recruiter lands on, and
-   * ramping the hero up from nothing delays the only thing they came for.
-   */
-  const entering = isSwitchArrival(pathname);
-
-  // Retire it once this arrival has rendered, so a later reload does not
-  // inherit the animation. An effect, because render has to stay pure.
-  useEffect(() => {
-    if (entering) clearSwitchArrival();
-  }, [entering, pathname]);
+  usePageArrival();
 
   // Counts each page view for the Site screen in Media Pool, Ali's own app,
   // which reads the log. Opening the site once with ?notrack stops counting
@@ -112,10 +91,10 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
       <BackgroundRings />
-      <NavBar entering={entering} />
+      <NavBar />
 
       <main
-        className={`relative z-10 pt-16 ${entering ? "enter-page" : ""}`}
+        className="relative z-10 pt-16"
       >
         {children}
       </main>
