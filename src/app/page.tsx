@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { LuAlignLeft, LuClapperboard } from "react-icons/lu";
 import Wordmark from "./components/Wordmark";
-import PageLink from "./components/PageLink";
+import Link from "next/link";
 import SpaceField from "./components/SpaceField";
 import Monitor from "./Monitor";
 import { RESUME_HREF, SITE_URL, socials, withBasePath } from "./data";
@@ -32,22 +32,22 @@ export default function Choose() {
         </div>
         <div className={styles.sky}><SpaceField /></div>
       </div>
-      <PageLink href="/galaxy/" data-choice="developer" className={styles.developer}>
+      <Link prefetch={false} href="/galaxy/" data-choice="developer" className={styles.developer}>
         <div className={styles.copy}>
           <span><LuAlignLeft aria-hidden /> Recruiter friendly</span>
           <h2>The portfolio</h2>
           <p>Everything in order, straight down the page. Roles, projects, stack and the resume, where you expect them to be.</p>
           <div><strong>Open</strong> Scroll it like any other site</div>
         </div>
-      </PageLink>
-      <PageLink href="/studio/" data-choice="editor" className={styles.editor}>
+      </Link>
+      <Link prefetch={false} href="/studio/" data-choice="editor" className={styles.editor}>
         <div className={styles.copy}>
           <span><LuClapperboard aria-hidden /> The creative one</span>
           <h2>The editing suite</h2>
           <p>The same work as a sequence in an editor. Scrub the timeline and every section composes itself to that moment, with the audio cut to match.</p>
           <div><strong>Open</strong> Slower to read, more to look at</div>
         </div>
-      </PageLink>
+      </Link>
     </main>
   );
 }

@@ -11,7 +11,6 @@ import {
   coreStack, featuredProjects, RESUME_HREF, RESUME_PREVIEW_SRC, socials, timeline, withBasePath,
 } from "../data";
 import { ICON_MAP, techColor } from "../lib/techIcons";
-import PageLink from "../components/PageLink";
 import FeaturedEdit from "./FeaturedEdit";
 import { TopBar } from "./Panels";
 import ReelAudio, { useReelAudioPref } from "./ReelAudio";
@@ -180,7 +179,7 @@ function PortfolioReel({ start }: { start: number }) {
                         <div className={styles.actions}>
                           {scene.id === "projects" ?
                             <a href={project.demo ?? project.repo} target="_blank" rel="noopener noreferrer">Visit project <LuArrowUpRight /></a>
-                            : <PageLink href="/galaxy/#timeline">Full experience <LuArrowUpRight /></PageLink>}
+                            : <Link prefetch={false} href="/galaxy/#timeline">Full experience <LuArrowUpRight /></Link>}
                         </div>
                       </div>
                       <div className={styles.picks}>
@@ -205,7 +204,7 @@ function PortfolioReel({ start }: { start: number }) {
                       <span className={styles.eyebrow}>Skills</span>
                       <h1>My <em>toolkit</em></h1>
                       <p>Python for video processing, Rust for streaming and TypeScript for the web.</p>
-                      <div className={styles.actions}><PageLink href="/galaxy/#stack">All technical skills <LuArrowUpRight /></PageLink></div>
+                      <div className={styles.actions}><Link prefetch={false} href="/galaxy/#stack">All technical skills <LuArrowUpRight /></Link></div>
                     </div>
                     <ul className={styles.tools}>
                       {coreStack.map((tool, i) => {

@@ -44,6 +44,15 @@
   mask-image: linear-gradient(transparent, black 17%, black 79%, transparent), linear-gradient(90deg, transparent, black 7% 93%, transparent);
   mask-composite: intersect;
 }
+/* Cool window light on the programming half, tungsten on the edit desk. */
+.desk::after {
+  content: "";
+  position: absolute;
+  inset: 0 50% 0 0;
+  background: #5f91b9;
+  mix-blend-mode: color;
+  opacity: .72;
+}
 /* Both displays are registered to the photograph, including on narrow screens. */
 .monitor {
   position: absolute;
@@ -70,16 +79,18 @@
 .terminal span + span { color: #9ad5e5; }
 .sky {
   position: absolute;
-  inset: 0 26% 0 0;
-  opacity: .72;
-  mask-image: radial-gradient(ellipse 76% 50% at 25% 0%,black 20%,transparent);
+  inset: 0 50% 0 0;
+  opacity: .95;
+  mask-image: radial-gradient(ellipse 95% 70% at 32% 0%,black 32%,transparent);
 }
 .scene::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(#06070999,transparent 22%,transparent 86%,#070709 102%),
-    linear-gradient(90deg,#06080a,transparent 10% 90%,#06080a);
+    linear-gradient(90deg,#06080a,transparent 10% 90%,#06080a),
+    linear-gradient(90deg,transparent 44%,#040508bc 50%,transparent 56%),
+    linear-gradient(90deg,#26487026 0% 50%,#a1501412 50% 100%);
 }
 .developer, .editor {
   position: relative;
@@ -90,14 +101,27 @@
   outline-offset: -4px;
 }
 .split > a:active { scale: 1; }
-.developer { grid-column: 1; --tint: #d1e5f3; }
+.developer { grid-column: 1; --tint: #b6dcff; }
 .editor { grid-column: 2; --tint: #ffba72; }
 .editor::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
   width: 1px;
-  background: linear-gradient(transparent 3%, #fff1 34%, #fff1 60%, #ffe3bf47 80%, transparent);
+  background: linear-gradient(transparent, #cce8ff42 18%, #fff4 76%, transparent);
+}
+@media (min-width: 521px) and (aspect-ratio > 4/5) {
+  .developer { background: linear-gradient(transparent 46%,#0b192943); }
+  .editor { background: linear-gradient(transparent 46%,#32180736); }
+  .split > a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: radial-gradient(ellipse at 50% 39%, transparent 15%, #0006 93%);
+    pointer-events: none;
+  }
+  .split:has(> a:is(:hover,:focus-visible)) > a:not(:hover,:focus-visible)::after { opacity: 1; }
 }
 .copy {
   position: relative;
@@ -167,7 +191,7 @@
   .developer, .editor { grid-column: 1 / -1; pointer-events: none; }
   .editor { grid-row: 1 / 4; }
   .editor::before { display: none; }
-  .editor .copy { border-top: 1px solid #ffffff24; }
+  .editor .copy { border-top: 1px solid #ffffff33; }
   .developer::after, .editor::after { content: ""; grid-row: 1; width: 50%; pointer-events: auto; }
   .editor::after { justify-self: end; }
   .copy { grid-row: -2; pointer-events: auto; margin: auto; width: 88vw; padding: clamp(20px,3.5svh,38px) 0; }
@@ -203,6 +227,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .terminal span { animation: write-line 7s steps(32, end) infinite; }
   .terminal span + span { animation-name: write-next; }
+  .split > a::after { transition: opacity .45s var(--ease); }
   .copy strong { transition: background-color .28s, color .28s, transform .35s var(--ease); }
   .split a:active strong { transform: scale(.9); }
   .copy h2 { transition: transform .5s var(--ease); }

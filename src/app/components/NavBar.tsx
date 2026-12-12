@@ -1,7 +1,7 @@
 "use client";
 
 import { LuSparkles } from "react-icons/lu";
-import PageLink from "./PageLink";
+import Link from "next/link";
 import ViewSwitch from "./ViewSwitch";
 import Wordmark from "./Wordmark";
 import { OPEN_EVENT } from "./CommandPalette";
@@ -10,9 +10,9 @@ export default function NavBar() {
   return (
     <header className="fixed inset-x-0 top-0 z-30 border-b border-white/8 bg-[#0a0a0bee] backdrop-blur-lg">
       <div className="mx-auto flex h-16 max-w-[1680px] items-center justify-between gap-1 px-3 sm:grid sm:grid-cols-[1fr_minmax(15rem,2fr)_1fr] sm:gap-5 sm:px-[4vw]">
-        <PageLink href="/" aria-label="Ali Tleis, home" className="inline-flex w-fit">
+        <Link prefetch={false} href="/" aria-label="Ali Tleis, home" className="inline-flex w-fit">
           <Wordmark />
-        </PageLink>
+        </Link>
         <button
           type="button"
           aria-haspopup="dialog"

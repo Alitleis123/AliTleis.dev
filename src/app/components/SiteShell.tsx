@@ -3,7 +3,6 @@
 import { MotionConfig } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { usePageArrival } from "./PageLink";
 import { BUILD_YEAR } from "../data";
 import BackgroundRings from "./BackgroundRings";
 import NavBar from "./NavBar";
@@ -15,8 +14,6 @@ let firstView = true;
 
 export default function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-
-  usePageArrival();
 
   // Counts each page view for the Site screen in Media Pool, Ali's own app,
   // which reads the log. Opening the site once with ?notrack stops counting

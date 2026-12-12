@@ -445,22 +445,6 @@ p {
   }
   a .signature { transition: color .2s, transform .4s var(--ease); }
   a:hover .signature { color: #ffbe7d; transform: translateX(2px); }
-  /* The destination uncovers the old page without moving either image. */
-  ::view-transition-group(root), ::view-transition-old(root) { animation: none; }
-  ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
-  ::view-transition-new(root) {
-    animation: reveal-page .52s cubic-bezier(.68,0,.22,1) both;
-  }
-  html[data-open=developer] { --start-edge: 0 100% 0 0; }
-  html[data-open=editor] { --start-edge: 0 0 0 100%; }
-  @media (max-width: 520px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
-    html[data-open=developer] { --start-edge: 0 0 100% 0; }
-    html[data-open=editor] { --start-edge: 100% 0 0 0; }
-  }
-  @keyframes reveal-page {
-    from { clip-path: inset(var(--start-edge, 0 50%)); }
-    to { clip-path: inset(0); }
-  }
 }
 
 /* ── Media Pool door ───────────────────────────────────────────

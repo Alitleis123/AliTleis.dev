@@ -1,6 +1,6 @@
 "use client";
 
-import PageLink from "../PageLink";
+import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import { LuArrowUpRight } from "react-icons/lu";
@@ -17,7 +17,7 @@ export default function OffClock() {
     <section id="offclock" className="relative pt-16 sm:pt-20">
       <SectionHeading>Off the clock</SectionHeading>
       <div className="grid items-center gap-7 md:grid-cols-2 md:gap-12">
-        <PageLink href="/studio/" className="group block">
+        <Link prefetch={false} href="/studio/" className="group block">
           <div className="relative aspect-video overflow-hidden rounded-xl border border-white/15">
             <Image src={withBasePath("/switch/studio.webp")} alt="Featured edit player with a filmstrip and waveform"
               fill sizes="(min-width: 768px) 480px, 90vw"
@@ -26,7 +26,7 @@ export default function OffClock() {
           <span className="mt-3 flex items-center gap-1.5 text-sm font-medium text-[#ffca90] group-hover:text-white">
             Open editing suite <LuArrowUpRight aria-hidden className="transition-transform group-hover:translate-x-0.5" />
           </span>
-        </PageLink>
+        </Link>
         <div>
           <div className="mb-4 flex items-center gap-4">
             <button type="button" className="relative size-16 shrink-0 overflow-hidden rounded-full ring-1 ring-white/25 hover:ring-[#ffb465]"

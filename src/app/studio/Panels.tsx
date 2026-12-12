@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { LuFilm, LuClapperboard } from "react-icons/lu";
-import PageLink from "../components/PageLink";
 import Wordmark from "../components/Wordmark";
 import ViewSwitch from "../components/ViewSwitch";
 
 export function TopBar({ featured = false }: { featured?: boolean }) {
   return (
     <header className="relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-white/10 bg-[#0d0d0e] px-4 sm:px-6">
-      <PageLink href="/" aria-label="Ali Tleis, home" className="flex h-14 items-center">
+      <Link prefetch={false} href="/" aria-label="Ali Tleis, home" className="flex h-14 items-center">
         <Wordmark />
-      </PageLink>
+      </Link>
       <nav
         aria-label="Studio sequences"
         className="flex items-stretch justify-center gap-6 text-[13px] max-sm:order-last max-sm:w-full sm:h-14"
