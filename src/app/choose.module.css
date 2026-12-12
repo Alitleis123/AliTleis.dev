@@ -54,12 +54,16 @@
   opacity: .32;
 }
 /* Both displays are registered to the photograph, including on narrow screens. */
-.monitor {
+.screen {
   position: absolute;
   left: 55.13%;
   top: 24.46%;
   width: 29.52%;
   height: 38.3%;
+}
+.monitor {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   filter: brightness(.88);
   box-shadow: 0 0 2.6cqw #ffb27713;
@@ -225,6 +229,37 @@
   .copy > div { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Leave the skyline lit while the desk lamp warms up. */
+  .desk::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 32% 78% at 92% 31%, #060709 15%, #060709eb 46%, transparent),
+      linear-gradient(transparent 51%, #060709d9 73%, #060709 90%);
+    opacity: 0;
+    animation: switch-on .54s .15s var(--ease) backwards;
+  }
+  .lamp {
+    position: absolute;
+    inset: 0 0 7% 65%;
+    background: radial-gradient(ellipse 43% 72% at 76.5% 29%, #ffe3adbd, #ff9e3f40 39%, transparent 84%);
+    opacity: 0;
+    animation: lamplight .95s .16s ease-out backwards;
+  }
+  .screen::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 1px;
+    background: #fff4da;
+    box-shadow: 0 0 5px #ffc789, 0 0 14px #ffcab5;
+    opacity: 0;
+    animation: signal .47s .31s ease-out backwards;
+  }
+  .monitor { animation: picture .42s .47s ease-out backwards; }
+  .editor::before { transform-origin: 50% 34%; animation: divide .88s .15s var(--ease) backwards; }
   .terminal span { animation: write-line 7s steps(32, end) infinite; }
   .terminal span + span { animation-name: write-next; }
   .split > a::after { transition: opacity .45s var(--ease); }
@@ -232,11 +267,28 @@
   .split a:active strong { transform: scale(.9); }
   .copy h2 { transition: transform .5s var(--ease); }
   .split a:is(:hover,:focus-visible) h2 { transform: translateY(-4px); }
-  .copy > * { animation: settle .68s var(--ease) backwards; }
-  .copy h2 { animation-delay: .06s; }
-  .copy p { animation-delay: .12s; }
-  .copy > div { animation-delay: .18s; }
+  .developer { --cue: .06s; }
+  .editor { --cue: .17s; }
+  .copy > span { animation: picture .5s var(--cue) ease-out backwards; }
+  .copy h2 { overflow: clip; overflow-clip-margin: .18em; }
+  .copy h2 span {
+    display: block;
+    transform-origin: left bottom;
+    animation: title .72s calc(var(--cue) + .06s) var(--ease) backwards;
+  }
+  .copy p { animation: settle .62s calc(var(--cue) + .21s) var(--ease) backwards; }
+  .copy > div { animation: settle .54s calc(var(--cue) + .33s) var(--ease) backwards; }
 }
+@keyframes switch-on { from { opacity: 1; } }
+@keyframes lamplight { 0% { opacity: 0; } 17% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes signal {
+  0% { opacity: 0; transform: scaleX(0); }
+  38% { opacity: .96; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleY(7); }
+}
+@keyframes picture { from { opacity: 0; } }
+@keyframes divide { from { transform: scaleY(0); } }
+@keyframes title { from { transform: translateY(125%) rotate(2deg); } }
 @keyframes write-line { 0%, 8%, 100% { width: 0; } 48%, 93% { width: 32ch; } }
 @keyframes write-next { 0%, 52%, 96%, 100% { width: 0; } 82%, 93% { width: 24ch; } }
 @keyframes settle { from { opacity: 0; translate: 0 18px; } }
