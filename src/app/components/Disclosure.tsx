@@ -1,6 +1,8 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
+
+const subscribe = () => () => {};
 
 type Props = {
   label: ReactNode;
@@ -10,10 +12,13 @@ type Props = {
 };
 
 export default function Disclosure({ label, className, children, links }: Props) {
-  const [open, setOpen] = useState(false);
+  // Keep the full text in exported HTML. During in-app navigation, mount
+  // details on first open and retain them for the closing animation.
+  const prerendered = useSyncExternalStore(subscribe, () => false, () => true);
+  const [open, setOpen] = useState(prerendered ? false : undefined);
   const id = useId();
   const toggle = (
-    <button type="button" aria-expanded={open} aria-controls={id}
+    <button type="button" aria-expanded={!!open} aria-controls={id}
       className={`disclosure-toggle ${className}`} onClick={() => setOpen((value) => !value)}>
       {label}
     </button>
@@ -28,7 +33,7 @@ export default function Disclosure({ label, className, children, links }: Props)
         </div>
       ) : toggle}
       <div id={id} className="disclosure-body" inert={!open}>
-        <div>{children}</div>
+        <div>{open !== undefined && children}</div>
       </div>
     </>
   );

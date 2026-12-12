@@ -354,6 +354,9 @@ html:has(.reading) { scrollbar-gutter: stable; }
   .disclosure-body[inert] { transition-duration: .38s; }
   .disclosure-body > div { transition: content-visibility .38s allow-discrete; }
   .disclosure-body > div > * { transition: opacity .28s .06s, translate .44s var(--ease); }
+  @starting-style {
+    .disclosure-body > div > * { opacity: 0; translate: 0 -8px; }
+  }
   .disclosure-body[inert] > div > * {
     opacity: 0;
     translate: 0 -8px;
