@@ -73,10 +73,14 @@ export default function Desk() {
       else void video.play().catch(() => {});
     };
     video.addEventListener("playing", startLight);
-    sync();
+    // Buffer behind the dark screen. Start the edit with the signal so the
+    // opening title is still on screen when the picture opens up.
+    if (!motion.matches && !document.hidden) video.preload = "auto";
+    const start = window.setTimeout(sync, 320);
     motion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
     return () => {
+      window.clearTimeout(start);
       video.removeEventListener("playing", startLight);
       cancel(frame);
       motion.removeEventListener("change", sync);

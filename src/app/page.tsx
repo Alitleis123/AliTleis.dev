@@ -28,7 +28,7 @@ export default function Choose() {
         aria-labelledby="open-portfolio" aria-describedby="portfolio-summary">
         <div className={styles.copy}>
           <span><LuAlignLeft aria-hidden /> Recruiter friendly</span>
-          <h2><span>The portfolio</span></h2>
+          <h2><span>The</span> <span>portfolio</span></h2>
           <p id="portfolio-summary">My experience, projects, tech stack and resume. Read straight through or ask AI about my work.</p>
           <strong id="open-portfolio"><LuTerminal aria-hidden />Open portfolio</strong>
         </div>
@@ -37,7 +37,7 @@ export default function Choose() {
         aria-labelledby="open-suite" aria-describedby="suite-summary">
         <div className={styles.copy}>
           <span><LuClapperboard aria-hidden /> The creative one</span>
-          <h2><span>The editing suite</span></h2>
+          <h2><span>The</span> <span>editing</span> <span>suite</span></h2>
           <p id="suite-summary">Watch my edit, compare it with the original footage, or scrub through my portfolio reel.</p>
           <strong id="open-suite">
             <svg aria-hidden viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

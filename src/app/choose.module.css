@@ -243,7 +243,7 @@
   .developer, .editor { grid-column: 1 / -1; pointer-events: none; }
   .editor { grid-row: 1 / 4; }
   .editor::before { display: none; }
-  .editor .copy { border-top: 1px solid #ffffff33; }
+  .editor .copy::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: #fff3; }
   .developer::after, .editor::after { content: ""; grid-row: 1; width: var(--divide); pointer-events: auto; }
   .editor::after { justify-self: end; width: calc(100% - var(--divide)); }
   .copy { grid-row: -2; pointer-events: auto; grid-template-rows: auto auto auto auto; align-content: center; padding: clamp(20px,3.5svh,38px) 0; }
@@ -338,7 +338,16 @@
 @keyframes cursor { 50% { opacity: 0; } }
 @keyframes meter { from { transform: scaleY(.34); } to { transform: scaleY(1.05); } }
 @media (prefers-reduced-motion: no-preference) {
-  /* Leave the skyline lit while the desk lamp warms up. */
+  .header h1 > span { animation: settle .52s var(--ease) backwards; }
+  .header h1 span span {
+    display: inline-block;
+    animation: sign .46s .07s cubic-bezier(.45,0,.21,1) backwards;
+  }
+  .header h1 > span::after { animation: picture .2s .39s ease-out backwards; }
+  .header nav { animation: picture .4s ease-out backwards; }
+
+  /* The room starts on image load. The choices keep their own clock. */
+  .desk { animation: picture .45s ease-out backwards; }
   .desk::before {
     content: "";
     position: absolute;
@@ -348,15 +357,18 @@
       radial-gradient(ellipse 32% 78% at var(--lamp-x, 92%) 31%, #060709 15%, #060709eb 46%, transparent),
       linear-gradient(transparent 51%, #060709d9 73%, #060709 90%);
     opacity: 0;
-    animation: switch-on .54s .15s var(--ease) backwards;
+    animation: switch-on .62s .19s var(--ease) backwards;
   }
   .lamp {
     position: absolute;
     inset: 0 0 7% 65%;
-    background: radial-gradient(ellipse 43% 72% at 76.5% 29%, #ffe3adbd, #ff9e3f40 39%, transparent 84%);
+    background:
+      radial-gradient(ellipse 43% 72% at 76.5% 29%, #ffe3adbd, #ff9e3f40 39%, transparent 84%),
+      radial-gradient(ellipse 59% 5% at 68% 90%, #ffb65466, transparent);
     opacity: 0;
-    animation: lamplight .95s .16s ease-out backwards;
+    animation: lamplight .97s .2s ease-out backwards;
   }
+  /* The first frame opens out of the line as it extinguishes. */
   .screen::after {
     content: "";
     position: absolute;
@@ -365,10 +377,12 @@
     background: #fff4da;
     box-shadow: 0 0 5px #ffc789, 0 0 14px #ffcab5;
     opacity: 0;
-    animation: signal .47s .31s ease-out backwards;
+    animation: signal .17s .32s ease-out backwards;
   }
-  .monitor, .reflection { animation: picture .42s .47s ease-out backwards; }
+  .monitor { animation: tune-in .39s .49s cubic-bezier(.21,.82,.23,1) backwards; }
+  .reflection { animation: picture .45s .51s ease-out backwards; }
   .editor::before { transform-origin: 50% 34%; animation: divide .88s .15s var(--ease) backwards; }
+  .editor .copy::before { animation: picture .54s .24s ease-out backwards; }
   .terminal span { animation: write-line 7s steps(32, end) infinite; }
   .terminal span + span { animation-name: write-next; }
   .split > a::after { transition: opacity .45s var(--ease); }
@@ -376,28 +390,40 @@
   .split a:active strong { transform: scale(.9); }
   .copy h2 { transition: transform .5s var(--ease); }
   .split a:is(:hover,:focus-visible) h2 { transform: translateY(-4px); }
-  .developer { --cue: .06s; }
-  .editor { --cue: .17s; }
-  .copy > span { animation: picture .5s var(--cue) ease-out backwards; }
-  .copy h2 { overflow: clip; overflow-clip-margin: .18em; }
+  .developer { --cue: .14s; }
+  .editor { --cue: .24s; }
+  .copy > span { animation: settle .55s var(--cue) var(--ease) backwards; }
   .copy h2 span {
-    display: block;
-    transform-origin: left bottom;
-    animation: title .72s calc(var(--cue) + .06s) var(--ease) backwards;
+    display: inline-block;
+    transform-origin: center bottom;
+    animation: title .66s calc(var(--cue) + .08s) cubic-bezier(.18,.83,.23,1) backwards;
   }
-  .copy p { animation: settle .62s calc(var(--cue) + .21s) var(--ease) backwards; }
-  .copy strong { animation: settle .54s calc(var(--cue) + .33s) var(--ease) backwards; }
+  .copy h2 span:nth-child(2) { animation-delay: calc(var(--cue) + .14s); }
+  .copy h2 span:nth-child(3) { animation-delay: calc(var(--cue) + .2s); }
+  .copy p { animation: settle .62s calc(var(--cue) + .3s) var(--ease) backwards; }
+  .copy strong { animation: settle .55s .64s var(--ease) backwards; }
+}
+@keyframes sign {
+  from { clip-path: polygon(-20% -30%, -5% -30%, -20% 130%, -20% 130%); }
+  to { clip-path: polygon(-20% -30%, 135% -30%, 120% 130%, -20% 130%); }
 }
 @keyframes switch-on { from { opacity: 1; } }
 @keyframes lamplight { 0% { opacity: 0; } 17% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes signal {
   0% { opacity: 0; transform: scaleX(0); }
-  38% { opacity: .96; transform: scaleX(1); }
-  100% { opacity: 0; transform: scaleY(7); }
+  84% { opacity: .96; transform: scaleX(1); }
+  100% { opacity: 0; }
+}
+@keyframes tune-in {
+  from { clip-path: inset(50% 0); }
+  to { clip-path: inset(0); }
 }
 @keyframes picture { from { opacity: 0; } }
 @keyframes divide { from { transform: scaleY(0); } }
-@keyframes title { from { transform: translateY(125%) rotate(2deg); } }
+@keyframes title {
+  0% { opacity: 0; transform: translateY(58%) perspective(7em) rotateX(-38deg); }
+  55% { opacity: 1; }
+}
 @keyframes write-line { 0%, 8%, 100% { width: 0; } 48%, 93% { width: 32ch; } }
 @keyframes write-next { 0%, 52%, 96%, 100% { width: 0; } 82%, 93% { width: 24ch; } }
 @keyframes settle { from { opacity: 0; translate: 0 18px; } }
