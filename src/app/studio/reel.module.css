@@ -128,6 +128,8 @@
   font-weight: 500;
   border-bottom: 1px solid #ffffff0d;
 }
+.filename { color: #d6d3d2; }
+.divider { color: #8a8786; }
 .bar > svg { color: var(--apricot); font-size: 15px; }
 .bar small, .bin button span { margin-left: auto; color: #bdbabe; font: 12px var(--font-geist-mono); }
 .bar button { display: flex; align-items: center; gap: 8px; padding-right: 12px; height: 35px; font-size: 16px; }
@@ -276,7 +278,13 @@
   .ruler span:last-child { visibility: hidden; }
   .bar { padding: 0 12px; }
 }
+@media (max-width: 450px) {
+  .monitor .bar small { display: none; }
+  .monitor .bar { gap: 7px; font-size: 12px; white-space: nowrap; }
+  .monitor .bar button { padding-right: 4px; }
+}
 @media (max-width: 365px) {
+  .workspace .monitor .bar button span { display: none; }
 }
 @media (max-height: 645px) {
   .sequence { --ruler: 23px; --video: 33px; --audio: 18px; padding-bottom: 6px; }
@@ -375,17 +383,17 @@
   .shot .actions, .picks { margin-top: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .scene { animation: scene-open .64s var(--ease) both; }
-  .backdrop { animation: push-in 1.25s var(--ease) both; }
-  .copy > :not(h1), .shot, .tools li { animation: insert .69s var(--ease) backwards; }
-  .copy > h1 { animation: insert .8s var(--ease) backwards; }
+  /* The stage stays fixed. Move only the oversized image behind the titles. */
+  .backdrop { transform: scale(1.015); animation: drift 1.35s var(--ease) both; }
+  .copy > :not(h1), .tools li { animation: insert .69s var(--ease) both; }
+  .copy > h1 { animation: insert .8s var(--ease) both; }
   .copy > p { animation-delay: .16s; }
   .copy > .actions { animation-delay: .23s; }
   .scene[data-scene=intro] h1 { animation: none; }
   .scene[data-scene=intro] h1 > * { display: inline-block; animation: title-cut .94s var(--ease) both; }
   .scene[data-scene=intro] em { animation-delay: .14s; }
   .cover, .logo, .paper { animation: cut-in .87s var(--ease) both; }
-  .preview img { animation: lay-down .77s var(--ease) backwards; }
+  .preview img { animation: lay-down .77s var(--ease) both; }
   .preview img:last-child { animation-delay: .16s; }
   .bin button { animation: bin-open .52s var(--ease) backwards; }
   .sequence { animation: deck-up .86s var(--ease) backwards; }
@@ -395,7 +403,8 @@
   .controls button:hover svg { transform: scale(1.19); }
   .rain {
     position: absolute;
-    inset: -180px 18% 0 27%;
+    inset: -180px 18% -1px 27%;
+    mask-image: linear-gradient(90deg, transparent, black 12% 88%, transparent);
     pointer-events: none;
     opacity: .38;
     background-image: radial-gradient(ellipse .7px 12px at 21% 40%, #ffefe18c, transparent),
@@ -405,14 +414,16 @@
   }
 }
 @keyframes rain { to { transform: translateY(180px); } }
-@keyframes push-in { from { transform: scale(1.13); } }
-@keyframes scene-open { from { opacity: .2; transform: translateX(4%); } }
+@keyframes drift {
+  from { transform: scale(1.08); }
+  to { transform: scale(1.015); }
+}
 @keyframes bin-open { from { opacity: 0; transform: translateX(-38px); } }
 @keyframes deck-up { from { opacity: 0; transform: translateY(55%); } }
-@keyframes insert { from { opacity: 0; transform: translateY(27px); } }
-@keyframes cut-in { from { opacity: 0; transform: perspective(900px) translateX(14%) rotateY(-20deg) scale(.87); } }
-@keyframes lay-down { from { opacity: 0; transform: translateY(-39px) rotate(-9deg) scale(1.13); } }
+@keyframes insert { from { opacity: 0; transform: translateY(16px); } }
+@keyframes cut-in { from { opacity: 0; transform: translate3d(6%, 0, 0) scale(.94); } to { transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes lay-down { from { opacity: 0; transform: translateY(-14px) rotate(-5deg) scale(.96); } to { transform: translateY(0) rotate(0) scale(1); } }
 @keyframes title-cut {
   from { clip-path: inset(-30% -20% 100%); transform: translateY(50%) rotate(6deg); opacity: 0; }
-  to { clip-path: inset(-40% -20%); }
+  to { clip-path: inset(-40% -20%); transform: translateY(0) rotate(0); }
 }

@@ -138,7 +138,9 @@ function PortfolioReel({ start }: { start: number }) {
               <button aria-label="Toggle chapters" title="Toggle chapters" aria-controls="reel-bin" onClick={() => toggleBin(!binToggled)}>
                 <LuPanelLeft aria-hidden /> <span>Chapters</span>
               </button>
-              <LuFilm aria-hidden /> {scene.name}
+              <LuFilm aria-hidden />
+              <span className={styles.filename}>Portfolio.aep</span>
+              <span aria-hidden className={styles.divider}>/</span> {scene.name}
               <small>24 fps</small>
             </div>
             <div className={styles.stage}
