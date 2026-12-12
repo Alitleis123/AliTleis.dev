@@ -44,14 +44,14 @@
   mask-image: linear-gradient(transparent, black 17%, black 79%, transparent), linear-gradient(90deg, transparent, black 7% 93%, transparent);
   mask-composite: intersect;
 }
-/* Cool window light on the programming half, tungsten on the edit desk. */
+/* Keep the sky cool while letting the desk pick up the lamp's warmth. */
 .desk::after {
   content: "";
   position: absolute;
   inset: 0 50% 0 0;
-  background: #5f91b9;
+  background: linear-gradient(#7293ab 28%, #b8c3cf 55%, #e4baa0 80%);
   mix-blend-mode: color;
-  opacity: .72;
+  opacity: .32;
 }
 /* Both displays are registered to the photograph, including on narrow screens. */
 .monitor {
@@ -90,7 +90,7 @@
   background: linear-gradient(#06070999,transparent 22%,transparent 86%,#070709 102%),
     linear-gradient(90deg,#06080a,transparent 10% 90%,#06080a),
     linear-gradient(90deg,transparent 44%,#040508bc 50%,transparent 56%),
-    linear-gradient(90deg,#26487026 0% 50%,#a1501412 50% 100%);
+    linear-gradient(90deg,#49455914 0% 50%,#a1501412 50% 100%);
 }
 .developer, .editor {
   position: relative;
@@ -101,17 +101,17 @@
   outline-offset: -4px;
 }
 .split > a:active { scale: 1; }
-.developer { grid-column: 1; --tint: #b6dcff; }
+.developer { grid-column: 1; --tint: #ebdac2; }
 .editor { grid-column: 2; --tint: #ffba72; }
 .editor::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
   width: 1px;
-  background: linear-gradient(transparent, #cce8ff42 18%, #fff4 76%, transparent);
+  background: linear-gradient(transparent, #ffead342 18%, #fff4 76%, transparent);
 }
 @media (min-width: 521px) and (aspect-ratio > 4/5) {
-  .developer { background: linear-gradient(transparent 46%,#0b192943); }
+  .developer { background: linear-gradient(transparent 46%,#211a1543); }
   .editor { background: linear-gradient(transparent 46%,#32180736); }
   .split > a::after {
     content: "";
