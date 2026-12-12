@@ -512,7 +512,6 @@ p {
   letter-spacing: -.04em;
   white-space: nowrap;
   line-height: 1.1;
-  view-transition-name: signature;
 }
 @media (max-width: 460px) {
   .signature { font-size: 18px; }
@@ -538,46 +537,22 @@ p {
   }
   a .signature { transition: color .2s, transform .4s var(--ease); }
   a:hover .signature { color: #ffbe7d; transform: translateX(2px); }
-  ::view-transition-group(signature) { animation-duration: .52s; animation-timing-function: var(--ease); }
-  ::view-transition-old(root) { animation: depart .38s ease-in both; }
-  ::view-transition-new(root) { animation: arrive .56s var(--ease) both; }
-  /* Keep names global so the outgoing snapshots match these selectors. */
-  [data-choice=developer] { view-transition-name: developer; }
-  [data-choice=editor] { view-transition-name: editor; }
-  html[data-open] { --travel-x: 1; --travel-y: 0; }
-  html[data-open=editor] { --travel-x: -1; }
-  @media (max-aspect-ratio: 1/1) {
-    html[data-open] { --travel-x: 0; --travel-y: 1; }
-    html[data-open=editor] { --travel-y: -1; }
+  /* The destination uncovers the old page without moving either image. */
+  ::view-transition-group(root), ::view-transition-old(root) { animation: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
+  ::view-transition-new(root) {
+    animation: reveal-page .52s cubic-bezier(.68,0,.22,1) both;
   }
-  html[data-open]::view-transition-new(root) { animation: enter-view .67s .23s var(--ease) both; }
-  html[data-open]::view-transition-old(root) { animation: depart .38s ease-in both; }
-  html[data-open=developer]::view-transition-old(editor),
-  html[data-open=editor]::view-transition-old(developer) {
-    animation: split-away .64s cubic-bezier(.65,0,.22,1) both;
+  html[data-open=developer] { --start-edge: 0 100% 0 0; }
+  html[data-open=editor] { --start-edge: 0 0 0 100%; }
+  @media (max-width: 740px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+    html[data-open=developer] { --start-edge: 0 0 100% 0; }
+    html[data-open=editor] { --start-edge: 100% 0 0 0; }
   }
-  html[data-open=developer]::view-transition-old(developer),
-  html[data-open=editor]::view-transition-old(editor) {
-    animation: open-side .82s cubic-bezier(.65,0,.22,1) both;
+  @keyframes reveal-page {
+    from { clip-path: inset(var(--start-edge, 0 50%)); }
+    to { clip-path: inset(0); }
   }
-  ::view-transition-group(signature) { z-index: 4; }
-  html[data-open=editor]::view-transition-group(editor),
-  html[data-open=developer]::view-transition-group(developer) { z-index: 3; }
-  ::view-transition-new(developer) { animation: return-left .68s var(--ease) both; }
-  ::view-transition-new(editor) { animation: return-right .68s var(--ease) both; }
-  @keyframes split-away {
-    to { transform: translate(calc(105% * var(--travel-x)),calc(105% * var(--travel-y))); opacity: 0; }
-  }
-  @keyframes open-side {
-    0% { opacity: 1; }
-    42% { opacity: 1; transform: translate(calc(18% * var(--travel-x)),calc(18% * var(--travel-y))) scale(1.12); }
-    100% { opacity: 0; transform: translate(calc(50% * var(--travel-x)),calc(50% * var(--travel-y))) scale(1.6); }
-  }
-  @keyframes enter-view { from { opacity: 0; transform: scale(.91); } }
-  @keyframes return-left { from { opacity: 0; transform: translateX(-35%); } }
-  @keyframes return-right { from { opacity: 0; transform: translateX(35%); } }
-  @keyframes depart { to { transform: scale(1.045); opacity: 0; } }
-  @keyframes arrive { from { transform: translateY(18px) scale(.975); opacity: 0; } }
 }
 
 /* ── Media Pool door ───────────────────────────────────────────

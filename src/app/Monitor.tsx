@@ -6,7 +6,6 @@ import styles from "./choose.module.css";
 
 export default function Monitor() {
   const screen = useRef<HTMLVideoElement>(null);
-  const needle = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const video = screen.current!;
@@ -25,22 +24,7 @@ export default function Monitor() {
   }, []);
 
   return (
-    <div className={styles.monitor}>
-      <div className={styles.display}>
-        <video ref={screen} playsInline muted loop preload="none" disablePictureInPicture
-          poster={withBasePath("/choose/monitor.webp")} src={withBasePath("/choose/monitor.mp4")}
-          onTimeUpdate={({ currentTarget }) => {
-            if (needle.current && currentTarget.duration) {
-              needle.current.style.transform = `translateX(${100 * currentTarget.currentTime / currentTarget.duration}%)`;
-            }
-          }} />
-        <div className={styles.tracks}>
-          <div className={styles.clips} />
-          <div className={styles.wave} style={{ backgroundImage: `url(${withBasePath("/studio/eyes-wave.svg")})` }} />
-          <div ref={needle} className={styles.playhead} />
-        </div>
-      </div>
-      <div className={styles.stand} />
-    </div>
+    <video className={styles.monitor} ref={screen} playsInline muted loop preload="none" disablePictureInPicture
+      poster={withBasePath("/choose/monitor.webp")} src={withBasePath("/choose/monitor.mp4")} />
   );
 }

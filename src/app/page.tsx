@@ -1,9 +1,10 @@
-import { LuCodeXml } from "react-icons/lu";
+import Image from "next/image";
+import { LuAlignLeft, LuClapperboard } from "react-icons/lu";
 import Wordmark from "./components/Wordmark";
 import PageLink from "./components/PageLink";
 import SpaceField from "./components/SpaceField";
 import Monitor from "./Monitor";
-import { RESUME_HREF, SITE_URL, socials } from "./data";
+import { RESUME_HREF, SITE_URL, socials, withBasePath } from "./data";
 import styles from "./choose.module.css";
 
 export const metadata = {
@@ -20,26 +21,31 @@ export default function Choose() {
           <a href={`mailto:${socials.email}`}>Contact</a>
         </nav>
       </header>
-      <PageLink href="/galaxy/" data-choice="developer" className={styles.developer}>
-        <div className={styles.sky}><SpaceField /></div>
-        <div className={styles.art} aria-hidden>
-          <div className={styles.orbits}>
-            <span><i /></span><span><i /></span><span><i /></span>
-            <div className={styles.planet}><LuCodeXml /></div>
+      <div className={styles.scene} aria-hidden>
+        <div className={styles.desk}>
+          <Image src={withBasePath("/choose/desk-night.webp")} fill priority sizes="110vw" alt="" />
+          <div className={styles.terminal}>
+            <span>const portfolio = await build();</span>
+            <span>await portfolio.open();</span>
           </div>
+          <Monitor />
         </div>
+        <div className={styles.sky}><SpaceField /></div>
+      </div>
+      <PageLink href="/galaxy/" data-choice="developer" className={styles.developer}>
         <div className={styles.copy}>
-          <span>Recruiter friendly</span>
-          <h2>Developer</h2>
-          <p>Experience, projects, skills and resume</p>
+          <span><LuAlignLeft aria-hidden /> Recruiter friendly</span>
+          <h2>The portfolio</h2>
+          <p>Everything in order, straight down the page. Roles, projects, stack and the resume, where you expect them to be.</p>
+          <div><strong>Open</strong> Scroll it like any other site</div>
         </div>
       </PageLink>
       <PageLink href="/studio/" data-choice="editor" className={styles.editor}>
-        <div className={styles.art} aria-hidden><Monitor /></div>
         <div className={styles.copy}>
-          <span>Editing suite</span>
-          <h2><em>Editor</em></h2>
-          <p>Featured edit and interactive portfolio reel</p>
+          <span><LuClapperboard aria-hidden /> The creative one</span>
+          <h2>The editing suite</h2>
+          <p>The same work as a sequence in an editor. Scrub the timeline and every section composes itself to that moment, with the audio cut to match.</p>
+          <div><strong>Open</strong> Slower to read, more to look at</div>
         </div>
       </PageLink>
     </main>
