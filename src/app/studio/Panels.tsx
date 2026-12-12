@@ -1,6 +1,8 @@
 "use client";
 
-import BackToChooser from "../components/BackToChooser";
+import Link from "next/link";
+import { LuFilm, LuPanelsTopLeft } from "react-icons/lu";
+import Wordmark from "../components/Wordmark";
 import ViewSwitch from "../components/ViewSwitch";
 import {
   AUDIO_LABEL,
@@ -162,51 +164,36 @@ export function ProjectPanel({
   );
 }
 
-/**
- * File identity and the view switch, the strip across the top of the
- * application.
- *
- * The transport used to sit here too, in the far corner from the timeline it
- * drives. It lives in the timeline's header now. See Timeline.
- */
-export function TopBar({
-  entering,
-}: {
-  /** Arrived from the reading view, so the differing parts animate in. */
-  entering: boolean;
+export function TopBar({ featured = false, entering = false }: {
+  featured?: boolean;
+  entering?: boolean;
 }) {
-  /*
-   * Positioned with a z-index of its own, so the view switch's preview can
-   * hang below the bar.
-   *
-   * The boot animation runs on this element with fill-mode both, which leaves
-   * transform holding an animated value rather than `none`. A transform makes
-   * the element a stacking context, so the preview's z-50 was scoped to inside
-   * the header and painted under the panels beneath it: the top strip of the
-   * image showed and the rest vanished behind the composition header. Nothing
-   * else in this route goes above z-20, so 40 clears all of it.
-   */
   return (
-    <header className="relative z-40 flex shrink-0 items-center gap-3 border-b border-[var(--st-line)] bg-[var(--st-chrome)] px-3 py-2">
-      <BackToChooser />
-      <span className="text-[13px] font-medium tracking-[-0.02em] text-[var(--st-text)]">
-        Ali&nbsp;Tleis
-      </span>
-      {/* The file name belongs to the suite alone, so arriving from the
-          reading view it is new rather than changed. */}
-      <span
-        className={`st-tc hidden text-[var(--st-faint)] sm:block ${
-          entering ? "enter-swap enter-swap-1" : ""
-        }`}
+    <header className="relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-white/10 bg-[#0d0d0e] px-4 sm:px-6">
+      <Link href="/" aria-label="Ali Tleis, home" className="flex h-14 items-center">
+        <Wordmark />
+      </Link>
+      <nav
+        aria-label="Studio sequences"
+        className={`flex items-stretch justify-center gap-6 text-[13px] max-sm:order-last max-sm:w-full sm:h-14 ${entering ? "enter-swap enter-swap-1" : ""}`}
       >
-        portfolio.aep
-      </span>
-
-      {/* Both destinations, current one marked. See ViewSwitch for why this
-          is not a single button. */}
-      <div className="ml-auto">
-        <ViewSwitch />
-      </div>
+        {[
+          { label: "Featured edit", href: "/studio/", active: featured, Icon: LuFilm },
+          { label: "Portfolio reel", href: "/studio/?c=intro", active: !featured, Icon: LuPanelsTopLeft },
+        ].map(({ label, href, active, Icon }) => (
+          <Link
+            key={label}
+            href={href}
+            prefetch={false}
+            aria-current={active ? "page" : undefined}
+            className={`flex h-10 items-center gap-2 border-b-2 sm:h-auto ${active ? "border-[#ffb465] text-white" : "border-transparent text-white/65 hover:text-white"}`}
+          >
+            <Icon aria-hidden className={active ? "text-[#ffb465]" : ""} />
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <ViewSwitch />
     </header>
   );
 }

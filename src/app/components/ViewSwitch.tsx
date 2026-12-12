@@ -21,7 +21,7 @@ import { markSwitchNavigation } from "../lib/switchArrival";
  *
  * The previews are real screenshots of each route rather than drawn mockups,
  * regenerated from the running site:
- *   chrome --headless=new --window-size=1440,900 --screenshot=… /studio/?c=projects
+ *   chrome --headless=new --window-size=1440,900 --screenshot=… /studio/
  *   chrome --headless=new --window-size=1440,900 --screenshot=… /galaxy/
  * then resized to 360x225 into public/switch. Reshoot them after a change to
  * either route's chrome, or the switch advertises a version of the site that
@@ -32,14 +32,14 @@ const VIEWS = [
   {
     href: "/studio",
     label: "Editing suite",
-    hint: "Scrub a timeline",
+    hint: "Watch the edit or compare shots",
     Icon: LuClapperboard,
     shot: "/switch/studio.webp",
   },
   {
     href: "/galaxy",
     label: "Reading view",
-    hint: "One page, scroll it",
+    hint: "Experience, projects and skills",
     Icon: LuAlignLeft,
     shot: "/switch/reading.webp",
   },
@@ -79,7 +79,7 @@ export default function ViewSwitch({
           <>
             <Icon aria-hidden className="shrink-0 text-[13px]" />
             {current ? null : (
-              <span className="hidden md:inline">{v.label}</span>
+              <span className="inline">{v.label}</span>
             )}
           </>
         );
@@ -145,9 +145,8 @@ export default function ViewSwitch({
           <Link
             key={v.href}
             href={v.href}
+            prefetch={false}
             onClick={() => markSwitchNavigation(v.href)}
-            // Named outright. Below md the label is hidden and the glyph is
-            // aria-hidden, which left a screen reader a link with no name.
             aria-label={v.label}
             className={`group relative flex items-center justify-center gap-1.5 rounded-full px-2.5 py-[5px] text-[11.5px] tracking-[-0.01em] transition-colors duration-150 pointer-coarse:min-h-8 pointer-coarse:min-w-8 ${
               tone === "studio"

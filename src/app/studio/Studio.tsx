@@ -5,8 +5,9 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
+import { useSearchParams } from "next/navigation";
+import FeaturedEdit from "./FeaturedEdit";
 import { COMPS, STARTS, TOTAL, compAt } from "./comps";
 import Timeline from "./Timeline";
 import Viewer from "./Viewer";
@@ -41,28 +42,14 @@ const RENDER: Record<string, React.ComponentType> = {
   contact: EndCard,
 };
 
-/**
- * Subscribed rather than read in an effect.
- *
- * Setting state from an effect to answer a media query means the reel starts,
- * then stops a frame later, which is exactly the motion the preference asked
- * to avoid. This way the first render already knows.
- */
-const subscribeReduced = (cb: () => void) => {
-  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-};
-
-const useReducedMotion = () =>
-  useSyncExternalStore(
-    subscribeReduced,
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false,
-  );
-
 export default function Studio() {
-  const reduced = useReducedMotion();
+  const comp = useSearchParams().get("c");
+  if (!comp) return <FeaturedEdit />;
+  return <PortfolioReel key={comp} initialComp={comp} />;
+}
+
+function PortfolioReel({ initialComp }: { initialComp: string }) {
+  const index = Math.max(0, COMPS.findIndex((comp) => comp.id === initialComp));
   const { muted, toggle: toggleMuted } = useReelAudioPref();
 
   /**
@@ -83,7 +70,7 @@ export default function Studio() {
    */
   const [hasAudio, setHasAudio] = useState(true);
   const dropAudio = useCallback(() => setHasAudio(false), []);
-  const [time, setTime] = useState(0);
+  const [time, setTime] = useState(STARTS[index]);
   /**
    * Paused on arrival, deliberately.
    *
@@ -116,7 +103,7 @@ export default function Studio() {
    * outgoing layer starts its fade from the frame it was already showing.
    */
   const [layers, setLayers] = useState<{ cur: string; out: string | null }>({
-    cur: COMPS[compAt(0)].id,
+    cur: COMPS[index].id,
     out: null,
   });
 
@@ -168,11 +155,12 @@ export default function Studio() {
   /** Play starts the guided run; pause holds it. */
   const togglePlay = useCallback(() => {
     setTouched(true);
-    setPlaying((p) => {
-      if (!p) setPresenting(true);
-      return !p;
-    });
-  }, []);
+    if (!playing) {
+      setPresenting(true);
+      setTime((t) => t >= TOTAL - 0.001 ? 0 : t);
+    }
+    setPlaying(!playing);
+  }, [playing]);
 
   const seek = useCallback((t: number) => {
     setTime(Math.min(TOTAL - 0.001, Math.max(0, t)));
@@ -192,7 +180,7 @@ export default function Studio() {
   // Playback. Elapsed time rather than a fixed increment, so the reel runs at
   // the same speed regardless of frame rate.
   useEffect(() => {
-    if (!playing || reduced) return;
+    if (!playing) return;
     lastRef.current = performance.now();
     const tick = (now: number) => {
       const dt = (now - lastRef.current) / 1000;
@@ -209,7 +197,7 @@ export default function Studio() {
     };
     rafRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [playing, reduced]);
+  }, [playing]);
 
   // Shortcuts. Space, and J K L for shuttle, which is the set every editor has
   // in their hands already.
@@ -277,32 +265,6 @@ export default function Studio() {
     if (layer instanceof HTMLElement) layer.scrollTop = 0;
   }, [activeId]);
 
-  /**
-   * Deep link, so a single comp can be shared.
-   *
-   * Read after mount rather than during the first render. Seeding state from
-   * the query string would have the server render comp one and the client
-   * render comp four, which is a hydration mismatch. One frame on the Intro
-   * costs nothing and keeps the markup identical on both sides.
-   */
-  useEffect(() => {
-    const want = new URLSearchParams(window.location.search).get("c");
-    if (!want) return;
-    const i = COMPS.findIndex((c) => c.id === want);
-    if (i < 0) return;
-    // react-hooks/set-state-in-effect fires here, and the rule is right about
-    // the general case. The exception is that the URL cannot be read while
-    // rendering on the server, and seeding this from the query string during
-    // the first client render instead would make the server send comp one
-    // while the client sends comp four, which is a hydration mismatch. One
-    // extra render on mount, only when a deep link is present, is the cheaper
-    // of the two.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTouched(true);
-    setPlaying(false);
-    setTime(STARTS[i] + 0.01);
-  }, []);
-
   return (
     <div
       className={`st-root ${
@@ -315,7 +277,7 @@ export default function Studio() {
           position in the reel is a position in the song. */}
       <ReelAudio
         time={time}
-        playing={playing && !reduced}
+        playing={playing}
         muted={muted}
         onUnavailable={dropAudio}
       />
@@ -392,7 +354,7 @@ export default function Studio() {
       <div className="st-boot-timeline shrink-0">
         <Timeline
           time={time}
-          playing={playing && !reduced}
+          playing={playing}
           scrubbing={scrubbing}
           hint={!touched}
           muted={muted}
