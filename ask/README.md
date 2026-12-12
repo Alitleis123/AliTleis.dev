@@ -12,10 +12,16 @@ If OpenAI is unavailable or the key is absent, the function tries Gemini
 when `GEMINI_API_KEY` is set. The browser can still search the portfolio if
 neither provider answers.
 
+The portfolio allows 100 OpenAI requests per day across all visitors and
+server instances. The counter resets at midnight in New York. Each attempt
+counts, including follow-ups and failed requests. If the counter is unavailable
+or the quota is spent, the function skips OpenAI and tries Gemini. The shared
+counter uses the same Upstash credentials as the log, with a separate key per
+day. The per-IP limit still applies to both providers.
+
 The OpenAI project uses its organization's API balance. Check
 [credit grants](https://platform.openai.com/settings/organization/billing/credit-grants)
 before enabling it. Requests can use paid credits once a grant runs out.
-The per-IP limit does not cap overall spend.
 
 ## Deploying
 

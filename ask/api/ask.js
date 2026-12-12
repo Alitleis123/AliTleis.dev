@@ -12,10 +12,12 @@
  * Media Pool's Site screen, through lib/track.js.
  */
 
-import { ASKS, later, record, visitor } from "../lib/track.js";
+import { ASKS, NS, later, record, redis, visitor } from "../lib/track.js";
 
 const CONTEXT_URL = "https://alitleis.dev/ask-context.txt";
 const OPENAI_MODEL = "gpt-6-luna";
+const OPENAI_DAILY_LIMIT = 100;
+const TIME_ZONE = "America/New_York";
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 
 /** The profile changes once per site deploy at most, so a warm instance keeps it. */
@@ -26,7 +28,7 @@ const PROFILE_TIMEOUT_MS = 4000;
 const MAX_QUESTION = 500;
 const MAX_TURNS = 4;
 
-/** Per IP, per warm instance. This does not cap total API spend. */
+/** Per IP, per warm instance, independent of the shared OpenAI limit. */
 const LIMIT = 20;
 const LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const seen = new Map();
@@ -77,6 +79,17 @@ async function profile() {
     console.error("Using the cached profile:", err.message);
   }
   return cached.text;
+}
+
+async function reserveOpenAIRequest() {
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
+  const key = `${NS}asks:openai:${day}`;
+  // INCR assigns each request a unique number across instances. The date
+  // resets the quota at local midnight. Expiry just removes old keys.
+  const result = await redis([["INCR", key], ["EXPIRE", key, 48 * 60 * 60]]);
+  const count = result?.[0];
+  if (!Number.isSafeInteger(count) || count < 1) throw new Error("Daily counter unavailable");
+  return count <= OPENAI_DAILY_LIMIT;
 }
 
 async function openAI(key, instructions, input, signal) {
@@ -208,7 +221,7 @@ export async function POST(request) {
     month: "long",
     day: "numeric",
     year: "numeric",
-    timeZone: "America/New_York",
+    timeZone: TIME_ZONE,
   });
 
   const instructions = `${RULES}\n\nToday is ${today}.\n\n${context}`;
@@ -219,6 +232,10 @@ export async function POST(request) {
   for (const model of models) {
     try {
       const signal = AbortSignal.timeout(timeout);
+      if (model === OPENAI_MODEL && !(await reserveOpenAIRequest())) {
+        misses.push(`${model}: daily limit reached`);
+        continue;
+      }
       const answer = model === OPENAI_MODEL
         ? await openAI(openAIKey, instructions, input, signal)
         : await gemini(geminiKey, model, instructions, input, signal);
