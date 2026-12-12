@@ -1,9 +1,9 @@
-import Image from "next/image";
-import { LuArrowUpRight } from "react-icons/lu";
+import { LuCodeXml } from "react-icons/lu";
 import Wordmark from "./components/Wordmark";
 import PageLink from "./components/PageLink";
+import SpaceField from "./components/SpaceField";
 import Monitor from "./Monitor";
-import { RESUME_HREF, SITE_URL, socials, withBasePath } from "./data";
+import { RESUME_HREF, SITE_URL, socials } from "./data";
 import styles from "./choose.module.css";
 
 export const metadata = {
@@ -12,36 +12,36 @@ export const metadata = {
 
 export default function Choose() {
   return (
-    <main className={styles.room}>
+    <main className={styles.split}>
       <header className={styles.header}>
         <h1><Wordmark /></h1>
         <nav aria-label="Quick links">
-          <a href={RESUME_HREF} target="_blank" rel="noopener noreferrer">
-            Resume <LuArrowUpRight aria-hidden />
-          </a>
-          <a href={`mailto:${socials.email}`}>Get in touch <LuArrowUpRight aria-hidden /></a>
+          <a href={RESUME_HREF} target="_blank" rel="noopener noreferrer">Resume</a>
+          <a href={`mailto:${socials.email}`}>Contact</a>
         </nav>
       </header>
-
-      {[
-        { href: "/galaxy/", label: "Developer", detail: "Experience, projects and skills" },
-        { href: "/studio/", label: "Editor", detail: "Featured edit and portfolio reel" },
-      ].map(({ href, label, detail }, index) => (
-        <div className={styles.side} key={href}>
-          <div className={styles.desk}>
-            <Image src={withBasePath("/choose/desk.webp")} alt="" priority fill sizes="100vw" />
-            {index === 1 && <Monitor />}
+      <PageLink href="/galaxy/" data-choice="developer" className={styles.developer}>
+        <div className={styles.sky}><SpaceField /></div>
+        <div className={styles.art} aria-hidden>
+          <div className={styles.orbits}>
+            <span><i /></span><span><i /></span><span><i /></span>
+            <div className={styles.planet}><LuCodeXml /></div>
           </div>
-          <PageLink href={href} className={styles.choice}>
-            <div className={styles.copy}>
-              <h2>{index ? <em>{label}</em> : label}
-                <span><LuArrowUpRight aria-hidden /></span>
-              </h2>
-              <p>{detail}</p>
-            </div>
-          </PageLink>
         </div>
-      ))}
+        <div className={styles.copy}>
+          <span>Recruiter friendly</span>
+          <h2>Developer</h2>
+          <p>Experience, projects, skills and resume</p>
+        </div>
+      </PageLink>
+      <PageLink href="/studio/" data-choice="editor" className={styles.editor}>
+        <div className={styles.art} aria-hidden><Monitor /></div>
+        <div className={styles.copy}>
+          <span>Editing suite</span>
+          <h2><em>Editor</em></h2>
+          <p>Featured edit and interactive portfolio reel</p>
+        </div>
+      </PageLink>
     </main>
   );
 }

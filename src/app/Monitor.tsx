@@ -1,42 +1,46 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { LuPause, LuPlay } from "react-icons/lu";
+import { useEffect, useRef } from "react";
 import { withBasePath } from "./data";
 import styles from "./choose.module.css";
 
 export default function Monitor() {
   const screen = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
+  const needle = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const video = screen.current!;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
-      if (motion.matches) video.pause();
+      if (motion.matches || document.hidden) video.pause();
       else void video.play().catch(() => {});
     };
     sync();
     motion.addEventListener("change", sync);
-    return () => motion.removeEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      motion.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, []);
 
   return (
-    <>
-      <div className={styles.screen}>
-        <video ref={screen} aria-hidden playsInline muted loop preload="none"
+    <div className={styles.monitor}>
+      <div className={styles.display}>
+        <video ref={screen} playsInline muted loop preload="none" disablePictureInPicture
           poster={withBasePath("/choose/monitor.webp")} src={withBasePath("/choose/monitor.mp4")}
-          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+          onTimeUpdate={({ currentTarget }) => {
+            if (needle.current && currentTarget.duration) {
+              needle.current.style.transform = `translateX(${100 * currentTarget.currentTime / currentTarget.duration}%)`;
+            }
+          }} />
+        <div className={styles.tracks}>
+          <div className={styles.clips} />
+          <div className={styles.wave} style={{ backgroundImage: `url(${withBasePath("/studio/eyes-wave.svg")})` }} />
+          <div ref={needle} className={styles.playhead} />
+        </div>
       </div>
-      <button type="button" className={styles.transport}
-        aria-label={playing ? "Pause preview" : "Play preview"}
-        onClick={() => {
-          const video = screen.current!;
-          if (video.paused) void video.play().catch(() => {});
-          else video.pause();
-        }}>
-        {playing ? <LuPause /> : <LuPlay />}
-      </button>
-    </>
+      <div className={styles.stand} />
+    </div>
   );
 }

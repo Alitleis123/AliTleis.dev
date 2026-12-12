@@ -17,15 +17,19 @@ export function usePageArrival() {
 
 export default function PageLink({ href, ...props }: ComponentProps<typeof Link> & { href: string }) {
   const router = useRouter();
+  const path = usePathname();
   return (
     <Link {...props} href={href} prefetch={false} onNavigate={(event) => {
       if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       event.preventDefault();
-      document.startViewTransition(() => new Promise<void>((resolve) => {
+      const root = document.documentElement;
+      if (path === "/") root.dataset.open = href.startsWith("/galaxy") ? "developer" : "editor";
+      const transition = document.startViewTransition(() => new Promise<void>((resolve) => {
         arrived = resolve;
         window.setTimeout(resolve, 1100);
         router.push(href);
       }));
+      void transition.finished.finally(() => { delete root.dataset.open; });
     }} />
   );
 }
