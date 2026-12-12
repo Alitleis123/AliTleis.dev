@@ -5,8 +5,9 @@ import { useState } from "react";
 import { LuChevronDown } from "react-icons/lu";
 import { motion } from "framer-motion";
 import { timeline, isCurrentEntry, entryDuration } from "../../data";
-import { staggerChild, staggerParent } from "../../lib/animations";
+import { staggerChild } from "../../lib/animations";
 import Lightbox, { type LightboxState } from "../Lightbox";
+import Disclosure from "../Disclosure";
 import SectionHeading from "../SectionHeading";
 
 const highlights: Record<string, string> = {
@@ -23,10 +24,10 @@ export default function Timeline() {
   return (
     <section id="timeline" className="pt-16 sm:pt-20">
       <SectionHeading>Experience &amp; education</SectionHeading>
-      <motion.div variants={staggerParent} initial="hidden" whileInView="visible"
-        viewport={{ once: true, amount: 0.05 }} className="career">
+      <div className="career">
         {timeline.map((entry) => (
-          <motion.article key={entry.id} variants={staggerChild} data-current={isCurrentEntry(entry)}>
+          <motion.article key={entry.id} variants={staggerChild} initial="hidden" whileInView="visible"
+            viewport={{ once: true, amount: .06 }} data-current={isCurrentEntry(entry)}>
             <motion.span aria-hidden className="stem" variants={{ hidden: { scaleY: 0 }, visible: { scaleY: 1, transition: { duration: .7 } } }} />
             <p className="dates">
               {isCurrentEntry(entry) ? entry.range.split(/\s[-\u2013]\s/)[0] + " to present" : entry.range}
@@ -41,11 +42,13 @@ export default function Timeline() {
                 </div>
               </div>
               <p className="mt-3 max-w-[68ch] text-[15px] leading-relaxed text-white/80 sm:text-base">{highlights[entry.id]}</p>
-              <details className="group">
-                <summary className="inline-flex min-h-10 items-center gap-2 text-sm text-white/65 hover:text-[#ffca90]">
-                  {entry.education ? "Coursework" : "Role details"} <span className="sr-only">at {entry.title}</span>
-                  <LuChevronDown aria-hidden className="motion-safe:transition-transform group-open:rotate-180" />
-                </summary>
+              <Disclosure
+                className="inline-flex min-h-11 items-center gap-2 text-sm text-white/75 hover:text-[#ffca90]"
+                label={<>
+                  {entry.education ? "Coursework" : "Role details"}
+                  <span className="sr-only">at {entry.title}</span>
+                  <LuChevronDown aria-hidden />
+                </>}>
                 <div className="max-w-[72ch] py-3 text-[15px] leading-[1.65] text-white/75">
                   <p className="mb-4 text-sm text-[#e7bb8f]">
                     {[entry.meta, !entry.education && !isCurrentEntry(entry) && entryDuration(entry), isCurrentEntry(entry) && entry.endKey && entry.range,
@@ -68,11 +71,11 @@ export default function Timeline() {
                     </div>
                   )}
                 </div>
-              </details>
+              </Disclosure>
             </div>
           </motion.article>
         ))}
-      </motion.div>
+      </div>
       <Lightbox state={gallery} onClose={() => setGallery(null)}
         onIndexChange={(index) => setGallery((g) => g && { ...g, index })} />
     </section>

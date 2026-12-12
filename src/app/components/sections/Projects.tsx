@@ -6,6 +6,7 @@ import { LuArrowUpRight, LuChevronDown, LuFolderOpen, LuImages, LuPlus } from "r
 import { motion } from "framer-motion";
 import { featuredProjects, otherWork, type Project } from "../../data";
 import { fadeUp } from "../../lib/animations";
+import Disclosure from "../Disclosure";
 import SectionHeading from "../SectionHeading";
 import Lightbox, { type LightboxState } from "../Lightbox";
 
@@ -31,19 +32,12 @@ function Links({ project }: { project: Project }) {
 }
 
 function ProjectActions({ project }: { project: Project }) {
-  const [expanded, setExpanded] = useState(false);
   return (
-    <>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <Links project={project} />
-        <button type="button" aria-expanded={expanded} aria-controls={project.id + "-details"}
-          onClick={() => setExpanded(!expanded)}
-          className="flex min-h-10 items-center gap-2 rounded-full border border-white/15 px-3.5 text-sm text-white/85 hover:border-[#ffbc74]/70 hover:text-[#ffca90]">
-          How I built it<span className="sr-only">, {project.title}</span>
-          <LuChevronDown aria-hidden className={`motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`} />
-        </button>
-      </div>
-      <div id={project.id + "-details"} hidden={!expanded} className="mt-4 border-t border-white/10 pt-5 text-[15px] leading-[1.65] text-white/75">
+    <Disclosure
+      className="build-toggle flex min-h-10 items-center gap-2 rounded-full border border-white/15 px-3.5 text-sm text-white/85 hover:border-[#ffbc74]/70 hover:text-[#ffca90]"
+      links={<Links project={project} />}
+      label={<>How I built it<span className="sr-only"> for {project.title}</span><LuChevronDown aria-hidden /></>}>
+      <div className="mt-4 border-t border-white/10 pt-5 text-[15px] leading-[1.65] text-white/75">
         {project.gallery && <p>{project.desc}</p>}
         {project.metrics && (
           <p className="mt-3 text-sm">{project.metrics.map((m) => m.value + " " + m.label).join(" · ")}</p>
@@ -53,7 +47,7 @@ function ProjectActions({ project }: { project: Project }) {
           {project.bullets.map((b) => <li key={b}>{b}</li>)}
         </ul>}
       </div>
-    </>
+    </Disclosure>
   );
 }
 
@@ -61,8 +55,7 @@ export default function Projects() {
   const [gallery, setGallery] = useState<LightboxState>(null);
 
   return (
-    <motion.section id="projects" className="pt-16 sm:pt-20" variants={fadeUp}
-      initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.04 }}>
+    <section id="projects" className="pt-16 sm:pt-20">
       <SectionHeading>Selected projects</SectionHeading>
       <div className="grid items-start gap-x-9 gap-y-14 md:grid-cols-2">
         {featuredProjects.map((project) => (
@@ -86,23 +79,28 @@ export default function Projects() {
           </motion.article>
         ))}
       </div>
-      <details className="group mt-12 overflow-hidden rounded-xl border border-white/15 bg-white/[.035] text-sm">
-        <summary className="flex items-center gap-3 px-5 py-5 text-xl font-medium tracking-[-.025em] hover:bg-white/5 sm:px-7">
-          <LuFolderOpen aria-hidden className="text-[#ffbc74]" /> Other Projects
-          <LuPlus aria-hidden className="ml-auto text-2xl motion-safe:transition-transform group-open:rotate-45" />
-        </summary>
-        <div className="grid gap-x-10 gap-y-7 border-t border-white/10 px-5 py-7 sm:grid-cols-2 sm:px-7">
-          {otherWork.map((p) => (
-            <article key={p.id}>
-              <h3 className="mb-1 text-base font-medium">{p.title}</h3>
-              <p className="leading-relaxed text-white/65">{p.desc}</p>
-              {p.bullets.length ? <ProjectActions project={p} /> : <Links project={p} />}
-            </article>
-          ))}
-        </div>
-      </details>
+      <div className="other-projects mt-12 overflow-hidden rounded-xl border border-white/15 bg-white/[.035]">
+        <Disclosure
+          className="flex w-full items-center gap-3 px-5 py-5 text-xl font-medium tracking-[-.025em] hover:bg-white/5 sm:px-7"
+          label={<>
+            <LuFolderOpen aria-hidden className="text-[#ffbc74]" /> Other Projects
+            <LuPlus aria-hidden className="ml-auto text-2xl" />
+          </>}>
+          <div className="divide-y divide-white/10 border-t border-white/10 px-5 sm:px-7">
+            {otherWork.map((p) => (
+              <article key={p.id} className="grid items-start gap-x-10 gap-y-2 py-6 sm:grid-cols-[29%_1fr]">
+                <h3 className="text-lg font-medium leading-snug tracking-tight sm:text-xl">{p.title}</h3>
+                <div>
+                  <p className="max-w-[68ch] text-[15px] leading-relaxed text-white/80 sm:text-base">{p.desc}</p>
+                  {p.bullets.length ? <ProjectActions project={p} /> : <Links project={p} />}
+                </div>
+              </article>
+            ))}
+          </div>
+        </Disclosure>
+      </div>
       <Lightbox state={gallery} onClose={() => setGallery(null)}
         onIndexChange={(index) => setGallery((g) => g && { ...g, index })} />
-    </motion.section>
+    </section>
   );
 }

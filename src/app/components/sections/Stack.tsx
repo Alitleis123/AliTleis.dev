@@ -1,9 +1,11 @@
 "use client";
 
+import Disclosure from "../Disclosure";
 import SectionHeading from "../SectionHeading";
 
+import { LuChevronDown } from "react-icons/lu";
 import { motion } from "framer-motion";
-import { fadeUp, staggerParent, staggerChild } from "../../lib/animations";
+import { staggerParent, staggerChild } from "../../lib/animations";
 import { coreStack, stackGroups, type StackItem } from "../../data";
 import { ICON_MAP, techColor } from "../../lib/techIcons";
 
@@ -23,7 +25,7 @@ function CoreTile({ item }: { item: StackItem }) {
   const color = techColor(item.name);
   return (
     <div
-      className="group relative flex flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-1)] py-4 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--border-soft)] hover:bg-[var(--surface-2)]"
+      className="group relative flex flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-1)] py-4 transition-[border-color,background-color,translate] duration-300 motion-safe:hover:-translate-y-1 hover:border-[var(--border-soft)] hover:bg-[var(--surface-2)]"
     >
       <div
         aria-hidden
@@ -42,14 +44,7 @@ function CoreTile({ item }: { item: StackItem }) {
 
 export default function Stack() {
   return (
-    <motion.section
-      id="stack"
-      className="relative pt-16 sm:pt-20"
-      variants={fadeUp}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.05 }}
-    >
+    <section id="stack" className="relative pt-16 sm:pt-20">
       <SectionHeading>Technical skills</SectionHeading>
 
       {/* Core grid, featured, visual */}
@@ -68,17 +63,18 @@ export default function Stack() {
       </motion.div>
 
       {/* Categorical breakdown, labeled rows */}
-      <details className="mt-5 rounded-xl border border-white/10 bg-[var(--surface-1)] px-5">
-        <summary className="py-4 text-[15px] font-medium text-white/85 hover:text-white">
-          Full stack by category
-        </summary>
-        <div className="grid gap-x-10 gap-y-5 pb-6 md:grid-cols-[180px_1fr]">
-          {stackGroups.map((group, i) => (
-            <RowEntry key={group.title} group={group} divider={i > 0} />
-          ))}
-        </div>
-      </details>
-    </motion.section>
+      <div className="mt-5 rounded-xl border border-white/10 bg-[var(--surface-1)]">
+        <Disclosure
+          className="flex w-full items-center justify-between px-5 py-4 text-[15px] font-medium text-white/85 hover:text-white"
+          label={<>Full stack by category <LuChevronDown aria-hidden /></>}>
+          <div className="grid gap-x-10 gap-y-5 px-5 pb-6 md:grid-cols-[180px_1fr]">
+            {stackGroups.map((group, i) => (
+              <RowEntry key={group.title} group={group} divider={i > 0} />
+            ))}
+          </div>
+        </Disclosure>
+      </div>
+    </section>
   );
 }
 

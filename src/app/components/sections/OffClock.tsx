@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { motion } from "framer-motion";
+import { staggerChild, staggerParent } from "../../lib/animations";
 import { useState } from "react";
 import { LuArrowUpRight } from "react-icons/lu";
 import { followerLabel, offClockProfile, offClockFrames, offClockExtras, withBasePath } from "../../data";
@@ -47,15 +49,16 @@ export default function OffClock() {
             For fun, I cut anime clips to music in After Effects and DaVinci Resolve.
             In the editing suite, drag across a shot to compare the original footage with my cut.
           </p>
-          <div className="mt-5 grid grid-cols-3 gap-2">
+          <motion.div className="mt-5 grid grid-cols-3 gap-2" variants={staggerParent}
+            initial="hidden" whileInView="visible" viewport={{ once: true, amount: .2 }}>
             {offClockFrames.map((frame, i) => (
-              <button key={frame.id} type="button" aria-label={`Open ${frame.label} full size`}
+              <motion.button variants={staggerChild} key={frame.id} type="button" aria-label={`Open ${frame.label} full size`}
                 className="relative aspect-video overflow-hidden rounded-md border border-white/10 hover:border-[#ffb465]"
                 onClick={() => setLightbox({ images: GALLERY, index: i + 1, title: "Video editing" })}>
-                <Image src={frame.src} alt={frame.alt} fill sizes="160px" className="object-cover" />
-              </button>
+                <Image src={frame.src} alt={frame.alt} fill sizes="160px" className="object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:hover:scale-110" />
+              </motion.button>
             ))}
-          </div>
+          </motion.div>
         </div>
       </div>
       <Lightbox state={lightbox} onClose={() => setLightbox(null)}

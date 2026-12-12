@@ -207,9 +207,8 @@ p {
 
 #about { scroll-margin-top: 4rem; }
 
-#timeline summary::-webkit-details-marker,
-#projects summary::-webkit-details-marker { display: none; }
-#timeline summary, #projects summary { list-style: none; }
+/* Modal scroll locks must not shift the content behind them. */
+html:has(.reading) { scrollbar-gutter: stable; }
 
 .reading section { scroll-margin-top: 2rem; }
 .reading > section + section { margin-top: clamp(2rem, 4.5vw, 4.5rem); }
@@ -247,9 +246,19 @@ p {
   border-color: #ffe2a7;
   box-shadow: 0 0 0 5px #241d15, 0 0 18px 6px #ffa74355;
 }
-.career article:has(details[open]) .stem { background: linear-gradient(#ffbc74,#ffffff35); }
+.career .stem::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#ffbc74, transparent);
+  transform-origin: top;
+  transform: scaleY(0);
+}
+.career article:has([aria-expanded=true]) .stem::after { transform: scaleY(1); }
+.career article:has([aria-expanded=true])::after { background: #ffc07d; box-shadow: 0 0 0 5px #241d15, 0 0 20px #ffa74388; }
 @media (prefers-reduced-motion: no-preference) {
   .career .stem { transform-origin: top; }
+  .career .stem::after { transition: transform .58s var(--ease); }
   .career article::after { transition: box-shadow .4s, background-color .4s; }
 }
 @media(max-width: 720px) {
@@ -316,15 +325,37 @@ p {
   }
 }
 
+/* Only the panel changes height. The trigger stays put, even on a second click. */
+.disclosure-body {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.disclosure-body[inert] { grid-template-rows: 0fr; }
+.disclosure-body > div { overflow: hidden; min-height: 0; }
+.build-toggle:focus-visible { border-radius: 999px; }
+.other-projects > .disclosure-toggle:focus-visible { outline-offset: -4px; }
+.disclosure-toggle[aria-expanded=true] { color: #ffca90; }
+.disclosure-toggle[aria-expanded=true] > svg:last-child { rotate: 180deg; }
+.other-projects > .disclosure-toggle[aria-expanded=true] > svg:last-child { rotate: 45deg; }
+.build-toggle[aria-expanded=true] {
+  border-color: #ffbc7477;
+  background: #ffbc7410;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .reading details[open] > :not(summary), #projects [id$="-details"]:not([hidden]) { animation: intro-rise .35s var(--ease); }
-  .reading details::details-content {
-    interpolate-size: allow-keywords;
-    block-size: 0;
-    overflow: clip;
-    transition: block-size .36s var(--ease), content-visibility .36s allow-discrete;
+  #resume a:has(img) { transition: translate .55s var(--ease), rotate .55s var(--ease); }
+  #resume a:has(img):is(:hover,:focus-visible) { translate: 0 -18px; rotate: 2deg; }
+  #resume a[download]:is(:hover,:focus-visible) svg { translate: 0 3px; }
+  .reading .disclosure-toggle:active { scale: 1; }
+  .reading .build-toggle:active { scale: .97; }
+  .disclosure-toggle > svg:last-child { transition: rotate .44s var(--ease); }
+  .disclosure-body { transition: grid-template-rows .48s cubic-bezier(.32,0,.2,1); }
+  .disclosure-body[inert] { transition-duration: .38s; }
+  .disclosure-body > div > * { transition: opacity .28s .06s, translate .44s var(--ease); }
+  .disclosure-body[inert] > div > * {
+    opacity: 0;
+    translate: 0 -8px;
+    transition-delay: 0s;
   }
-  .reading details[open]::details-content { block-size: auto; }
   @keyframes intro-rise { from { opacity: 0; transform: translateY(13px); } }
 }
 
