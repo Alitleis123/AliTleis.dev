@@ -227,7 +227,8 @@ p {
 #projects summary::-webkit-details-marker { display: none; }
 #timeline summary, #projects summary { list-style: none; }
 
-.reading section { scroll-margin-top: 3rem; }
+.reading section { scroll-margin-top: 2rem; }
+.reading > section + section { margin-top: clamp(2rem, 4.5vw, 4.5rem); }
 
 .career article {
   --axis: clamp(165px, 19vw, 212px);
@@ -332,7 +333,7 @@ p {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .reading details[open] > :not(summary) { animation: intro-rise .35s var(--ease); }
+  .reading details[open] > :not(summary), #projects [id$="-details"]:not([hidden]) { animation: intro-rise .35s var(--ease); }
   .reading details::details-content {
     interpolate-size: allow-keywords;
     block-size: 0;

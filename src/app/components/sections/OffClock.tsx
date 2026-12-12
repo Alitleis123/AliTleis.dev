@@ -15,7 +15,7 @@ export default function OffClock() {
 
   return (
     <section id="offclock" className="relative pt-16 sm:pt-20">
-      <SectionHeading>Video editing</SectionHeading>
+      <SectionHeading>Off the clock</SectionHeading>
       <div className="grid items-center gap-7 md:grid-cols-2 md:gap-12">
         <PageLink href="/studio/" className="group block">
           <div className="relative aspect-video overflow-hidden rounded-xl border border-white/15">
@@ -28,8 +28,23 @@ export default function OffClock() {
           </span>
         </PageLink>
         <div>
+          <div className="mb-4 flex items-center gap-4">
+            <button type="button" className="relative size-16 shrink-0 overflow-hidden rounded-full ring-1 ring-white/25 hover:ring-[#ffb465]"
+              aria-label="View TikTok profile screenshot"
+              onClick={() => setLightbox({ images: GALLERY, index: 0, title: "TikTok profile" })}>
+              <Image src={offClockProfile.src} width={1260} height={2168} alt=""
+                className="absolute top-[-52%] left-[-408%] w-[546%] max-w-none" />
+            </button>
+            <div>
+              <a href={offClockProfile.href} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-lg font-medium hover:text-[#ffca90]">
+                {offClockProfile.handle} <LuArrowUpRight aria-hidden className="text-base text-[#ffca90]" />
+              </a>
+              <p className="text-sm text-white/65">{followerLabel} followers on TikTok</p>
+            </div>
+          </div>
           <p className="text-base leading-[1.7] text-white/85">
-            I edit anime in After Effects and DaVinci Resolve for {followerLabel} followers.
+            For fun, I cut anime clips to music in After Effects and DaVinci Resolve.
             In the editing suite, drag across a shot to compare the original footage with my cut.
           </p>
           <div className="mt-5 grid grid-cols-3 gap-2">
@@ -40,16 +55,6 @@ export default function OffClock() {
                 <Image src={frame.src} alt={frame.alt} fill sizes="160px" className="object-cover" />
               </button>
             ))}
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 text-sm">
-            <a href={offClockProfile.href} target="_blank" rel="noopener noreferrer"
-              className="inline-flex min-h-10 items-center gap-2 text-[#ffb465]">
-              {offClockProfile.handle} <LuArrowUpRight aria-hidden />
-            </a>
-            <button type="button" className="min-h-10 text-white/75 hover:text-white"
-              onClick={() => setLightbox({ images: GALLERY, index: 0, title: "Video editing" })}>
-              View profile screenshot
-            </button>
           </div>
         </div>
       </div>

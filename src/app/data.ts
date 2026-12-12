@@ -409,6 +409,22 @@ export const featuredProjects: Project[] = [
     ],
   },
   {
+    id: "clawtrate",
+    title: "Clawtrate",
+    range: "Oct 2026 – Present",
+    desc: "I co-own this open-source desktop app for assigning tasks to AI agents and approving their tool requests. I own the Windows client, including packaging, updates and connections to local agent gateways.",
+    bullets: [],
+    gallery: [
+      { src: withBasePath("/projects/clawtrate-tasks.webp"), alt: "Clawtrate with two agent tasks, one in progress and one waiting for approval" },
+      { src: withBasePath("/projects/clawtrate-task.webp"), alt: "An agent working on a task in its own thread" },
+      { src: withBasePath("/projects/clawtrate-settings.webp"), alt: "Gateway settings for choosing a model for each agent" },
+    ],
+    tech: ["TypeScript", "Electron", "React"],
+    demo: "https://clawtrate.dev/",
+    repo: "https://github.com/sidebandstudio/clawtrate",
+    iconKey: "terminal",
+  },
+  {
     id: "eternal-summary",
     title: "Eternal Summary",
     subtitle: "Built at Sideband · Chrome extension",
@@ -447,6 +463,9 @@ export const featuredProjects: Project[] = [
       { src: withBasePath("/projects/es-selection.webp"), alt: "Eternal Summary, the selection card anchored to the highlighted passage" },
     ],
   },
+];
+
+export const otherWork: Project[] = [
   {
     id: "exerly-fitness",
     title: "Exerly Fitness",
@@ -465,20 +484,6 @@ export const featuredProjects: Project[] = [
     demo: "https://exerlyfitness.com",
     repo: "https://github.com/sidebandstudio/Exerly-Fitness",
     coverKey: "exerly",
-  },
-];
-
-export const otherWork: Project[] = [
-  {
-    id: "clawtrate",
-    title: "Clawtrate",
-    range: "Oct 2026 – Present",
-    desc: "I co-own this open-source desktop app for assigning tasks to AI agents and approving their tool requests. I own the Windows client, including packaging, updates and connections to local agent gateways.",
-    bullets: [],
-    tech: ["TypeScript", "Electron", "React"],
-    demo: "https://clawtrate.dev/",
-    repo: "https://github.com/sidebandstudio/clawtrate",
-    iconKey: "terminal",
   },
   {
     id: "tcr-platform",

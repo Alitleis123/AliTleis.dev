@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { FaGithub, FaLinkedin } from "react-icons/fa";
-import { LuArrowUpRight, LuCodeXml, LuMail } from "react-icons/lu";
-import { RESUME_HREF, socials, withBasePath } from "../../data";
+import { LuArrowUpRight, LuCodeXml, LuMail, LuShieldCheck } from "react-icons/lu";
+import { aboutClearance, RESUME_HREF, socials, withBasePath } from "../../data";
 
 export default function Intro() {
   return (
@@ -19,6 +19,9 @@ export default function Intro() {
       </div>
       <p className="max-w-[52ch] max-sm:col-span-2 text-[17px] leading-[1.65] tracking-[-.012em] text-white/75 sm:text-[19px]">
         I study computer science and sociology at Northeastern and build video tools at Sideband. At <strong className="font-medium text-white">MIT Lincoln Laboratory</strong>, I cut search latency by 70%.
+        <span className="mt-3 flex items-center gap-2 text-[15px] text-white/90">
+          <LuShieldCheck aria-hidden className="text-lg text-[#ffbf78]" /> {aboutClearance} clearance
+        </span>
       </p>
       <div className="flex flex-wrap items-center max-sm:col-span-2 gap-x-5 gap-y-2 pt-1 text-sm sm:gap-x-6">
         <a href={RESUME_HREF} target="_blank" rel="noopener noreferrer"

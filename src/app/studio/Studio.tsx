@@ -10,7 +10,6 @@ import {
 import {
   coreStack, featuredProjects, RESUME_HREF, RESUME_PREVIEW_SRC, socials, timeline, withBasePath,
 } from "../data";
-import { COVER_MAP } from "../lib/projectCovers";
 import { ICON_MAP, techColor } from "../lib/techIcons";
 import PageLink from "../components/PageLink";
 import FeaturedEdit from "./FeaturedEdit";
@@ -24,7 +23,7 @@ const projectLines: Record<string, string> = {
   upflow2x: "I wanted slow motion without blurry drawings. My Resolve plugin finds the frames an animator held still and fills only the gaps.",
   "eternal-monitor": "I built the Windows display setup and AMD encoder for an app that turns an iPad into a second monitor.",
   "eternal-summary": "Highlight a sentence in Chrome and ask a question without leaving the article.",
-  "exerly-fitness": "One place to track workouts, food and sleep, on iOS and the web.",
+  clawtrate: "I build the Windows client for Clawtrate, where you can give AI agents tasks and approve their tool requests.",
 };
 
 const experienceLines: Record<string, string> = {
@@ -56,7 +55,7 @@ function PortfolioReel({ start }: { start: number }) {
   const shot = Math.min(Math.floor((time - scene.start) / step), Math.max(0, items.length - 1));
   const project = featuredProjects[shot];
   const entry = timeline[shot];
-  const Cover = project?.coverKey ? COVER_MAP[project.coverKey] : null;
+  const screenshot = project?.gallery?.[0];
   const ended = time >= TOTAL;
   const playing = running && !ended;
   const Play = playing ? LuPause : ended ? LuRotateCcw : LuPlay;
@@ -191,8 +190,8 @@ function PortfolioReel({ start }: { start: number }) {
                         ))}
                       </div>
                     </div>
-                    {scene.id === "projects" && Cover ?
-                      <div key={shot} className={styles.cover}><Cover /></div>
+                    {scene.id === "projects" && screenshot ?
+                      <div key={shot} className={styles.cover}><Image src={screenshot.src} alt={screenshot.alt} fill sizes="(max-width: 720px) 78vw, 40vw" className="bg-black object-contain" /></div>
                       : <div key={shot} className={styles.logo}>
                           {entry.icon && <Image src={entry.icon} width={180} height={180} alt="" />}
                         </div>}
