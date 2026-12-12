@@ -519,11 +519,21 @@ p {
 
 @media (prefers-reduced-motion: no-preference) {
   :where(button, summary, a):not([disabled]) {
-    transition: scale .28s var(--ease), background-color .24s, color .2s, border-color .24s, box-shadow .24s;
+    transition: scale .38s cubic-bezier(.17,1.6,.38,1), background-color .24s, color .2s, border-color .24s, box-shadow .24s;
   }
   :where(button, summary, a):not([disabled]):active {
-    scale: .95;
-    transition-duration: .09s;
+    scale: .94;
+    transition-duration: .08s;
+    transition-timing-function: ease-out;
+  }
+  .reading a svg, .st-root button svg, .st-root nav a svg {
+    transition: translate .42s var(--ease), scale .45s var(--ease), rotate .45s var(--ease);
+  }
+  .reading a:hover svg:last-child:not(:first-child) { translate: 2px -2px; }
+  .st-root nav a:hover svg { rotate: -14deg; scale: 1.18; }
+  .st-root button:active svg, .reading a:active svg { scale: .78; }
+  .intro a:first-child:hover, .st-root button:has(svg[fill=currentColor]):hover:not([aria-label]) {
+    box-shadow: 0 4px 28px #ffb56833;
   }
   a .signature { transition: color .2s, transform .4s var(--ease); }
   a:hover .signature { color: #ffbe7d; transform: translateX(2px); }

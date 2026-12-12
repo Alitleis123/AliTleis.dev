@@ -297,10 +297,20 @@
 .player[data-fullscreen=true] .cuts, .player[data-fullscreen=true] .timeline { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .title { animation: title .65s var(--ease); }
+  .title > * { animation: title .7s var(--ease) backwards; }
+  .title h1 { animation-delay: .06s; }
+  .title a { animation-delay: .13s; }
+  .title .start { animation-delay: .21s; }
+  .timeline { animation: unroll .82s var(--ease) backwards; }
+  .divider svg { animation: handle .53s var(--ease) backwards; }
+  .transport button[aria-pressed=true] svg, .cuts button[aria-pressed=true] span {
+    animation: handle .44s var(--ease) backwards;
+  }
   .poster img { animation: settle 1.6s var(--ease); }
 }
-@keyframes title { from { opacity: .1; transform: translateY(15px); } }
+@keyframes handle { from { opacity: .3; scale: .55; } 45% { scale: 1.19; } }
+@keyframes unroll { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes title { from { opacity: 0; transform: translate(-25px,15px); } }
 @keyframes settle { from { transform: scale(1.07); } }
 
 @media (max-width: 1120px) {
