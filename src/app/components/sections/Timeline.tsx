@@ -1,5 +1,7 @@
 "use client";
 
+import SectionHeading from "../SectionHeading";
+
 import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
 import { FaChevronDown } from "react-icons/fa6";
@@ -16,7 +18,7 @@ import { fadeUp, timelineEntry as entryAnim } from "../../lib/animations";
 
 function NowDivider() {
   return (
-    <div className="relative grid grid-cols-1 items-center gap-5 py-4 pl-9 md:grid-cols-[200px_1fr] md:gap-12 md:pl-0">
+    <div className="relative grid grid-cols-1 items-center gap-5 pb-1 pl-7 md:grid-cols-[200px_1fr] md:gap-8 md:pl-0">
       <div className="hidden md:block" />
       <div className="flex items-center gap-3">
         <span className="hidden h-px w-6 bg-white/15 md:block" />
@@ -39,7 +41,7 @@ function LogoTile({ entry }: { entry: TEntry }) {
   if (showImage) {
     return (
       <div
-        className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-[var(--surface-1)] md:h-16 md:w-16 ${
+        className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-[var(--surface-1)] md:h-14 md:w-14 ${
           isCurrent
             ? "border-[rgba(var(--signal-rgb),0.4)]"
             : "border-[var(--border-hairline)]"
@@ -61,7 +63,7 @@ function LogoTile({ entry }: { entry: TEntry }) {
   const text = entry.iconText ?? entry.title.slice(0, 2).toUpperCase();
   return (
     <div
-      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border font-mono font-semibold tracking-[0.06em] md:h-16 md:w-16 ${
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border font-mono font-semibold tracking-[0.06em] md:h-14 md:w-14 ${
         isCurrent ? "" : "bg-[var(--surface-1)]"
       } ${text.length > 2 ? "text-[10px]" : "text-[14px]"}`}
       style={
@@ -124,14 +126,14 @@ function Entry({ entry }: { entry: TEntry }) {
       initial="hidden"
       whileInView="visible"
       viewport={{ once: true, amount: 0.15 }}
-      className="relative grid grid-cols-1 gap-4 py-8 pl-9 md:grid-cols-[200px_1fr] md:gap-12 md:py-12 md:pl-0"
+      className="relative grid grid-cols-1 gap-3 py-6 pl-7 md:grid-cols-[200px_1fr] md:gap-8 md:py-7 md:pl-0"
     >
       {/* The node hangs off the article rather than the meta column, so the
           column can be sticky without dragging the node down the rail. Its x
-          matches the rail drawn by the parent (13px on mobile / 200px on
+          matches the rail drawn by the parent (6px on mobile / 200px on
           desktop). Padding doesn't shift it, because absolute offsets resolve against
           the article's padding edge. */}
-      <div className="absolute left-[13px] top-[6px] z-10 -translate-x-1/2 md:left-[200px]">
+      <div className="absolute left-[6px] top-8 z-10 -translate-x-1/2 md:left-[200px]">
         <RailNode current={isCurrent} education={isEducation} />
       </div>
 
@@ -147,12 +149,12 @@ function Entry({ entry }: { entry: TEntry }) {
           {entry.range}
         </div>
         {duration ? (
-          <div className="text-[13px] text-[var(--text-dim)]">
+          <div className="hidden text-[13px] text-[var(--text-dim)] sm:block">
             {duration}
           </div>
         ) : null}
         {entry.meta ? (
-          <div className="inline-flex items-center gap-1.5 text-[13px] text-[var(--text-dim)]">
+          <div className="hidden items-center gap-1.5 text-[13px] text-[var(--text-dim)] sm:inline-flex">
             <HiOutlineLocationMarker className="text-[13px]" />
             {entry.meta}
           </div>
@@ -186,7 +188,7 @@ function Entry({ entry }: { entry: TEntry }) {
       </div>
 
       {/* Right content */}
-      <div className="flex flex-col gap-5 md:pl-6">
+      <div className="flex min-w-0 flex-col gap-3.5 md:pl-4">
         {/* The entire header is the toggle, a much larger hit area than the
             old chip-sized button, and one control instead of two. */}
         <button
@@ -198,14 +200,14 @@ function Entry({ entry }: { entry: TEntry }) {
           <div className="flex min-w-0 items-start gap-4">
             <LogoTile entry={entry} />
             <div className="min-w-0">
-              <h3 className="text-[1.5rem] font-light leading-[1.1] tracking-[-0.02em] text-white md:text-[1.85rem]">
+              <h3 className="text-xl font-medium leading-[1.15] tracking-[-0.03em] text-white md:text-[1.55rem]">
                 {entry.title}
                 {isCurrent ? (
                   <span className="text-[var(--accent-electric)]">.</span>
                 ) : null}
               </h3>
               {entry.subtitle ? (
-                <div className="mt-1.5 text-[14px] text-[var(--text-muted)]">
+                <div className="mt-1.5 text-[15px] text-white/80">
                   {entry.subtitle}
                 </div>
               ) : null}
@@ -226,7 +228,7 @@ function Entry({ entry }: { entry: TEntry }) {
           </span>
         </button>
 
-        <p className="max-w-[58ch] text-[14px] leading-[1.75] text-[var(--text-muted)]">
+        <p className="max-w-[68ch] text-[15px] leading-[1.65] text-white/80">
           {entry.desc}
         </p>
 
@@ -351,7 +353,7 @@ function Entry({ entry }: { entry: TEntry }) {
                     {/* Numbered rather than dotted: eight equal-weight dots read
                         as a wall, while an index column gives the list rhythm and
                         matches the P/01 idiom used across the site. */}
-                    <ul className="mt-4 max-w-[46rem] text-[13px] leading-[1.7] text-[var(--text-muted)]">
+                    <ul className="mt-4 max-w-[46rem] text-[15px] leading-[1.7] text-[var(--text-muted)]">
                       {entry.bullets.map((b, i) => (
                         <li
                           key={i}
@@ -481,31 +483,19 @@ export default function Timeline() {
   return (
     <motion.section
       id="timeline"
-      className="relative z-10 mx-auto max-w-6xl px-6 pt-8 pb-32"
+      className="relative z-10 mx-auto max-w-6xl px-6 pt-12 md:pt-16"
       variants={fadeUp}
       initial="hidden"
       whileInView="visible"
       viewport={{ once: true, amount: 0.05 }}
     >
-      <div className="mb-12 flex items-center gap-4">
-        <span className="font-mono text-[11px] tracking-[0.28em] text-[var(--text-dim)]">
-          03
-        </span>
-        <span className="block h-px w-10 bg-white/15" />
-        <span className="section-eyebrow">Timeline</span>
-      </div>
-
-      <div className="mb-14 flex flex-wrap items-end justify-between gap-6">
-        <h2 className="max-w-2xl text-[2rem] font-light leading-[1.15] tracking-[-0.025em] text-white md:text-[2.4rem]">
-          Where I&apos;ve worked, studied, and shipped.
-        </h2>
-      </div>
+      <SectionHeading number="01">Experience &amp; education</SectionHeading>
 
       {/* Rail container, vertical line drawn between meta column and content column */}
       <div className="relative">
         <div
           aria-hidden
-          className="absolute left-[13px] top-0 bottom-0 w-px md:left-[200px]"
+          className="absolute left-[6px] top-0 bottom-0 w-px md:left-[200px]"
           style={{
             background:
               "linear-gradient(to bottom, transparent 0%, rgba(255,255,255,0.18) 6%, rgba(var(--signal-rgb),0.45) 50%, rgba(255,255,255,0.12) 94%, transparent 100%)",

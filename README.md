@@ -7,8 +7,9 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 ## Pages
 
 - `/` is a chooser between the two views below.
-- `/galaxy/` is the reading view, one scrolling page with Intro, Projects, Timeline, Stack, Off-clock, Resume and Contact. Its command palette searches the site and holds the Ask panel.
-- `/studio/` lays the same content out as a video editing suite, with a timeline to scrub and a reel to play.
+- `/galaxy/` is the reading view, one scrolling page with Intro, Experience and education, Projects, Skills, Video editing, Resume and Contact. Its command palette searches the site and holds the Ask panel.
+- `/studio/` opens the featured edit. Scrub the filmstrip, use the arrow keys to step through frames or select a cut to compare the source and final shots. The player loads video on demand.
+- `/studio/?c=intro` opens the portfolio reel. Existing composition links such as `/studio/?c=projects` still work.
 - `/mediapool/` is the owner's way into Media Pool, his own app, where the log of visits and Ask questions is read. It sends a browser that can reach the app on to it, shows anyone else a lock, and asks search engines not to index it.
 
 ## Stack
@@ -17,7 +18,7 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 - **React 19** + **TypeScript**
 - **Tailwind CSS 4**
 - **Framer Motion** for scroll and stagger animations
-- **Geist** Sans / Mono
+- **Geist** Sans / Mono and Instrument Serif Italic
 - **react-icons** for stack and social glyphs
 
 ## Local development

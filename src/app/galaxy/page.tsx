@@ -10,6 +10,7 @@ import Timeline from "../components/sections/Timeline";
 // Its own canonical. Inheriting the layout's "/" told search engines this page
 // was a copy of the chooser, when it is the page a result should land on.
 export const metadata: Metadata = {
+  title: "Ali Tleis · Software developer",
   alternates: { canonical: "/galaxy/" },
 };
 
@@ -28,8 +29,8 @@ export default function Galaxy() {
   return (
     <div className="relative min-h-screen overflow-x-clip text-white">
       <Intro />
-      <Projects />
       <Timeline />
+      <Projects />
       <Stack />
       <OffClock />
       <Resume />

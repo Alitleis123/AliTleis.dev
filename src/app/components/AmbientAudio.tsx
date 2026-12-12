@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LuVolume2, LuVolumeOff } from "react-icons/lu";
 import { withBasePath } from "../data";
 
 type AudioState = "off" | "on";
@@ -15,7 +16,7 @@ const VOLUME = 0.45;
  * on both ends, since an abrupt start is the thing that makes site audio
  * feel like an accident.
  */
-export default function AmbientAudio({ onStart }: { onStart?: () => void }) {
+export default function AmbientAudio() {
   const [state, setState] = useState<AudioState>("off");
 
   const elRef = useRef<HTMLAudioElement | null>(null);
@@ -173,10 +174,7 @@ export default function AmbientAudio({ onStart }: { onStart?: () => void }) {
         // this the label and the sound could disagree, and then the button
         // does the opposite of what it says: it reads "off" while audio plays,
         // so pressing it calls play() and the sound never stops.
-        onPlay={() => {
-          setState("on");
-          onStart?.();
-        }}
+        onPlay={() => setState("on")}
         onPause={() => setState("off")}
       />
       <button
@@ -186,25 +184,10 @@ export default function AmbientAudio({ onStart }: { onStart?: () => void }) {
         aria-label={
           state === "on" ? "Pause ambient audio" : "Play ambient audio"
         }
-        className={`fixed bottom-6 left-6 z-50 inline-flex h-10 items-center gap-2.5 rounded-full border bg-black/60 px-3.5 text-[12px] font-medium tracking-tight backdrop-blur-md transition-colors duration-300 ${
-          state === "on"
-            ? "border-[rgba(var(--signal-rgb),0.32)] text-white/85"
-            : "border-white/15 text-white/60 hover:bg-white/10 hover:text-white"
-        }`}
+        title={state === "on" ? "Pause ambient audio" : "Play ambient audio"}
+        className="grid size-10 shrink-0 place-items-center rounded-full text-white/75 hover:bg-white/5 hover:text-white"
       >
-        <span aria-hidden className="flex h-3 items-end gap-[2px]">
-          {[0, 1, 2].map((i) => (
-            <span
-              key={i}
-              className={`block w-[2px] rounded-full ${
-                state === "on"
-                  ? `vu-bar vu-bar-${i + 1} bg-[var(--accent-electric)]`
-                  : "h-[3px] bg-current opacity-60"
-              }`}
-            />
-          ))}
-        </span>
-        {state === "on" ? "Audio" : "Enable audio"}
+        {state === "on" ? <LuVolume2 aria-hidden className="text-[#ffb465]" /> : <LuVolumeOff aria-hidden />}
       </button>
     </>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import SectionHeading from "../SectionHeading";
+
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useState, type ComponentType } from "react";
 import {
@@ -53,25 +55,13 @@ export default function Projects() {
   return (
     <motion.section
       id="projects"
-      className="relative z-10 mx-auto max-w-6xl px-6 pt-8 pb-32"
+      className="relative z-10 mx-auto max-w-6xl px-6 pt-16 md:pt-24"
       variants={fadeUp}
       initial="hidden"
       whileInView="visible"
       viewport={{ once: true, amount: 0.05 }}
     >
-      <div className="mb-12 flex items-center gap-4">
-        <span className="font-mono text-[11px] tracking-[0.28em] text-[var(--text-dim)]">
-          02
-        </span>
-        <span className="block h-px w-10 bg-white/15" />
-        <span className="section-eyebrow">Projects</span>
-      </div>
-
-      <div className="mb-14 flex flex-wrap items-end justify-between gap-6">
-        <h2 className="max-w-2xl text-[2rem] font-light leading-[1.15] tracking-[-0.025em] text-white md:text-[2.4rem]">
-          Featured work.
-        </h2>
-      </div>
+      <SectionHeading number="02">Selected projects</SectionHeading>
 
       <motion.div
         variants={staggerParent}
@@ -94,18 +84,18 @@ export default function Projects() {
       </motion.div>
 
       {/* Other Work */}
-      <div className="mt-24">
-        <div className="mb-8 flex items-center gap-3 text-[13px] font-medium text-[var(--text-dim)]">
+      <div className="mt-10">
+        <div className="mb-5 flex items-center gap-3 text-[16px] font-medium text-[var(--text-dim)]">
           <span>Other work</span>
           <span className="block h-px flex-1 bg-white/10" />
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
           {otherWork.map((p) => {
             const Icon = p.iconKey ? OTHER_ICON[p.iconKey] : null;
             return (
               <div
                 key={p.id}
-                className="surface-lift group relative flex items-center gap-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-1)] p-5 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--border-soft)] hover:bg-[var(--surface-2)]"
+                className="group relative flex items-center gap-4 border-b border-white/10 py-4 hover:bg-white/[.025]"
               >
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-2)] text-white/85 transition-colors duration-200 group-hover:text-white">
                   {Icon ? <Icon className="text-[22px]" /> : null}
@@ -291,7 +281,7 @@ function ProjectCard({
         </button>
       ) : null}
 
-      <div className="relative flex flex-1 flex-col gap-4 p-6">
+      <div className="relative flex flex-1 flex-col gap-3 p-5 sm:p-6">
         {/* Header rail */}
         <div className="flex items-center justify-between gap-3 text-[13px] text-[var(--text-dim)]">
           <span>{project.range}</span>
@@ -302,18 +292,10 @@ function ProjectCard({
           ) : null}
         </div>
 
-        {/* Identity
-
-            A fixed min-height, so both descriptions in a row start on the
-            same line whether or not a card has a subtitle or metrics. */}
-        <div className="min-h-[4.15rem]">
+        <div className="min-h-12">
           <h3 className="text-[19px] font-medium leading-tight tracking-tight text-white md:text-[21px]">
             {project.title}
           </h3>
-          {/* Metrics share the subtitle's line, so a card that has them
-              stays the height of the one beside it. In the narrow two-column
-              range the words would wrap that line, so only the icon and the
-              number show there, and the label moves to the tooltip. */}
           {project.subtitle || project.metrics?.length ? (
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
               {project.subtitle ? (
@@ -331,7 +313,7 @@ function ProjectCard({
                   >
                     {Icon ? <Icon aria-hidden className="text-[11px] text-[var(--signal)]" /> : null}
                     <span className="tabular-figures font-medium text-white">{m.value}</span>
-                    <span className="text-[var(--text-muted)] md:max-xl:sr-only">{m.label}</span>
+                    <span className="text-white/75">{m.label}</span>
                   </span>
                 );
               })}
@@ -340,9 +322,14 @@ function ProjectCard({
         </div>
 
         {/* Description, in full. The grid evens out the row instead. */}
-        <p className="min-h-[2.75rem] text-[13px] leading-[1.7] text-[var(--text-muted)]">
+        <p className="min-h-[2.75rem] text-[15px] leading-[1.65] text-white/80">
           {project.desc}
         </p>
+        {project.id === "upflow2x" && (
+          <p className="text-sm leading-relaxed text-[#ffc986]">
+            I cut a 190-frame 1080p to 4K render from 93 seconds to 33.
+          </p>
+        )}
 
         {/* Build notes, the per-project write-ups already in data.ts, which
             were never rendered. Collapsed by default so the grid stays scannable,
@@ -387,7 +374,7 @@ function ProjectCard({
                   <div className="mt-2 flex flex-col gap-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--background)] p-4">
                     <div>
                       <PanelLabel>How it was built</PanelLabel>
-                      <ul className="max-w-[62ch] text-[13px] leading-[1.75] text-[var(--text-muted)]">
+                      <ul className="max-w-[62ch] text-[15px] leading-[1.7] text-[var(--text-muted)]">
                     {project.bullets.map((b, i) => (
                       <motion.li
                         key={i}

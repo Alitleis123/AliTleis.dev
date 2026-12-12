@@ -2,14 +2,11 @@
 
 import { MotionConfig } from "framer-motion";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { clearSwitchArrival, isSwitchArrival } from "../lib/switchArrival";
 import { BUILD_YEAR } from "../data";
 import BackgroundRings from "./BackgroundRings";
 import NavBar from "./NavBar";
-import ResumeButton from "./ResumeButton";
-import ScrollToTop from "./ScrollToTop";
-import AmbientAudio from "./AmbientAudio";
 import CommandPalette from "./CommandPalette";
 import { askEndpoint } from "../lib/askApi";
 
@@ -97,22 +94,6 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
     firstView = false;
   }, [pathname]);
 
-  // On a phone the Resume and audio pills open on top of the portrait, so
-  // below sm they wait until the page has scrolled past it, or until audio
-  // starts, since a saved preference resumes it at the top of the page. Once
-  // shown they stay, or scrolling back up would hide the pause button
-  // mid-playback.
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const onScroll = () => {
-      if (window.scrollY <= 300) return;
-      setShown(true);
-      window.removeEventListener("scroll", onScroll);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
   // Three routes bring their own frame. The suite and the Media Pool door are
   // full viewport screens, and the chooser is a single screen that would
   // look absurd under a nav offering to take you to the page you are choosing
@@ -134,34 +115,17 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
       <NavBar entering={entering} />
 
       <main
-        className={`relative z-10 pt-32 ${entering ? "enter-page" : ""}`}
+        className={`relative z-10 pt-16 ${entering ? "enter-page" : ""}`}
       >
         {children}
       </main>
 
       <footer className="relative z-10 border-t border-[var(--border-hairline)]">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-6 py-12 text-center">
-          <span className="text-[13px] font-medium tracking-tight text-white/85">
-            Ali Tleis
-          </span>
-          <p className="text-[12px] text-[var(--text-dim)]">
-            Built with Next.js, Tailwind CSS, and Framer Motion.
-          </p>
-          <p className="text-[11px] text-[var(--text-faint)]">
-            © {BUILD_YEAR} Ali Tleis. All rights reserved.
-          </p>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-8 text-sm text-white/65">
+          <span>&copy; {BUILD_YEAR} Ali Tleis</span>
+          <a className="py-2 hover:text-white" href="#about">Back to top &uarr;</a>
         </div>
       </footer>
-
-      <div
-        className={`transition-[opacity,visibility] duration-300 ${
-          shown ? "" : "max-sm:invisible max-sm:opacity-0"
-        }`}
-      >
-        <ResumeButton />
-        <AmbientAudio onStart={() => setShown(true)} />
-      </div>
-      <ScrollToTop />
       <CommandPalette />
     </MotionConfig>
   );

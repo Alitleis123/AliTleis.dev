@@ -117,9 +117,9 @@ body {
   cursor: default;
 }
 
-/* Suppress text I-beam everywhere, this site has no text inputs. */
-body, body * {
-  cursor: default;
+/* Keep icons and labels on the same pointer as their control. */
+a *, button *, summary * {
+  cursor: inherit;
 }
 
 a, button, [role="button"], summary, label[for], select {
@@ -241,12 +241,33 @@ p {
   background: rgba(148, 163, 184, 0.55);
 }
 
-/* =========================
-   Hero name + profile polish
-   ========================= */
+#about { scroll-margin-top: 4rem; }
+
+.orbit-portrait {
+  position: relative;
+  isolation: isolate;
+  width: min(23vw, 18rem);
+  justify-self: center;
+}
+.orbit-portrait::after {
+  content: "";
+  position: absolute;
+  inset: -7%;
+  border-radius: 50%;
+  border: 1px solid #ffddb440;
+  box-shadow: 0 0 0 1.5rem #ffbb7005;
+}
+@media (max-width: 639px) {
+  .orbit-portrait {
+    position: absolute;
+    right: 8%;
+    top: 2.9rem;
+    width: min(17vw, 5rem);
+  }
+}
 
 section {
-  scroll-margin-top: 6.5rem;
+  scroll-margin-top: 2rem;
 }
 
 /* =========================
