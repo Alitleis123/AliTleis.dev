@@ -24,8 +24,8 @@ export function MediaBin({ index, seek }: { index: number; seek: (time: number) 
   );
 }
 
-export function ReelTimeline({ index, time, muted, seek }: {
-  index: number; time: number; muted: boolean; seek: (time: number) => void;
+export function ReelTimeline({ index, time, muted, seek, scrub }: {
+  index: number; time: number; muted: boolean; seek: (time: number) => void; scrub: (time: number) => void;
 }) {
   return (
     <div className={styles.sequence}>
@@ -56,7 +56,7 @@ export function ReelTimeline({ index, time, muted, seek }: {
         <input className={styles.scrub} type="range" min="0" max={TOTAL * 24} step="1"
           value={Math.floor(time * 24 + .0001)} aria-label="Reel timeline" title="Drag to scrub"
           aria-valuetext={`${COMPS[index].name}, ${clock(time)} of ${clock(TOTAL)}`}
-          onChange={(e) => seek(e.target.valueAsNumber / 24)} />
+          onChange={(e) => scrub(e.target.valueAsNumber / 24)} />
       </div>
     </div>
   );

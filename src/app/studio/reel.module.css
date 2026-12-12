@@ -141,7 +141,8 @@
   grid-template-rows: 36px repeat(7, minmax(45px, 1fr));
   width: clamp(223px,19.5vw,325px);
   background: #131315;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   align-content: start;
   overscroll-behavior: contain;
 }
@@ -385,18 +386,23 @@
 @media (prefers-reduced-motion: no-preference) {
   /* The stage stays fixed. Move only the oversized image behind the titles. */
   .backdrop { transform: scale(1.015); animation: drift 1.35s var(--ease) both; }
-  .copy > :not(h1), .tools li { animation: insert .69s var(--ease) both; }
+  .copy > :not(h1), .tools li { animation: insert .54s var(--ease) both; }
   .copy > h1 { animation: insert .8s var(--ease) both; }
   .copy > p { animation-delay: .16s; }
   .copy > .actions { animation-delay: .23s; }
   .scene[data-scene=intro] h1 { animation: none; }
-  .scene[data-scene=intro] h1 > * { display: inline-block; animation: title-cut .94s var(--ease) both; }
+  .shot { animation-duration: .42s; }
+  .scene[data-scene=intro] h1 > * { display: inline-block; animation: title-cut .75s var(--ease) both; }
   .scene[data-scene=intro] em { animation-delay: .14s; }
-  .cover, .logo, .paper { animation: cut-in .87s var(--ease) both; }
+  .cover, .logo, .paper { animation: cut-in .62s var(--ease) both; }
   .preview img { animation: lay-down .77s var(--ease) both; }
   .preview img:last-child { animation-delay: .16s; }
-  .bin button { animation: bin-open .52s var(--ease) backwards; }
-  .sequence { animation: deck-up .86s var(--ease) backwards; }
+  /* Animate inside the track boundary so the deck never extends the page. */
+  .bin button { animation: bin-open .46s var(--ease) backwards; }
+  .clips { animation: deck-up .52s .06s var(--ease) backwards; }
+  .wave { animation: sound-in .54s .14s var(--ease) backwards; }
+  .clips button, .bin button { transition: background-color .22s, border-color .22s, color .22s; }
+  .clips button:active, .bin button:active { scale: 1; }
   .clips img, .controls svg, .actions svg { transition: transform .48s var(--ease), opacity .28s; }
   .clips button:is(:hover,[aria-current]) img { transform: scale(1.15); }
   .actions :is(a,button):hover svg { transform: translateX(3px); }
@@ -418,8 +424,9 @@
   from { transform: scale(1.08); }
   to { transform: scale(1.015); }
 }
-@keyframes bin-open { from { opacity: 0; transform: translateX(-38px); } }
-@keyframes deck-up { from { opacity: 0; transform: translateY(55%); } }
+@keyframes bin-open { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes deck-up { from { opacity: 0; transform: translateY(16px); } }
+@keyframes sound-in { from { opacity: 0; transform: scaleY(.18); } }
 @keyframes insert { from { opacity: 0; transform: translateY(16px); } }
 @keyframes cut-in { from { opacity: 0; transform: translate3d(6%, 0, 0) scale(.94); } to { transform: translate3d(0, 0, 0) scale(1); } }
 @keyframes lay-down { from { opacity: 0; transform: translateY(-14px) rotate(-5deg) scale(.96); } to { transform: translateY(0) rotate(0) scale(1); } }

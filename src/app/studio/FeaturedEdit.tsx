@@ -173,88 +173,90 @@ export default function FeaturedEdit() {
     <div className={`st-root ${styles.studio}`}>
       <TopBar featured />
       <main ref={player} className={styles.player} data-fullscreen={fullscreen}>
-        <div className={styles.stage}>
-          <div className={styles.frame}>
-            <video
-              ref={final}
-              aria-label="Ali Tleis's Attack on Titan edit with music and on-screen lyrics"
-              playsInline muted preload="none" src={withBasePath("/studio/eyes.mp4")}
-              onLoadedData={() => setReady(true)}
-              onPlay={() => setPlaying(true)}
-              onPlaying={startSound}
-              onWaiting={() => { source.current?.pause(); sound.current?.pause(); }}
-              onPause={(e) => {
-                sound.current?.pause();
-                source.current?.pause();
-                setTime(heldTime.current ?? e.currentTarget.currentTime);
-                setPlaying(false);
-                syncTracks();
-              }}
-              onLoadedMetadata={(e) => {
-                if (heldTime.current !== null) e.currentTarget.currentTime = heldTime.current;
-              }}
-              onSeeked={syncTracks}
-              onError={() => setError("The edit couldn't load.")}
-              onEnded={() => { setPlaying(false); setComparing(false); setStarted(false); setTime(0); }}
-            />
-            <audio ref={sound} muted={muted} preload="none" src={withBasePath("/studio/eyes.m4a")} />
-            {comparing && (
-              <>
-                <video
-                  ref={source} muted playsInline aria-hidden
-                  src={withBasePath("/studio/source.mp4")}
-                  onLoadStart={() => setSourceReady(false)}
-                  onLoadedData={() => setSourceReady(true)}
-                  onLoadedMetadata={syncTracks}
-                  onError={() => { setComparing(false); setError("The source footage couldn't load."); }}
-                  style={{ clipPath: `inset(0 ${100 - split}% 0 0)`, opacity: sourceReady ? 1 : 0 }}
-                />
-                {sourceReady && <>
-                  <span className={styles.before}>Source</span>
-                  <span className={styles.after}>Edit</span>
-                  <span className={styles.divider} style={{ left: `${split}%` }}>
-                    <LuChevronsLeftRight aria-hidden />
-                  </span>
-                  <input className={styles.wipe} type="range" min="0" max="100" value={split}
-                    aria-label="Reveal source footage" aria-valuetext={`${split}% source`}
-                    onChange={(e) => setSplit(e.target.valueAsNumber)} />
-                </>}
-              </>
-            )}
-            {started && !comparing && (
-              <button type="button" aria-label={playLabel} className={styles.canvasButton} onClick={togglePlay}>
-                {!playing && <LuPlay aria-hidden fill="currentColor" />}
-              </button>
-            )}
-          </div>
+        <div className={styles.viewport}>
+          <div className={styles.stage}>
+            <div className={styles.frame}>
+              <video
+                ref={final}
+                aria-label="Ali Tleis's Attack on Titan edit with music and on-screen lyrics"
+                playsInline muted preload="none" src={withBasePath("/studio/eyes.mp4")}
+                onLoadedData={() => setReady(true)}
+                onPlay={() => setPlaying(true)}
+                onPlaying={startSound}
+                onWaiting={() => { source.current?.pause(); sound.current?.pause(); }}
+                onPause={(e) => {
+                  sound.current?.pause();
+                  source.current?.pause();
+                  setTime(heldTime.current ?? e.currentTarget.currentTime);
+                  setPlaying(false);
+                  syncTracks();
+                }}
+                onLoadedMetadata={(e) => {
+                  if (heldTime.current !== null) e.currentTarget.currentTime = heldTime.current;
+                }}
+                onSeeked={syncTracks}
+                onError={() => setError("The edit couldn't load.")}
+                onEnded={() => { setPlaying(false); setComparing(false); setStarted(false); setTime(0); }}
+              />
+              <audio ref={sound} muted={muted} preload="none" src={withBasePath("/studio/eyes.m4a")} />
+              {comparing && (
+                <>
+                  <video
+                    ref={source} muted playsInline aria-hidden
+                    src={withBasePath("/studio/source.mp4")}
+                    onLoadStart={() => setSourceReady(false)}
+                    onLoadedData={() => setSourceReady(true)}
+                    onLoadedMetadata={syncTracks}
+                    onError={() => { setComparing(false); setError("The source footage couldn't load."); }}
+                    style={{ clipPath: `inset(0 ${100 - split}% 0 0)`, opacity: sourceReady ? 1 : 0 }}
+                  />
+                  {sourceReady && <>
+                    <span className={styles.before}>Source</span>
+                    <span className={styles.after}>Edit</span>
+                    <span className={styles.divider} style={{ left: `${split}%` }}>
+                      <LuChevronsLeftRight aria-hidden />
+                    </span>
+                    <input className={styles.wipe} type="range" min="0" max="100" value={split}
+                      aria-label="Reveal source footage" aria-valuetext={`${split}% source`}
+                      onChange={(e) => setSplit(e.target.valueAsNumber)} />
+                  </>}
+                </>
+              )}
+              {started && !comparing && (
+                <button type="button" aria-label={playLabel} className={styles.canvasButton} onClick={togglePlay}>
+                  {!playing && <LuPlay aria-hidden fill="currentColor" />}
+                </button>
+              )}
+            </div>
 
-          {(!started || !ready) && (
-            <div className={styles.poster}>
-              <Image fill priority sizes="100vw" src={withBasePath("/studio/reflection.webp")} alt="" />
-              <div className={styles.title} hidden={started}>
-                <span className={styles.kicker}>Attack on Titan <i /> 2026</span>
-                <h1>Eyes Without<br /><em>a Face</em></h1>
-                <a href={POST} target="_blank" rel="noopener noreferrer">
-                  Edited by Ali Tleis <span>·</span> 2.2M views on TikTok <LuArrowUpRight aria-hidden />
-                </a>
-                <div className={styles.start}>
-                  <button type="button" onClick={togglePlay}><LuPlay aria-hidden fill="currentColor" /> Play edit</button>
-                  <span>45 seconds <span>·</span> Flashing images</span>
+            {(!started || !ready) && (
+              <div className={styles.poster}>
+                <Image fill priority sizes="100vw" src={withBasePath("/studio/featured-poster.webp")} alt="" />
+                <div className={styles.title} hidden={started}>
+                  <span className={styles.kicker}>Attack on Titan <i /> 2026</span>
+                  <h1>Eyes Without<br /><em>a Face</em></h1>
+                  <a href={POST} target="_blank" rel="noopener noreferrer">
+                    Edited by Ali Tleis <span>·</span> 2.2M views on TikTok <LuArrowUpRight aria-hidden />
+                  </a>
+                  <div className={styles.start}>
+                    <button type="button" onClick={togglePlay}><LuPlay aria-hidden fill="currentColor" /> Play edit</button>
+                    <span>45 seconds <span>·</span> Flashing images</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-          {started && !error && (!ready || (comparing && !sourceReady)) && (
-            <span className={styles.loading} role="status">{ready ? "Loading source\u2026" : "Loading edit\u2026"}</span>
-          )}
-          {started && ready && comparing && sourceReady && (
-            <span className={styles.caption}>{selected?.note ?? "Drag the divider to compare both shots."}</span>
-          )}
-          {error && (
-            <div className={styles.error} role="alert">
-              {error} <a href={POST} target="_blank" rel="noopener noreferrer">Watch on TikTok ↗</a>
-            </div>
-          )}
+            )}
+            {started && !error && (!ready || (comparing && !sourceReady)) && (
+              <span className={styles.loading} role="status">{ready ? "Loading source\u2026" : "Loading edit\u2026"}</span>
+            )}
+            {started && ready && comparing && sourceReady && (
+              <span className={styles.caption}>{selected?.note ?? "Drag the divider to compare both shots."}</span>
+            )}
+            {error && (
+              <div className={styles.error} role="alert">
+                {error} <a href={POST} target="_blank" rel="noopener noreferrer">Watch on TikTok ↗</a>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className={styles.transport}>

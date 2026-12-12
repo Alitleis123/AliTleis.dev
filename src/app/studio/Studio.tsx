@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import {
   LuArrowUpRight, LuSkipBack, LuSkipForward, LuPanelLeft, LuFilm, LuStepBack, LuStepForward, LuPause, LuPlay, LuRotateCcw, LuVolume2, LuVolumeX,
 } from "react-icons/lu";
@@ -45,6 +45,8 @@ function PortfolioReel({ start }: { start: number }) {
   const [running, setRunning] = useState(false);
   const { muted, toggle } = useReelAudioPref();
   const [audioFailed, setAudioFailed] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const scrubbing = useRef(false);
   const touch = useRef<[number, number] | null>(null);
   const index = COMPS.findLastIndex((c) => time >= c.start);
   const scene = COMPS[index];
@@ -62,17 +64,34 @@ function PortfolioReel({ start }: { start: number }) {
   const playText = playing ? "Pause reel" : ended ? "Replay reel" : "Play reel";
 
   function play() {
+    scrubbing.current = false;
     if (ended) setTime(0);
     setRunning(!playing);
   }
 
-  function seek(seconds: number) {
+  function seek(seconds: number, instant = false) {
+    scrubbing.current = instant;
     setRunning(false);
     setTime(seconds);
   }
 
+  function scrub(seconds: number) {
+    seek(seconds, true);
+  }
+
+  // Stepping through a cut should show the requested frame immediately.
+  useLayoutEffect(() => {
+    if (!scrubbing.current) return;
+    scrubbing.current = false;
+    for (const animation of stage.current?.getAnimations({ subtree: true }) ?? []) {
+      if (animation instanceof CSSAnimation && animation.effect?.getComputedTiming().iterations === 1) {
+        animation.finish();
+      }
+    }
+  }, [index, shot]);
+
   function frame(offset: number) {
-    seek(Math.max(0, Math.min(TOTAL, (Math.round(time * 24) + offset) / 24)));
+    scrub(Math.max(0, Math.min(TOTAL, (Math.round(time * 24) + offset) / 24)));
   }
 
   function jump(offset: number) {
@@ -142,7 +161,7 @@ function PortfolioReel({ start }: { start: number }) {
               <span aria-hidden className={styles.divider}>/</span> {scene.name}
               <small>24 fps</small>
             </div>
-            <div className={styles.stage}
+            <div ref={stage} className={styles.stage}
               onTouchStart={(e) => { touch.current = [e.touches[0].clientX, e.touches[0].clientY]; }}
               onTouchEnd={(e) => {
                 if (!touch.current) return;
@@ -274,7 +293,7 @@ function PortfolioReel({ start }: { start: number }) {
             </div>
           </div>
         </div>
-        <ReelTimeline index={index} time={time} muted={muted || audioFailed} seek={seek} />
+        <ReelTimeline index={index} time={time} muted={muted || audioFailed} seek={seek} scrub={scrub} />
       </main>
     </div>
   );
