@@ -332,6 +332,8 @@ html:has(.reading) { scrollbar-gutter: stable; }
 }
 .disclosure-body[inert] { grid-template-rows: 0fr; }
 .disclosure-body > div { overflow: hidden; min-height: 0; }
+/* Keep closed galleries out of layout and the browser's lazy image queue. */
+.disclosure-body[inert] > div { content-visibility: hidden; }
 .build-toggle:focus-visible { border-radius: 999px; }
 .other-projects > .disclosure-toggle:focus-visible { outline-offset: -4px; }
 .disclosure-toggle[aria-expanded=true] { color: #ffca90; }
@@ -350,6 +352,7 @@ html:has(.reading) { scrollbar-gutter: stable; }
   .disclosure-toggle > svg:last-child { transition: rotate .44s var(--ease); }
   .disclosure-body { transition: grid-template-rows .48s cubic-bezier(.32,0,.2,1); }
   .disclosure-body[inert] { transition-duration: .38s; }
+  .disclosure-body > div { transition: content-visibility .38s allow-discrete; }
   .disclosure-body > div > * { transition: opacity .28s .06s, translate .44s var(--ease); }
   .disclosure-body[inert] > div > * {
     opacity: 0;
