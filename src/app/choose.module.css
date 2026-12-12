@@ -1,5 +1,4 @@
 .split {
-  --divide: 50%;
   --panorama: min(108vw, 188dvh);
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -74,16 +73,6 @@
       linear-gradient(transparent 80%,black 83%);
   }
 }
-/* Keep the sky cool while letting the desk pick up the lamp's warmth. */
-.desk::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: var(--divide);
-  background: linear-gradient(#7293ab 28%, #b8c3cf 55%, #e4baa0 80%);
-  mix-blend-mode: color;
-  opacity: .32;
-}
 /* Both displays are registered to the photograph, including on narrow screens. */
 .screen {
   position: absolute;
@@ -97,7 +86,6 @@
   height: 100%;
   object-fit: cover;
   filter: brightness(.88);
-  box-shadow: 0 0 2.6cqw #ffb27713;
 }
 .reflection {
   position: absolute;
@@ -151,10 +139,8 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(#06070999,transparent 22%,transparent 86%,#070709 102%),
-    linear-gradient(90deg,#06080a,transparent 10% 90%,#06080a),
-    linear-gradient(90deg,transparent calc(var(--divide) - 6%),#040508bc var(--divide),transparent calc(var(--divide) + 6%)),
-    linear-gradient(90deg,#49455914 0% var(--divide),#a1501412 var(--divide) 100%);
+  background: linear-gradient(#0008, transparent 20%),
+    linear-gradient(90deg, #0008, transparent 5% 95%, #0008);
 }
 .developer, .editor {
   position: relative;
@@ -175,8 +161,6 @@
   background: linear-gradient(transparent, #ffead342 18%, #fff4 76%, transparent);
 }
 @media (min-width: 521px) and (aspect-ratio > 4/5) {
-  .developer { background: linear-gradient(transparent 46%,#211a1543); }
-  .editor { background: linear-gradient(transparent 46%,#32180736); }
   .split > a::after {
     content: "";
     position: absolute;
@@ -215,7 +199,7 @@
 }
 .copy p {
   max-width: 51ch;
-  color: #c3c1c1;
+  color: #cbc5bb;
   font-size: clamp(15px, min(1.23vw, 2.18vh), 22px);
   line-height: 1.55;
   text-wrap: pretty;
@@ -224,7 +208,7 @@
   display: flex;
   align-items: center;
   gap: 1.2em;
-  color: #a5a2a2;
+  color: #ada79d;
   font-size: clamp(13px, 1.02vw, 17px);
   margin-top: clamp(17px, 3vh, 44px);
 }
