@@ -542,9 +542,14 @@ export default function SpaceField() {
     };
     const stop = () => cancelAnimationFrame(raf);
     const onVisibility = () => (document.hidden ? stop() : start());
+    const onResize = () => {
+      resize();
+      // Resizing clears the canvas. In reduced motion there is no next frame.
+      if (reduced) draw(performance.now());
+    };
 
     resize();
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", onResize);
 
     document.addEventListener("visibilitychange", onVisibility);
 
@@ -567,7 +572,7 @@ export default function SpaceField() {
     return () => {
       stop();
       window.clearTimeout(introGuard);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResize);
 
       document.removeEventListener("visibilitychange", onVisibility);
     };

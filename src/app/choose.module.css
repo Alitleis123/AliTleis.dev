@@ -238,7 +238,8 @@
   .workspace { translate: 4% 0; mask-image: linear-gradient(90deg,black 38%,transparent 41%); }
   .skyline { display: block; }
   .desk { --lamp-x: 82.5%; }
-  .sky { inset: 0; mask-image: linear-gradient(black, #000b 35%, transparent 70%); }
+  /* The monitor starts a quarter of the panorama width above the desk edge. */
+  .sky { inset: 0 0 calc(.255 * var(--panorama)); mask-image: linear-gradient(black 30%, transparent); }
   .developer, .editor { grid-column: 1 / -1; pointer-events: none; }
   .editor { grid-row: 1 / 4; }
   .editor::before { display: none; }
