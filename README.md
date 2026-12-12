@@ -9,7 +9,7 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 - `/` is a chooser between the two views below.
 - `/galaxy/` is the reading view, one scrolling page with Intro, Experience and education, Projects, Skills, Video editing, Resume and Contact. Its command palette searches the site and holds the Ask panel.
 - `/studio/` opens the featured edit. Scrub the filmstrip, use the arrow keys to step through frames or select a cut to compare the source and final shots. The player loads video on demand.
-- `/studio/?c=intro` opens the portfolio reel. Existing composition links such as `/studio/?c=projects` still work.
+- `/studio/?c=intro` opens the 75-second portfolio reel. Pick a chapter, swipe the scene or use the arrow keys. The URL follows the chapter, so `/studio/?c=projects` opens Projects directly.
 - `/mediapool/` is the owner's way into Media Pool, his own app, where the log of visits and Ask questions is read. It sends a browser that can reach the app on to it, shows anyone else a lock, and asks search engines not to index it.
 
 ## Stack
@@ -61,22 +61,15 @@ src/app/
 ask/                       # Vercel functions for Ask and visits
 scripts/                   # image, search index, resume preview and TikTok helpers
 public/
-  resume/resume.pdf        # linked from the navbar and Resume section
-  projects/ timeline/ portrait/ offclock/ studio/
+  resume/resume.pdf        # linked from home, the developer page and the reel
+  choose/ projects/ timeline/ portrait/ offclock/ studio/
 ```
 
 ### Editing content
 
-Nearly all copy lives in `src/app/data.ts`, including the timeline entries, project cards, tech stack groups and about details. Components read from it, so content changes rarely require touching JSX.
+Edit the experience entries, projects, skills and social links in `src/app/data.ts`. The reading view and reel share these records. For a featured project, add its short description in `components/sections/Projects.tsx` and reel copy in `studio/Studio.tsx`. The reel uses `studio/comps.ts` for chapter start times.
 
-Two things to know:
-
-- **`current: true`** on a timeline entry drives the accent rail node, the
-  pulsing "Current" pill, and the amber border on its logo tile. Only one entry
-  should have it.
-- **The timeline's "Now" marker** is derived at build time in `next.config.ts`
-  and exposed via `NEXT_PUBLIC_NOW_LABEL` / `NEXT_PUBLIC_NOW_SORTKEY`. It
-  advances on every deploy, so don't hardcode it.
+`isCurrentEntry` checks each role's start and end months against the build month in `NEXT_PUBLIC_NOW_SORTKEY`. Leave `endKey` out for an ongoing role.
 
 The share card is a static `opengraph-image.png` rather than a generated route. GitHub Pages sets `Content-Type` from the file extension, so an extensionless `/opengraph-image` route gets served as `application/octet-stream` and scrapers like LinkedIn reject it.
 
@@ -85,7 +78,7 @@ The share card is a static `opengraph-image.png` rather than a generated route. 
 Pushing to `main` triggers `.github/workflows/pages.yml`, which builds the
 static export and publishes `./out` to GitHub Pages. The custom domain is set
 via `public/CNAME`. The same workflow rebuilds at 07:00 UTC on the 1st of each
-month, so the "Now" marker and copyright year keep moving.
+month, so current roles and the copyright year stay up to date.
 
 `.github/workflows/tiktok-stats.yml` refreshes `src/app/tiktokStats.ts` every
 Monday and commits it when the numbers change.

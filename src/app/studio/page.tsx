@@ -6,7 +6,7 @@ import FeaturedEdit from "./FeaturedEdit";
 export const metadata: Metadata = {
   title: "Ali Tleis · Editing suite",
   description:
-    "Watch Ali Tleis's Attack on Titan edit, compare it with the source shots, or explore his engineering portfolio on a timeline.",
+    "Watch Ali Tleis's Attack on Titan edit, compare it with the source shots, or play a 75-second portfolio reel with seven chapters.",
   alternates: { canonical: "/studio/" },
 };
 
