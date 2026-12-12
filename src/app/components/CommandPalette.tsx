@@ -161,6 +161,16 @@ const askItem = {
   },
 };
 
+const SECTIONS = [
+  ["about", "About"],
+  ["timeline", "Experience", "education", "work"],
+  ["projects", "Projects"],
+  ["stack", "Skills", "tech"],
+  ["offclock", "Editing", "video"],
+  ["resume", "Resume", "cv"],
+  ["contact", "Contact", "email"],
+];
+
 const SUGGESTED = [
   "What have you built with retrieval?",
   "Do you have a security clearance?",
@@ -527,7 +537,12 @@ export default function CommandPalette() {
     [thinking, waiting, turns, loadEncoder, loadReader],
   );
 
-  const go = useCallback((d: Doc) => {
+  const matches = SECTIONS.filter((section) =>
+    section.some((term) => term.toLowerCase().includes(query.trim().toLowerCase())),
+  );
+
+  const go = useCallback((d: Pick<Doc, "href">) => {
+    setQuery("");
     setOpen(false);
     const el = document.querySelector(d.href);
     if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
@@ -550,7 +565,7 @@ export default function CommandPalette() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[10vh]"
+          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-3 sm:pt-[9dvh]"
           onClick={() => setOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -566,17 +581,17 @@ export default function CommandPalette() {
             onClick={(e) => e.stopPropagation()}
             className="ai-ring relative isolate w-full max-w-[620px] rounded-[1.12rem] shadow-[0_40px_120px_rgba(0,0,0,0.75)]"
           >
-            <div className="flex flex-col overflow-hidden rounded-2xl bg-[#0c0c0f]">
+            <div className="flex max-h-[90dvh] flex-col overflow-y-auto rounded-2xl bg-[#0c0c0f]">
             {/* Header */}
             <div className="flex shrink-0 items-baseline justify-between gap-4 border-b border-[var(--border-hairline)] px-5 py-3">
               <div className="flex items-baseline gap-3">
                 <span className="text-[13.5px] font-medium tracking-tight text-white">
-                  Ask
+                  Portfolio
                 </span>
                 <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-faint)]">
                   {turns.length > 0
                     ? `${String(turns.length).padStart(2, "0")} asked`
-                    : "retrieval over this page"}
+                    : "Quick links & AI"}
                 </span>
               </div>
               <button
@@ -587,6 +602,53 @@ export default function CommandPalette() {
                 Esc
               </button>
             </div>
+
+            {/* Composer */}
+            <div className="ask-composer shrink-0 border-b border-[var(--border-hairline)] px-5">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (matches.length === 1) go({ href: "#" + matches[0][0] });
+                  else ask(query);
+                }}
+                className="flex items-center gap-3 py-3.5"
+              >
+                <span
+                  aria-hidden
+                  className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-faint)]"
+                >
+                  Search
+                </span>
+                <input
+                  ref={inputRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Find a section or ask about Ali"
+                  aria-label="Ask a question"
+                  maxLength={MAX_QUESTION}
+                  className="min-w-0 flex-1 bg-transparent text-base tracking-tight text-white caret-[var(--accent-electric)] placeholder:text-[var(--text-faint)]"
+                />
+                <button
+                  type="submit"
+                  disabled={!query.trim() || thinking || waiting}
+                  aria-label={matches.length === 1 ? "Jump to section" : "Ask"}
+                  className="shrink-0 font-mono text-[11px] tracking-[0.16em] text-[var(--text-faint)] transition-colors duration-200 enabled:hover:text-[var(--accent-electric)] disabled:opacity-40"
+                >
+                  &crarr;
+                </button>
+              </form>
+            </div>
+
+            {!!matches.length && (
+              <nav aria-label="Jump to section" className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-b border-white/10 px-5 py-3">
+                {matches.map(([id, label]) => (
+                  <button key={id} type="button" onClick={() => go({ href: "#" + id })}
+                    className="inline-flex min-h-8 items-center text-[13px] text-[#ffca90] hover:text-white">
+                    {label}
+                  </button>
+                ))}
+              </nav>
+            )}
 
             {/* Thread */}
             <div
@@ -604,20 +666,11 @@ export default function CommandPalette() {
                   }}
                   className="flex flex-col"
                 >
-                  <motion.p
-                    variants={askItem}
-                    className="max-w-[52ch] text-[13px] leading-[1.7] text-[var(--text-muted)]"
-                  >
-                    Ask in plain language. Gemini answers from what this site
-                    says, and the closest passage on the page is quoted
-                    underneath.
-                  </motion.p>
-
                   <motion.span
                     variants={askItem}
-                    className="mt-5 font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-faint)]"
+                    className="font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-faint)]"
                   >
-                    Try
+                    Suggested questions
                   </motion.span>
 
                   <div className="mt-1">
@@ -769,43 +822,8 @@ export default function CommandPalette() {
               </div>
             </div>
 
-            {/* Composer */}
-            <div className="ask-composer shrink-0 border-t border-[var(--border-hairline)] px-5">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  ask(query);
-                }}
-                className="flex items-center gap-3 py-3.5"
-              >
-                <span
-                  aria-hidden
-                  className="font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-faint)]"
-                >
-                  Ask
-                </span>
-                <input
-                  ref={inputRef}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="anything about Ali"
-                  aria-label="Ask a question"
-                  maxLength={MAX_QUESTION}
-                  className="min-w-0 flex-1 bg-transparent text-[14px] tracking-tight text-white caret-[var(--accent-electric)] placeholder:text-[var(--text-faint)]"
-                />
-                <button
-                  type="submit"
-                  disabled={!query.trim() || thinking || waiting}
-                  aria-label="Ask"
-                  className="shrink-0 font-mono text-[11px] tracking-[0.16em] text-[var(--text-faint)] transition-colors duration-200 enabled:hover:text-[var(--accent-electric)] disabled:opacity-40"
-                >
-                  &crarr;
-                </button>
-              </form>
-            </div>
-
             {/* Status */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border-hairline)] px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-faint)]">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 px-5 py-3 text-xs text-white/60">
               <span
                 className={
                   mode === "semantic" ? "text-[var(--text-dim)]" : undefined
