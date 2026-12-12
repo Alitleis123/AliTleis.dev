@@ -33,6 +33,8 @@ export default function FeaturedEdit() {
   const player = useRef<HTMLDivElement>(null);
   const final = useRef<HTMLVideoElement>(null);
   const source = useRef<HTMLVideoElement>(null);
+  const sound = useRef<HTMLAudioElement>(null);
+  const heldTime = useRef<number | null>(null);
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [comparing, setComparing] = useState(false);
@@ -42,16 +44,44 @@ export default function FeaturedEdit() {
   const [error, setError] = useState("");
   const { muted, toggle: toggleMuted } = useReelAudioPref();
 
-  // The final cut owns the clock. Only fetch the silent source on comparison.
-  const syncSource = useCallback(() => {
-    const a = final.current;
-    const b = source.current;
-    if (!a || !b || !b.readyState || b.seeking) return;
-    if (Math.abs(Math.min(a.currentTime, b.duration) - b.currentTime) > (a.paused ? 0.01 : 0.06)) {
-      b.currentTime = Math.min(a.currentTime, b.duration);
+  // Keep both pictures usable on devices without an audio output. The final
+  // cut sets the clock, including while a viewer scrubs with sound off.
+  const syncTracks = useCallback(() => {
+    const video = final.current;
+    if (!video) return;
+    for (const track of [source.current, sound.current]) {
+      if (!track || !track.readyState || (track.seeking && !video.paused)) continue;
+      const target = Math.min(heldTime.current ?? video.currentTime, track.duration);
+      if (Math.abs(target - track.currentTime) > (video.paused ? 0.01 : 0.06)) {
+        track.currentTime = target;
+      }
+      if (video.paused || video.readyState < 3) track.pause();
+      else if (track === source.current && track.paused && !track.ended) {
+        void track.play().catch(() => {});
+      }
     }
-    if (a.paused || a.readyState < 3) b.pause();
-    else if (b.paused && !b.ended) void b.play().catch(() => b.pause());
+  }, []);
+
+  const startSound = useCallback(() => {
+    const audio = sound.current;
+    const video = final.current;
+    if (!audio || !video || !audio.paused) return;
+    audio.currentTime = heldTime.current ?? video.currentTime;
+    void audio.play().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const video = final.current;
+    const audio = sound.current;
+    const onVisibility = () => {
+      if (document.hidden) video?.pause();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      video?.pause();
+      audio?.pause();
+    };
   }, []);
 
   useEffect(() => {
@@ -59,12 +89,12 @@ export default function FeaturedEdit() {
     let frame: number;
     const update = () => {
       if (final.current) setTime(final.current.currentTime);
-      syncSource();
+      syncTracks();
       frame = requestAnimationFrame(update);
     };
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [playing, syncSource]);
+  }, [playing, syncTracks]);
 
   const seek = useCallback((position: number) => {
     const video = final.current;
@@ -72,10 +102,12 @@ export default function FeaturedEdit() {
     setStarted(true);
     video.pause();
     video.preload = "auto";
-    video.currentTime = Math.max(0, Math.min(DURATION, position));
-    setTime(video.currentTime);
-    syncSource();
-  }, [syncSource]);
+    // Some browsers report the old time until playback starts.
+    heldTime.current = Math.max(0, Math.min(DURATION, position));
+    video.currentTime = heldTime.current;
+    setTime(heldTime.current);
+    syncTracks();
+  }, [syncTracks]);
 
   const togglePlay = useCallback(() => {
     const video = final.current;
@@ -85,11 +117,17 @@ export default function FeaturedEdit() {
       return;
     }
     setStarted(true);
-    if (video.currentTime >= DURATION - 0.01) video.currentTime = 0;
+    if ((heldTime.current ?? video.currentTime) >= DURATION - 0.01) {
+      heldTime.current = 0;
+      video.currentTime = 0;
+    }
+    startSound();
+    heldTime.current = null;
     void video.play().catch((e) => {
+      sound.current?.pause();
       if (e.name !== "AbortError") setError("This browser couldn't play the edit.");
     });
-  }, []);
+  }, [startSound]);
 
   function compare() {
     if (!started) seek(CUTS[0].time);
@@ -104,7 +142,7 @@ export default function FeaturedEdit() {
         togglePlay();
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
-        seek((final.current?.currentTime ?? 0) + (e.key === "ArrowLeft" ? -1 : 1) / FPS);
+        seek((heldTime.current ?? final.current?.currentTime ?? 0) + (e.key === "ArrowLeft" ? -1 : 1) / FPS);
       }
     };
     const onFullscreen = () => setFullscreen(!!document.fullscreenElement);
@@ -138,21 +176,30 @@ export default function FeaturedEdit() {
             <video
               ref={final}
               aria-label="Ali Tleis's Attack on Titan edit with music and on-screen lyrics"
-              playsInline muted={muted} preload="none" src={withBasePath("/studio/eyes.mp4")}
-              onPlaying={() => setPlaying(true)}
-              onWaiting={() => { setPlaying(false); source.current?.pause(); }}
-              onPause={(e) => { setTime(e.currentTarget.currentTime); setPlaying(false); syncSource(); }}
-              onSeeked={syncSource}
+              playsInline muted preload="none" src={withBasePath("/studio/eyes.mp4")}
+              onPlaying={() => { setPlaying(true); startSound(); }}
+              onWaiting={() => { setPlaying(false); source.current?.pause(); sound.current?.pause(); }}
+              onPause={(e) => {
+                sound.current?.pause();
+                source.current?.pause();
+                setTime(heldTime.current ?? e.currentTarget.currentTime);
+                setPlaying(false);
+                syncTracks();
+              }}
+              onLoadedMetadata={(e) => {
+                if (heldTime.current !== null) e.currentTarget.currentTime = heldTime.current;
+              }}
+              onSeeked={syncTracks}
               onError={() => setError("The edit couldn't load.")}
               onEnded={() => { setPlaying(false); setComparing(false); setStarted(false); setTime(0); }}
             />
+            <audio ref={sound} muted={muted} preload="none" src={withBasePath("/studio/eyes.m4a")} />
             {comparing && (
               <>
                 <video
                   ref={source} muted playsInline aria-hidden
                   src={withBasePath("/studio/source.mp4")}
-                  onLoadedMetadata={syncSource}
-                  onSeeked={syncSource}
+                  onLoadedMetadata={syncTracks}
                   onError={() => { setComparing(false); setError("The source footage couldn't load."); }}
                   style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
                 />
