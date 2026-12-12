@@ -1,4 +1,5 @@
 .split {
+  --divide: 50%;
   --panorama: min(108vw, 188dvh);
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -49,11 +50,36 @@
 @media (scripting: enabled) {
   .desk[data-ready="false"] { display: none; }
 }
+.room, .workspace, .skyline, .foreground {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+}
+.skyline, .foreground { display: none; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (min-width: 521px) and (aspect-ratio > 4/5) {
+  .desk, .skyline, .foreground { transition: transform .68s var(--ease); }
+  /* Cut around the laptop lid and fade into the edges of the window. */
+  .skyline {
+    display: block;
+    clip-path: polygon(0 0, 45% 0, 45% 66%, 32.5% 66%, 32.5% 50.4%, 17.6% 50.4%, 17.6% 66%, 0 66%);
+    mask-image: linear-gradient(90deg,transparent 3%,black 8% 41%,transparent 44.3%),
+      linear-gradient(black 58%,transparent 65%);
+    mask-composite: intersect;
+  }
+  .foreground {
+    display: block;
+    mask-image:
+      radial-gradient(ellipse 16% 4% at 70% 78%,black 70%,transparent),
+      radial-gradient(ellipse 7% 9% at 87% 73%,black 76%,transparent),
+      linear-gradient(transparent 80%,black 83%);
+  }
+}
 /* Keep the sky cool while letting the desk pick up the lamp's warmth. */
 .desk::after {
   content: "";
   position: absolute;
-  inset: 0 50% 0 0;
+  inset: 0;
+  width: var(--divide);
   background: linear-gradient(#7293ab 28%, #b8c3cf 55%, #e4baa0 80%);
   mix-blend-mode: color;
   opacity: .32;
@@ -72,6 +98,24 @@
   object-fit: cover;
   filter: brightness(.88);
   box-shadow: 0 0 2.6cqw #ffb27713;
+}
+.reflection {
+  position: absolute;
+  left: 44%;
+  top: 61.5%;
+  width: 50%;
+  height: 24%;
+  mix-blend-mode: screen;
+  filter: saturate(1.65);
+  /* Reflected pool, keycaps and the two earcups facing the display. */
+  mask-image:
+    radial-gradient(ellipse 44% 47% at 52% 51%, #0005, transparent),
+    radial-gradient(ellipse 24% 11% at 52% 69%, #0005 32%, transparent),
+    radial-gradient(ellipse 4% 27% at 79% 47%, #0007, transparent),
+    radial-gradient(ellipse 6% 14% at 87% 34%, #0006, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reflection { display: none; }
 }
 .terminal {
   position: absolute;
@@ -96,7 +140,7 @@
   border-radius: .2cqw;
 }
 .laptop img { opacity: 0; }
-.split:has(.developer:is(:hover, :focus-visible)) .laptop img { opacity: 1; }
+.split:has(> .developer:hover, > .developer:focus-visible) .laptop img { opacity: 1; }
 .sky {
   position: absolute;
   inset: 0 50% 0 0;
@@ -109,8 +153,8 @@
   inset: 0;
   background: linear-gradient(#06070999,transparent 22%,transparent 86%,#070709 102%),
     linear-gradient(90deg,#06080a,transparent 10% 90%,#06080a),
-    linear-gradient(90deg,transparent 44%,#040508bc 50%,transparent 56%),
-    linear-gradient(90deg,#49455914 0% 50%,#a1501412 50% 100%);
+    linear-gradient(90deg,transparent calc(var(--divide) - 6%),#040508bc var(--divide),transparent calc(var(--divide) + 6%)),
+    linear-gradient(90deg,#49455914 0% var(--divide),#a1501412 var(--divide) 100%);
 }
 .developer, .editor {
   position: relative;
@@ -141,7 +185,7 @@
     background: radial-gradient(ellipse at 50% 39%, transparent 15%, #0006 93%);
     pointer-events: none;
   }
-  .split:has(> a:is(:hover,:focus-visible)) > a:not(:hover,:focus-visible)::after { opacity: 1; }
+  .split:has(> a:hover, > a:focus-visible) > a:not(:hover,:focus-visible)::after { opacity: 1; }
 }
 .copy {
   position: relative;
@@ -210,16 +254,21 @@
   .copy > div { font-size: 12px; gap: .8em; }
 }
 @media (max-width: 520px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
-  .split { --panorama: 116vw; grid-template-rows: 1fr auto auto; }
-  .scene { min-height: calc(42vw + 44px); }
+  .split { --panorama: 143vw; --divide: 42%; grid-template-rows: auto auto auto; }
+  .scene { min-height: calc(.31 * var(--panorama) + 38px); }
+  /* Bring both screens closer by cropping out the space between them. */
+  .room { translate: -9.3% 0; }
+  .workspace { translate: 4% 0; mask-image: linear-gradient(90deg,black 38%,transparent 41%); }
+  .skyline { display: block; }
+  .desk { --lamp-x: 82.5%; }
   .sky { inset: 0; mask-image: linear-gradient(black, #000b 35%, transparent 70%); }
   .developer, .editor { grid-column: 1 / -1; pointer-events: none; }
   .editor { grid-row: 1 / 4; }
   .editor::before { display: none; }
   .editor .copy { border-top: 1px solid #ffffff33; }
-  .developer::after, .editor::after { content: ""; grid-row: 1; width: 50%; pointer-events: auto; }
-  .editor::after { justify-self: end; }
-  .copy { grid-row: -2; pointer-events: auto; margin: auto; width: 88vw; padding: clamp(20px,3.5svh,38px) 0; }
+  .developer::after, .editor::after { content: ""; grid-row: 1; width: var(--divide); pointer-events: auto; }
+  .editor::after { justify-self: end; width: calc(100% - var(--divide)); }
+  .copy { grid-row: -2; pointer-events: auto; grid-template-rows: auto auto auto auto; align-content: center; width: 88vw; padding: clamp(20px,3.5svh,38px) 0; }
   .copy h2 { font-size: clamp(30px,8vw,43px); margin-bottom: .34em; }
   .copy p { max-width: 65ch; font-size: clamp(14px,3.8vw,18px); }
   .copy > div { margin-top: 1em; }
@@ -249,6 +298,12 @@
   .copy { padding-block: 11px; }
   .copy > div { margin-top: 8px; }
 }
+@media (max-height: 360px) and (orientation: landscape) {
+  .split { --panorama: 135dvh; }
+  .copy { width: 46vw; padding-block: 5px 7px; }
+  .copy > div { margin-top: 6px; gap: .55em; font-size: 11.5px; }
+  .copy strong { padding-inline: .95em; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .laptop::before, .laptop::after {
     position: absolute;
@@ -268,7 +323,7 @@
     transform-origin: left;
   }
   .laptop img { transition: opacity .22s; }
-  .split:has(.developer:is(:hover, :focus-visible)) .laptop {
+  .split:has(> .developer:hover, > .developer:focus-visible) .laptop {
     &::before { animation: compile .48s; }
     &::after { animation: compile .48s, progress .45s steps(9); }
     img { transition-delay: .38s; }
@@ -301,7 +356,7 @@
     z-index: 1;
     inset: 0;
     background:
-      radial-gradient(ellipse 32% 78% at 92% 31%, #060709 15%, #060709eb 46%, transparent),
+      radial-gradient(ellipse 32% 78% at var(--lamp-x, 92%) 31%, #060709 15%, #060709eb 46%, transparent),
       linear-gradient(transparent 51%, #060709d9 73%, #060709 90%);
     opacity: 0;
     animation: switch-on .54s .15s var(--ease) backwards;
@@ -323,7 +378,7 @@
     opacity: 0;
     animation: signal .47s .31s ease-out backwards;
   }
-  .monitor { animation: picture .42s .47s ease-out backwards; }
+  .monitor, .reflection { animation: picture .42s .47s ease-out backwards; }
   .editor::before { transform-origin: 50% 34%; animation: divide .88s .15s var(--ease) backwards; }
   .terminal span { animation: write-line 7s steps(32, end) infinite; }
   .terminal span + span { animation-name: write-next; }
