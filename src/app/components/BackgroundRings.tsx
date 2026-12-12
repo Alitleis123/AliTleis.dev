@@ -13,7 +13,7 @@ export default function BackgroundRings() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden opacity-40 sm:opacity-50"
     >
       {/* A single light source, top-left, so the page has a direction. */}
       <div

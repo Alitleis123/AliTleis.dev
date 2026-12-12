@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/fix-prefetch-paths.mjs",
     "start": "next start",
     "lint": "eslint",
     "optimize:images": "node scripts/optimize-images.mjs",
@@ -14,6 +15,7 @@
     "stats:tiktok": "node scripts/fetch-tiktok-stats.mjs"
   },
   "dependencies": {
+    "@fontsource/instrument-serif": "^5.3.1",
     "framer-motion": "^12.24.10",
     "geist": "^1.7.0",
     "next": "16.4.5",

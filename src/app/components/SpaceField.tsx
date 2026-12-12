@@ -61,7 +61,7 @@ export default function SpaceField() {
 
     type Star = {
       x: number; y: number; r: number;
-      vx: number; vy: number; depth: number;
+      vx: number; vy: number;
       phase: number; speed: number; base: number;
       sprite: HTMLCanvasElement; glint: boolean; spin: number;
     };
@@ -229,7 +229,6 @@ export default function SpaceField() {
           r: (0.9 + depth * 1.3) * (glint ? 1.6 : 1) * (inBand ? 0.7 : 1),
           vx: rand(-3, 3) * depth,
           vy: rand(-6, -2) * depth,
-          depth,
           phase: rand(0, Math.PI * 2),
           speed: rand(0.15, 0.5),
           base: (0.16 + depth * 0.42) * (glint ? 1.7 : 1) * dim,
@@ -325,9 +324,6 @@ export default function SpaceField() {
       if (!stars.length) buildStars();
     };
 
-    let scrollY = window.scrollY;
-    const onScroll = () => { scrollY = window.scrollY; };
-
     let raf = 0;
     let last = performance.now();
     let elapsed = 0;
@@ -387,12 +383,7 @@ export default function SpaceField() {
             0.4 * Math.sin(elapsed * s.speed * 3.7 + s.phase * 1.7);
         const twinkle = reduced ? 1 : 0.56 + 0.44 * (0.5 + 0.5 * tw);
 
-        // Squared depth widens the spread between layers: near stars shift ~7x
-        // further than the far ones, where a linear term gave 4x and read as a
-        // single flat sheet sliding past.
-        const par = scrollY * (0.02 + s.depth * s.depth * 0.20);
-        const py = (s.y * h - par) % (h + 40);
-        const y = py < -20 ? py + h + 40 : py;
+        const y = s.y * h;
         const x = s.x * w;
 
         // Size breathes as well as brightness. Alpha alone at this scale is
@@ -451,7 +442,7 @@ export default function SpaceField() {
 
       // ── rings, centred above the fold and drifting slower than the page ──
       const cx = w * 0.5;
-      const cy = h * 0.42 - scrollY * 0.04;
+      const cy = h * 0.42;
       const unit = Math.min(w, h);
       const sysAngle = (elapsed / SYSTEM_PERIOD) * Math.PI * 2;
 
@@ -551,10 +542,15 @@ export default function SpaceField() {
     };
     const stop = () => cancelAnimationFrame(raf);
     const onVisibility = () => (document.hidden ? stop() : start());
+    const onResize = () => {
+      resize();
+      // Resizing clears the canvas. In reduced motion there is no next frame.
+      if (reduced) draw(performance.now());
+    };
 
     resize();
-    window.addEventListener("resize", resize);
-    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize);
+
     document.addEventListener("visibilitychange", onVisibility);
 
     // Paint one frame synchronously before handing off to rAF. A backgrounded
@@ -576,8 +572,8 @@ export default function SpaceField() {
     return () => {
       stop();
       window.clearTimeout(introGuard);
-      window.removeEventListener("resize", resize);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);

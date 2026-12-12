@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  LuArrowUp, LuBriefcase, LuChevronDown, LuClapperboard, LuCornerDownLeft, LuFileText,
+  LuFolder, LuLayers, LuList, LuMail, LuMessageCircle, LuSparkles, LuUser, LuX,
+} from "react-icons/lu";
 import { withBasePath } from "../data";
 import { scrollBehavior } from "../lib/animations";
 import { useFocusTrap } from "../lib/useFocusTrap";
@@ -28,8 +32,6 @@ type Index = {
   /** snippets[i] is the prose that vectors[i] was built from. */
   snippets: string[];
 };
-
-type Mode = "lexical" | "loading" | "semantic";
 
 type Hit = { doc: Doc; score: number; snippet: string };
 
@@ -75,7 +77,6 @@ type Turn = {
   id: number;
   q: string;
   hits: Hit[];
-  semantic: boolean;
   /** undefined while the reader is still working, null when it declined. */
   answer?: Answer | null;
 };
@@ -151,28 +152,28 @@ function namedProject(q: string, hits: Hit[]): Hit[] {
 /** Below this the span is noise, so the passages answer instead. */
 const ANSWER_FLOOR = 0.22;
 
-/** Each part of a turn rises in rather than appearing all at once. */
-const askItem = {
-  hidden: { opacity: 0, y: 6 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] as const },
-  },
-};
+const SECTIONS = [
+  { id: "about", label: "About", icon: LuUser },
+  { id: "timeline", label: "Experience", icon: LuBriefcase, aliases: ["education", "work"] },
+  { id: "projects", label: "Projects", icon: LuFolder },
+  { id: "stack", label: "Skills", icon: LuLayers, aliases: ["tech"] },
+  { id: "offclock", label: "Off the clock", icon: LuClapperboard, aliases: ["video", "editing"] },
+  { id: "resume", label: "Resume", icon: LuFileText, aliases: ["cv"] },
+  { id: "contact", label: "Contact", icon: LuMail, aliases: ["email"] },
+];
 
 const SUGGESTED = [
-  "What have you built with retrieval?",
-  "Do you have a security clearance?",
-  "What have you shipped in Python?",
-  "Why did you write a Resolve plugin?",
+  "What did Ali build at MIT Lincoln Laboratory?",
+  "What does Clawtrate do?",
+  "Does Ali have a security clearance?",
 ];
 
 export default function CommandPalette() {
+  const reduced = useReducedMotion();
+  const [showSections, setShowSections] = useState(false);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState<Index | null>(null);
-  const [mode, setMode] = useState<Mode>("lexical");
   const [turns, setTurns] = useState<Turn[]>([]);
   /** Resolves once the reader is downloaded, and is reused after that. */
   const readerRef = useRef<
@@ -181,7 +182,7 @@ export default function CommandPalette() {
   const readerLoadRef = useRef<Promise<void> | null>(null);
   /** Turn ids, so a slow read updates the turn it belongs to. */
   const turnIdRef = useRef(0);
-  const [thinking, setThinking] = useState(false);
+  const [pending, setPending] = useState("");
   /**
    * True until the writer replies. The next question waits for it, or it
    * would go out without this answer in its history and lose what "there"
@@ -202,11 +203,15 @@ export default function CommandPalette() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        setShowSections(false);
         setOpen((o) => !o);
       }
       if (e.key === "Escape") setOpen(false);
     };
-    const onOpen = () => setOpen(true);
+    const onOpen = () => {
+      setShowSections(false);
+      setOpen(true);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => {
@@ -227,8 +232,10 @@ export default function CommandPalette() {
 
 
   useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 40);
-  }, [open]);
+    if (!open || showSections || matchMedia("(pointer: coarse)").matches) return;
+    const timer = setTimeout(() => inputRef.current?.focus(), 40);
+    return () => clearTimeout(timer);
+  }, [open, showSections]);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -238,15 +245,17 @@ export default function CommandPalette() {
   }, [open]);
 
   // Follow the newest turn.
-  const stickToBottom = useCallback((smooth = true) => {
+  const stickToBottom = useCallback(() => {
     const el = threadRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    el.scrollTo({ top: el.scrollHeight, behavior: "auto" });
   }, []);
 
   useEffect(() => {
-    stickToBottom();
-  }, [turns, thinking, stickToBottom]);
+    if (!open || showSections) return;
+    if (turns.length || pending) stickToBottom();
+    else threadRef.current?.scrollTo(0, 0);
+  }, [turns, pending, open, showSections, stickToBottom]);
 
   // ── retrieval ─────────────────────────────────────────────────
   /**
@@ -374,7 +383,6 @@ export default function CommandPalette() {
   const loadEncoder = useCallback(async () => {
     if (encoderRef.current) return;
     if (!encoderLoadRef.current) {
-      setMode("loading");
       encoderLoadRef.current = (async () => {
         try {
           const t = await import(/* webpackIgnore: true */ CDN);
@@ -388,10 +396,8 @@ export default function CommandPalette() {
             const out = await pipe(text, { pooling: "mean", normalize: true });
             return out.data as Float32Array;
           };
-          setMode("semantic");
         } catch {
           // Offline or CDN blocked, so keyword ranking stays in charge.
-          setMode("lexical");
         }
       })();
     }
@@ -420,9 +426,9 @@ export default function CommandPalette() {
   const ask = useCallback(
     async (raw: string) => {
       const q = raw.trim();
-      if (!q || thinking || waiting) return;
+      if (!q || pending || waiting) return;
       setQuery("");
-      setThinking(true);
+      setPending(q);
       setWaiting(true);
       // Started before the encoder loads, so the two downloads overlap. Only
       // written answers go back as history, since a quoted span on its own
@@ -453,11 +459,13 @@ export default function CommandPalette() {
       // and the old one would still find no index and return nothing.
       const hits = rankRef.current(q, vec);
 
-      // The passages land straight away, while the writer is still working.
+      // Keep the turn tied to its question while the writer is working.
       const id = ++turnIdRef.current;
-      setTurns((t) => [...t, { id, q, hits, semantic: !!vec }]);
-      setThinking(false);
-      inputRef.current?.focus();
+      setTurns((t) => [...t, { id, q, hits }]);
+      setPending("");
+      if (dialogRef.current?.contains(document.activeElement) && !matchMedia("(pointer: coarse)").matches) {
+        inputRef.current?.focus();
+      }
 
       const settle = (answer: Answer | null) =>
         setTurns((t) => t.map((x) => (x.id === id ? { ...x, answer } : x)));
@@ -519,317 +527,173 @@ export default function CommandPalette() {
           best && best.score >= ANSWER_FLOOR ? { text: best.text, from: best.from } : null,
         );
       } catch {
-        // Blocked CDN, no WASM, or a refused download. The passages are
-        // already on screen, so this degrades to what it did before.
+        // With no reader available, show the matching passages.
         settle(null);
       }
     },
-    [thinking, waiting, turns, loadEncoder, loadReader],
+    [pending, waiting, turns, loadEncoder, loadReader],
   );
 
-  const go = useCallback((d: Doc) => {
-    setOpen(false);
-    const el = document.querySelector(d.href);
-    if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
-    else window.location.hash = d.href;
-  }, []);
+  const term = query.trim().toLowerCase();
+  const destination = SECTIONS.find(({ id, label, aliases }) =>
+    label.toLowerCase() === term || id === term || aliases?.includes(term),
+  );
+  const inChat = !!(turns.length || pending);
+  const busy = !!pending || waiting;
 
-  const statusLabel =
-    mode === "semantic"
-      ? "Semantic · MiniLM-L6"
-      : mode === "loading"
-        ? "Keyword · loading encoder"
-        : "Keyword";
+  function go(href: string) {
+    setQuery("");
+    setShowSections(false);
+    setOpen(false);
+    const el = document.querySelector(href);
+    if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+    else window.location.assign(href);
+  }
 
   return (
     <AnimatePresence>
-      {open ? (
+      {open && (
         <motion.div
-          ref={dialogRef}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[10vh]"
+          ref={dialogRef} role="dialog" aria-modal="true" aria-label="AI Search"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0 : .18 }}
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-2.5 text-white backdrop-blur-sm sm:p-6"
           onClick={() => setOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Ask about this site"
         >
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-
           <motion.div
-            initial={{ opacity: 0, y: -10, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.99 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ y: reduced ? 0 : 24 }} animate={{ y: 0 }}
+            transition={{ duration: .34, ease: [.22, 1, .36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="ai-ring relative isolate w-full max-w-[620px] rounded-[1.12rem] shadow-[0_40px_120px_rgba(0,0,0,0.75)]"
+            className="relative isolate flex max-h-[94dvh] w-full max-w-[780px] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#101012] shadow-2xl"
           >
-            <div className="flex flex-col overflow-hidden rounded-2xl bg-[#0c0c0f]">
-            {/* Header */}
-            <div className="flex shrink-0 items-baseline justify-between gap-4 border-b border-[var(--border-hairline)] px-5 py-3">
-              <div className="flex items-baseline gap-3">
-                <span className="text-[13.5px] font-medium tracking-tight text-white">
-                  Ask
-                </span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-faint)]">
-                  {turns.length > 0
-                    ? `${String(turns.length).padStart(2, "0")} asked`
-                    : "retrieval over this page"}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--text-faint)] transition-colors duration-200 hover:text-white"
-              >
-                Esc
+            <div className="flex shrink-0 items-center gap-2.5 border-b border-white/10 px-4 py-2 sm:pl-6 sm:pr-3">
+              <LuSparkles aria-hidden className="text-xl text-[#ffbc74] drop-shadow-[0_0_9px_#ff9c3a88]" />
+              <h2 className="mr-auto text-lg font-medium tracking-tight">AI Search</h2>
+              {inChat && (
+                <button type="button" className="min-h-10 px-1 text-sm text-white/70 hover:text-white disabled:opacity-40"
+                  disabled={busy} onClick={() => {
+                    setQuery("");
+                    setTurns([]);
+                    setTyped(new Set());
+                    setShowSections(false);
+                    inputRef.current?.focus();
+                  }}>
+                  New chat
+                </button>
+              )}
+              <button type="button" aria-label="Close AI Search" onClick={() => setOpen(false)}
+                className="grid size-10 place-items-center rounded-full text-xl text-white/75 hover:bg-white/10 hover:text-white">
+                <LuX aria-hidden />
               </button>
             </div>
-
-            {/* Thread */}
-            <div
-              ref={threadRef}
-              className="ask-thread min-h-0 overflow-y-auto px-5 py-4"
-              style={{ maxHeight: "54vh" }}
-            >
-              {turns.length === 0 && !thinking ? (
-                <motion.div
-                  initial="hidden"
-                  animate="visible"
-                  variants={{
-                    hidden: {},
-                    visible: { transition: { staggerChildren: 0.05, delayChildren: 0.06 } },
-                  }}
-                  className="flex flex-col"
-                >
-                  <motion.p
-                    variants={askItem}
-                    className="max-w-[52ch] text-[13px] leading-[1.7] text-[var(--text-muted)]"
-                  >
-                    Ask in plain language. Gemini answers from what this site
-                    says, and the closest passage on the page is quoted
-                    underneath.
-                  </motion.p>
-
-                  <motion.span
-                    variants={askItem}
-                    className="mt-5 font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-faint)]"
-                  >
-                    Try
-                  </motion.span>
-
-                  <div className="mt-1">
-                    {SUGGESTED.map((q, i) => (
-                      <motion.button
-                        key={q}
-                        variants={askItem}
-                        type="button"
-                        onClick={() => ask(q)}
-                        className="group/s flex w-full items-center gap-4 border-b border-[var(--border-hairline)] py-2.5 text-left last:border-b-0"
-                      >
-                        <span className="tabular-figures font-mono text-[10px] tracking-[0.16em] text-[var(--text-faint)] transition-colors duration-200 group-hover/s:text-[var(--accent-electric)]">
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
-                        <span className="flex-1 text-[13px] tracking-tight text-[var(--text-muted)] transition-colors duration-200 group-hover/s:text-white">
-                          {q}
-                        </span>
-                        <span
-                          aria-hidden
-                          className="text-[11px] text-[var(--text-faint)] opacity-0 transition-[opacity,transform] duration-200 group-hover/s:translate-x-0.5 group-hover/s:opacity-100"
-                        >
-                          &rarr;
-                        </span>
-                      </motion.button>
-                    ))}
-                  </div>
-                </motion.div>
-              ) : null}
-
-              <div className="flex flex-col gap-7">
-                {turns.map((t) => (
-                  <motion.div
-                    key={t.id}
-                    initial="hidden"
-                    animate="visible"
-                    variants={{
-                      hidden: {},
-                      visible: { transition: { staggerChildren: 0.09, delayChildren: 0.04 } },
-                    }}
-                    className="flex flex-col gap-3.5"
-                  >
-                    {/* Question */}
-                    <motion.div variants={askItem} className="flex justify-end">
-                      <span className="max-w-[80%] rounded-2xl rounded-br-md bg-[var(--surface-2)] px-3.5 py-2 text-[13px] leading-[1.6] tracking-tight text-white">
-                        {t.q}
-                      </span>
-                    </motion.div>
-
-                    {/* The answer, above the passages, because it is what was
-                        asked for and the passage is the evidence. A written
-                        answer can stand without a passage, since it reads
-                        the whole site, extras included. */}
-                    {t.answer === undefined ? (
-                      <motion.p
-                        variants={askItem}
-                        className="flex items-center gap-2 text-[12px] text-[var(--text-faint)]"
-                      >
-                        <span className="ask-reading" aria-hidden />
-                        Reading the site
-                      </motion.p>
-                    ) : t.answer ? (
-                      <motion.div variants={askItem}>
-                        <p className="whitespace-pre-line text-[15px] leading-[1.6] tracking-tight text-white">
-                          {t.answer.text}
-                        </p>
-                        {t.answer.from !== null ? (
-                          <span className="mt-1.5 block font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-faint)]">
-                            Quoted from {t.hits[t.answer.from].doc.title}
-                          </span>
-                        ) : null}
-                      </motion.div>
-                    ) : t.hits.length === 0 ? (
-                      <motion.p variants={askItem} className="text-[13px] leading-[1.7] text-[var(--text-muted)]">
-                        Nothing on the page matches that. Try naming a tool, a
-                        company, or the kind of work.
-                      </motion.p>
-                    ) : null}
-
-                    {t.hits.length > 0 ? (
-                      <>
-                        {/* The passage that matched, quoted rather than written. */}
-                        <motion.div
-                          variants={askItem}
-                          className="border-l-2 border-[rgba(var(--signal-rgb),0.45)] pl-4"
-                        >
-                          <div className="flex flex-wrap items-baseline gap-x-2.5">
-                            <span className="text-[14px] font-medium tracking-tight text-white">
-                              {t.hits[0].doc.title}
-                            </span>
-                            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--text-dim)]">
-                              {t.hits[0].doc.kind}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 text-[13px] leading-[1.75] text-[var(--text-muted)]">
-                            <Typed
-                              text={t.hits[0].snippet}
-                              instant={typed.has(t.id)}
-                              onGrow={() => stickToBottom(false)}
-                              onDone={() => setTyped((done) => new Set(done).add(t.id))}
-                            />
+            <div className="grid shrink-0 grid-cols-2 border-b border-white/10 text-sm sm:hidden">
+              <button aria-pressed={!showSections} onClick={() => setShowSections(false)}
+                className="flex h-12 items-center justify-center gap-2 border-b-2 border-transparent text-white/65 aria-pressed:border-[#ffbc74] aria-pressed:text-[#ffca90]">
+                <LuMessageCircle aria-hidden /> Ask AI
+              </button>
+              <button aria-pressed={showSections} onClick={() => setShowSections(true)}
+                className="flex h-12 items-center justify-center gap-2 border-b-2 border-transparent text-white/65 aria-pressed:border-[#ffbc74] aria-pressed:text-[#ffca90]">
+                <LuList aria-hidden /> Sections
+              </button>
+            </div>
+            <div className="flex min-h-0 h-[min(438px,72dvh)] sm:h-[min(438px,80dvh)]">
+              <nav aria-label="Jump to section"
+                className={`ask-thread w-full shrink-0 overflow-y-auto bg-white/[.022] p-3 sm:block sm:w-[190px] sm:border-r sm:border-white/10 ${showSections ? "" : "hidden"}`}>
+                <h3 className="px-3 pt-2 pb-2 text-sm text-white/60">Jump to section</h3>
+                {SECTIONS.map(({ id, label, icon: Icon }) => (
+                  <button key={id} type="button" onClick={() => go("#" + id)}
+                    className={`flex h-12 w-full items-center gap-3 rounded-lg px-3 text-[15px] hover:bg-white/[.06] hover:text-[#ffca90] ${destination?.id === id ? "bg-[#ffbd741a] text-[#ffca90]" : "text-white/85"}`}>
+                    <Icon aria-hidden className="text-[17px] opacity-75" /> {label}
+                  </button>
+                ))}
+              </nav>
+              <div className={`min-w-0 flex-1 flex-col sm:flex ${showSections ? "hidden" : "flex"}`}>
+                <div ref={threadRef} className="ask-thread min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-7 sm:py-6 [@media(max-height:600px)]:py-3">
+                  {!inChat && (
+                    <div className="flex min-h-full flex-col justify-center">
+                      <h3 className="text-[clamp(24px,4vw,32px)] font-medium leading-tight tracking-[-.04em]">Ask about Ali</h3>
+                      <p className="mt-2 mb-5 text-sm leading-relaxed text-white/65 [@media(max-height:600px)]:hidden">
+                        Get answers based on Ali&apos;s resume and portfolio.
+                      </p>
+                      {SUGGESTED.map((q) => (
+                        <button key={q} type="button" onClick={() => ask(q)}
+                          className="group flex min-h-[52px] items-center justify-between gap-3 border-t border-white/10 py-3 text-left text-[15px] leading-snug text-white/90 hover:text-[#ffca90]">
+                          {q} <LuCornerDownLeft aria-hidden className="shrink-0 text-[#ffbc74] motion-safe:transition-transform group-hover:-translate-x-1" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="space-y-6 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
+                    {turns.map((t) => (
+                      <div key={t.id}>
+                        <p className="ml-auto mb-4 w-fit max-w-[90%] rounded-2xl rounded-br-md bg-white/10 px-4 py-2">{t.q}</p>
+                        {t.answer ? (
+                          <>
+                            <p className="whitespace-pre-line text-white/90" aria-live="polite">
+                              <span className="sr-only">{t.answer.text}</span>
+                              <Typed text={t.answer.text} instant={typed.has(t.id)} onGrow={stickToBottom}
+                                onDone={() => setTyped((ids) => new Set(ids).add(t.id))} />
+                            </p>
+                            {t.answer.from !== null && (
+                              <p className="mt-1 text-sm text-white/65">Quoted from {t.hits[t.answer.from].doc.title}</p>
+                            )}
+                          </>
+                        ) : t.answer === null && (
+                          <p className="text-white/75">
+                            {t.hits.length ? "Here are the closest matches in the portfolio." : "I couldn't find that. Try a project, company or skill."}
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => go(t.hits[0].doc)}
-                            className="group/g mt-2.5 inline-flex items-center gap-1.5 text-[12px] tracking-tight text-[var(--accent-electric)] transition-opacity duration-200 hover:opacity-80"
-                          >
-                            Go to {t.hits[0].doc.kind.toLowerCase()}
-                            <span aria-hidden className="transition-transform duration-200 group-hover/g:translate-x-0.5">
-                              &rarr;
-                            </span>
-                          </button>
-                        </motion.div>
-
-                        {t.hits.length > 1 ? (
-                          <motion.div variants={askItem} className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--text-faint)]">
-                              Also
-                            </span>
-                            {t.hits.slice(1).map((h) => (
-                              <button
-                                key={h.doc.id}
-                                type="button"
-                                onClick={() => go(h.doc)}
-                                className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11.5px] tracking-tight text-[var(--text-muted)] transition-colors duration-200 hover:border-[var(--border-soft)] hover:text-white"
-                              >
-                                {h.doc.title}
+                        )}
+                        {t.answer !== undefined && t.hits.length > 0 && (
+                          <details open={!t.answer} className="group mt-3 text-sm">
+                            <summary className="flex min-h-10 list-none items-center gap-2 text-[#ffca90]">
+                              Related sections <LuChevronDown aria-hidden className="group-open:rotate-180" />
+                            </summary>
+                            {t.hits.map(({ doc, snippet }) => (
+                              <button key={doc.id} type="button" onClick={() => go(doc.href)}
+                                className="block w-full border-t border-white/10 py-3 text-left hover:text-[#ffca90]">
+                                {doc.title}
+                                <span className="mt-1 block leading-relaxed text-white/65">{snippet}</span>
                               </button>
                             ))}
-                          </motion.div>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </motion.div>
-                ))}
-
-                {thinking ? (
-                  <div className="flex items-center gap-2 text-[12px] text-[var(--text-dim)]">
-                    <span className="flex items-end gap-[3px]">
-                      {[0, 1, 2].map((i) => (
-                        <span
-                          key={i}
-                          className={`vu-bar vu-bar-${i + 1} block w-[2px] rounded-full bg-[var(--accent-electric)]`}
-                        />
-                      ))}
-                    </span>
-                    Searching the page
+                          </details>
+                        )}
+                      </div>
+                    ))}
+                    {pending && <p className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-md bg-white/10 px-4 py-2">{pending}</p>}
+                    {(pending || turns.at(-1)?.answer === undefined && turns.length > 0) && (
+                      <p className="flex items-center gap-2 text-sm text-white/70" role="status">
+                        <LuSparkles aria-hidden className="text-[#ffbc74] motion-safe:animate-pulse" /> Searching the portfolio
+                      </p>
+                    )}
                   </div>
-                ) : null}
+                </div>
+                <div className="shrink-0 px-4 pb-4 sm:px-6 sm:pb-5">
+                  <form onSubmit={(e) => {
+                    e.preventDefault();
+                    if (destination) go("#" + destination.id);
+                    else ask(query);
+                  }} className="flex items-center gap-2 rounded-xl border border-white/20 bg-[#1b1b1e] p-2 pl-4 focus-within:border-[#ffbc74]/80 focus-within:shadow-[0_0_20px_#ffb56812]">
+                    <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
+                      placeholder={inChat ? "Ask a follow-up" : "Type a question"}
+                      aria-label="Ask a question" maxLength={MAX_QUESTION}
+                      className="min-w-0 flex-1 bg-transparent text-base text-white caret-[#ffbc74] placeholder:text-white/50 focus-visible:outline-none!" />
+                    <button type="submit" disabled={!term || (!destination && busy)}
+                      aria-label={destination ? "Jump to " + destination.label : "Ask"}
+                      className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-lg bg-[#ffbc74] text-black hover:bg-[#ffcc93] disabled:opacity-45">
+                      {destination ? <span className="px-2 text-sm font-medium">Jump to {destination.label}</span> : <LuArrowUp aria-hidden className="text-xl" />}
+                    </button>
+                  </form>
+                </div>
               </div>
-            </div>
-
-            {/* Composer */}
-            <div className="ask-composer shrink-0 border-t border-[var(--border-hairline)] px-5">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  ask(query);
-                }}
-                className="flex items-center gap-3 py-3.5"
-              >
-                <span
-                  aria-hidden
-                  className="font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--text-faint)]"
-                >
-                  Ask
-                </span>
-                <input
-                  ref={inputRef}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="anything about Ali"
-                  aria-label="Ask a question"
-                  maxLength={MAX_QUESTION}
-                  className="min-w-0 flex-1 bg-transparent text-[14px] tracking-tight text-white caret-[var(--accent-electric)] placeholder:text-[var(--text-faint)]"
-                />
-                <button
-                  type="submit"
-                  disabled={!query.trim() || thinking || waiting}
-                  aria-label="Ask"
-                  className="shrink-0 font-mono text-[11px] tracking-[0.16em] text-[var(--text-faint)] transition-colors duration-200 enabled:hover:text-[var(--accent-electric)] disabled:opacity-40"
-                >
-                  &crarr;
-                </button>
-              </form>
-            </div>
-
-            {/* Status */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border-hairline)] px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-faint)]">
-              <span
-                className={
-                  mode === "semantic" ? "text-[var(--text-dim)]" : undefined
-                }
-              >
-                {statusLabel}
-              </span>
-              <span>Answers by Gemini · Questions are saved</span>
-            </div>
             </div>
           </motion.div>
         </motion.div>
-      ) : null}
+      )}
     </AnimatePresence>
   );
 }
 
-/**
- * Reveals the retrieved passage a character at a time.
- *
- * Driven off requestAnimationFrame elapsed time rather than a per-character
- * interval, so the pace holds on a slow frame instead of stretching out. The
- * text is quoted from the page either way, the reveal is presentation only.
- */
+/** Reveal each answer once, even if the panel is closed and reopened. */
 function Typed({
   text,
   instant,
@@ -887,7 +751,7 @@ function Typed({
 
   return (
     <>
-      {text.slice(0, visible)}
+      <span aria-hidden>{text.slice(0, visible)}</span>
       {visible < text.length ? <span aria-hidden className="ask-caret" /> : null}
     </>
   );

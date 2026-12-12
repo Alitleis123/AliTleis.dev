@@ -27,7 +27,14 @@ export default function Lightbox({
   const open = !!state;
   const total = state?.images.length ?? 0;
   const dialogRef = useRef<HTMLDivElement>(null);
+  const swipe = useRef<[number, number] | null>(null);
   useFocusTrap(dialogRef, open);
+
+  useEffect(() => {
+    dialogRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({
+      block: "nearest", inline: "nearest",
+    });
+  }, [state?.index]);
 
   const prev = useCallback(() => {
     if (!state) return;
@@ -113,7 +120,7 @@ export default function Lightbox({
                 prev();
               }}
               aria-label="Previous image"
-              className="absolute left-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/85 transition-[border-color,background-color,color] duration-200 hover:border-white/35 hover:bg-white/[0.10] hover:text-white sm:left-6"
+              className="absolute left-2 bottom-8 z-10 flex h-11 w-11 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/85 transition-[border-color,background-color,color] duration-200 hover:border-white/35 hover:bg-white/[0.10] hover:text-white sm:left-6"
             >
               <FaChevronLeft className="text-[14px]" />
             </button>
@@ -126,14 +133,29 @@ export default function Lightbox({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="relative flex max-h-[72vh] max-w-[78vw] flex-col items-center"
+            className="relative flex max-w-[95vw] touch-pan-y touch-pinch-zoom flex-col items-center sm:max-w-[78vw]"
+            onTouchStart={(e) => {
+              const finger = e.touches[0];
+              swipe.current = e.touches.length === 1 ? [finger.clientX, finger.clientY] : null;
+            }}
+            onTouchCancel={() => { swipe.current = null; }}
+            onTouchEnd={(e) => {
+              if (!swipe.current || total < 2) return;
+              const dx = e.changedTouches[0].clientX - swipe.current[0];
+              const dy = e.changedTouches[0].clientY - swipe.current[1];
+              swipe.current = null;
+              if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                if (dx < 0) next();
+                else prev();
+              }
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             <img
               src={state.images[state.index].src}
               alt={state.images[state.index].alt}
               decoding="async"
-              className="max-h-[72vh] max-w-[78vw] rounded-2xl border border-white/10 object-contain shadow-[0_30px_80px_rgba(0,0,0,0.55)]"
+              className="max-h-[min(72dvh,calc(100dvh-250px))] max-w-[95vw] rounded-xl sm:max-w-[78vw] [@media(max-height:530px)]:max-h-[49dvh] border border-white/10 object-contain shadow-[0_30px_80px_rgba(0,0,0,0.55)]"
             />
             <div className="mt-3 max-w-[60ch] text-center text-[12px] tracking-tight text-white/70">
               {state.images[state.index].alt}
@@ -149,7 +171,7 @@ export default function Lightbox({
                 next();
               }}
               aria-label="Next image"
-              className="absolute right-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/85 transition-[border-color,background-color,color] duration-200 hover:border-white/35 hover:bg-white/[0.10] hover:text-white sm:right-6"
+              className="absolute right-2 bottom-8 z-10 flex h-11 w-11 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/85 transition-[border-color,background-color,color] duration-200 hover:border-white/35 hover:bg-white/[0.10] hover:text-white sm:right-6"
             >
               <FaChevronRight className="text-[14px]" />
             </button>
@@ -157,9 +179,9 @@ export default function Lightbox({
 
           {/* Thumbnail strip */}
           {total > 1 ? (
-            <div className="absolute inset-x-0 bottom-5 flex justify-center">
+            <div className="absolute inset-x-0 bottom-5 flex justify-center [@media(max-height:530px)]:hidden">
               <div
-                className="flex max-w-[92vw] gap-2 overflow-x-auto rounded-full border border-white/10 bg-black/55 px-2 py-2 backdrop-blur-md"
+                className="flex max-w-[calc(100vw-120px)] gap-2 overflow-x-auto rounded-xl sm:max-w-[92vw] border border-white/10 bg-black/55 px-2 py-2 backdrop-blur-md"
                 onClick={(e) => e.stopPropagation()}
               >
                 {state.images.map((img, i) => (
@@ -168,6 +190,7 @@ export default function Lightbox({
                     type="button"
                     onClick={() => onIndexChange(i)}
                     aria-label={`View image ${i + 1}`}
+                    aria-current={i === state.index ? "true" : undefined}
                     className={`relative h-12 w-16 shrink-0 overflow-hidden rounded-md border transition-all duration-200 ${
                       i === state.index
                         ? "border-white/70 ring-1 ring-white/40"

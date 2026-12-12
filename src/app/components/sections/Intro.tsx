@@ -1,179 +1,46 @@
-"use client";
-
-import { motion } from "framer-motion";
+import Image from "next/image";
 import { FaGithub, FaLinkedin } from "react-icons/fa";
-import { HiOutlineLocationMarker } from "react-icons/hi";
-import { heroContainer, heroItem, staggerParent, staggerChild } from "../../lib/animations";
-import {
-  withBasePath,
-  aboutClearance,
-  aboutLanguages,
-  aboutHobbies,
-  LOCATION,
-} from "../../data";
+import { LuArrowUpRight, LuCodeXml, LuMail, LuShieldCheck } from "react-icons/lu";
+import { aboutClearance, RESUME_HREF, socials, withBasePath } from "../../data";
 
 export default function Intro() {
   return (
-    <section
-      id="about"
-      className="relative z-10 mx-auto max-w-6xl px-6 pt-12 pb-28 md:pt-20 md:pb-36"
-    >
-      <motion.div
-        variants={heroContainer}
-        initial="hidden"
-        animate="visible"
-        className="grid grid-cols-1 items-start gap-12 sm:grid-cols-[1.25fr_0.75fr] sm:gap-12 md:gap-20"
-      >
-        {/* LEFT, name, role, bio, CTAs */}
-        <div className="flex flex-col">
-          <motion.h1
-            variants={heroItem}
-            className="font-mono font-medium leading-[0.9] tracking-[-0.05em] text-[var(--text-strong)]"
-            style={{ fontSize: "var(--display)" }}
-          >
-            Ali Tleis<span className="text-[var(--accent-electric)]">.</span>
-          </motion.h1>
-
-          <motion.div variants={heroItem} className="mt-7">
-            <span className="inline-flex flex-wrap items-center gap-2.5 rounded-full border border-[var(--signal-dim)] bg-[var(--signal-wash)] px-3.5 py-1.5 text-[11.5px] font-medium tracking-tight text-white/85 sm:text-[13px]">
-              <span
-                aria-hidden
-                className="current-dot relative block h-1.5 w-1.5 rounded-full"
-                style={{ background: "var(--accent-electric)" }}
-              />
-              <span className="text-white/95">Web Application Developer</span>
-              <span className="text-[var(--text-faint)]">@</span>
-              <span className="text-white/80">MIT Lincoln Laboratory</span>
-            </span>
-          </motion.div>
-
-          <motion.p
-            variants={heroItem}
-            className="mt-8 max-w-[36rem] text-[18px] leading-[1.65] text-white/85"
-          >
-            CS and Sociology student at Northeastern. I&apos;m on a seven-month
-            co-op at MIT Lincoln Laboratory, where I own the internal AI search
-            that 4,500+ engineers use.
-          </motion.p>
-
-          <motion.div
-            variants={heroItem}
-            className="mt-9 flex flex-wrap items-center gap-3"
-          >
-            <a
-              href="https://www.linkedin.com/in/ali-tleis-091800247/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13px] font-medium text-black transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_28px_rgba(255,255,255,0.18)]"
-            >
-              <FaLinkedin className="text-[14px]" />
-              LinkedIn
-            </a>
-            <a
-              href="https://github.com/Alitleis123"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-soft)] px-5 py-2.5 text-[13px] font-medium text-white/85 transition-colors duration-200 hover:border-white/25 hover:bg-white/[0.04] hover:text-white"
-            >
-              <FaGithub className="text-[14px]" />
-              GitHub
-            </a>
-          </motion.div>
-        </div>
-
-        {/* RIGHT, portrait */}
-        <motion.div
-          variants={heroItem}
-          className="flex justify-center sm:justify-end"
-        >
-          <div className="relative">
-            {/* No glow blob, the frame and the grid behind it do the work. */}
-            <div className="relative aspect-[3/4] w-[15rem] overflow-hidden rounded-lg border border-[var(--border-soft)] sm:w-[17rem] md:w-[20rem]">
-              <img
-                src={withBasePath("/portrait/ali.webp")}
-                alt="Ali Tleis portrait"
-                decoding="async"
-                fetchPriority="high"
-                className="h-full w-full object-cover"
-              />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
-            </div>
-          </div>
-        </motion.div>
-      </motion.div>
-
-      {/* Continuation, about narrative + capabilities, flows from hero */}
-      <motion.div
-        variants={staggerParent}
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, amount: 0.15 }}
-        className="mt-24 grid grid-cols-1 gap-12 md:grid-cols-12 md:gap-x-16"
-      >
-        <motion.div variants={staggerChild} className="md:col-span-7">
-          <p className="max-w-[54ch] text-[16px] leading-[1.75] text-[var(--text-muted)]">
-            Outside work I build tools for problems I hit myself. Upflow2x
-            exists because every interpolator I tried smeared the held frames
-            in my anime edits. I co-founded EternalMonitor, the free app that
-            turns an iPad into a second screen for Windows. I own its Windows
-            display-driver setup and AMD video encoding.
-          </p>
-        </motion.div>
-
-        <motion.div variants={staggerChild} className="md:col-span-5">
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-3">
-              <span className="text-[13px] text-[var(--text-dim)]">
-                Security clearance
-              </span>
-              <span className="inline-flex items-center gap-2 text-[13px] tracking-tight text-white/85">
-                <span
-                  aria-hidden
-                  className="current-dot block h-1.5 w-1.5 rounded-full"
-                  style={{ background: "var(--accent-electric)" }}
-                />
-                {aboutClearance}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-3">
-              <span className="text-[13px] text-[var(--text-dim)]">
-                Spoken languages
-              </span>
-              <span className="text-[13px] tracking-tight text-white/85">
-                {aboutLanguages.map((l, i) => (
-                  <span key={l.name}>
-                    {l.name}
-                    <span className="text-[var(--text-faint)]"> ({l.level.toLowerCase()})</span>
-                    {i < aboutLanguages.length - 1 ? <span className="text-[var(--text-faint)]"> · </span> : null}
-                  </span>
-                ))}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-3">
-              <span className="text-[13px] text-[var(--text-dim)]">
-                Off-clock
-              </span>
-              <span className="text-[13px] tracking-tight text-white/85">
-                {aboutHobbies.map((h, i) => (
-                  <span key={h.name}>
-                    {h.name}
-                    {i < aboutHobbies.length - 1 ? <span className="text-[var(--text-faint)]"> · </span> : null}
-                  </span>
-                ))}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-[13px] text-[var(--text-dim)]">
-                Based in
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[13px] tracking-tight text-white/85">
-                <HiOutlineLocationMarker className="text-[14px] text-[var(--text-dim)]" />
-                {LOCATION}
-              </span>
-            </div>
-          </div>
-        </motion.div>
-      </motion.div>
+    <section id="about" className="intro grid grid-cols-[1fr_auto] items-center gap-y-5 pt-12 sm:gap-x-12 sm:pt-20 lg:pt-24">
+      <div className="intro-title">
+        <p className="mb-3 flex items-center gap-2 font-mono text-xs tracking-[.14em] text-[#ffbf78] uppercase sm:text-sm">
+          <LuCodeXml aria-hidden className="text-lg" /> Software developer
+        </p>
+        <h1 className="-ml-[.045em] text-[clamp(2.8rem,7vw,6.25rem)] font-[525] leading-none tracking-[-.065em]">Ali Tleis<span className="text-[#ffbb70]">.</span></h1>
+      </div>
+      <div className="orbit-photo">
+        <span aria-hidden /><span aria-hidden />
+        <Image src={withBasePath("/portrait/ali.webp")} alt="Ali Tleis" width={900} height={1050} priority
+          className="relative aspect-square w-full rounded-full border border-white/20 object-cover object-[50%_36%]" />
+      </div>
+      <p className="max-w-[52ch] max-sm:col-span-2 text-[17px] leading-[1.65] tracking-[-.012em] text-white/75 sm:text-[19px]">
+        I study computer science and sociology at Northeastern and build video tools at Sideband. At <strong className="font-medium text-white">MIT Lincoln Laboratory</strong>, I cut search latency by 70%.
+        <span className="mt-3 flex items-center gap-2 text-[15px] text-white/90">
+          <LuShieldCheck aria-hidden className="text-lg text-[#ffbf78]" /> {aboutClearance} clearance
+        </span>
+      </p>
+      <div className="flex flex-wrap items-center max-sm:col-span-2 gap-x-5 gap-y-2 pt-1 text-sm sm:gap-x-6">
+        <a href={RESUME_HREF} target="_blank" rel="noopener noreferrer"
+          className="inline-flex h-11 items-center gap-2 rounded-full bg-[#ffbc74] px-5 font-medium text-black hover:bg-[#ffcc93]">
+          View resume <LuArrowUpRight aria-hidden className="text-base" />
+        </a>
+        {[
+          { name: "GitHub", href: socials.github, Icon: FaGithub },
+          { name: "LinkedIn", href: socials.linkedin, Icon: FaLinkedin },
+          { name: "Email", href: `mailto:${socials.email}`, Icon: LuMail },
+        ].map(({ name, href, Icon }) => (
+          <a key={name} href={href} aria-label={name}
+            target={name === "Email" ? undefined : "_blank"} rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 text-white/75 hover:text-[#ffca90]">
+            <Icon aria-hidden className="text-xl sm:text-base" />
+            <span className="hidden md:inline">{name}</span>
+          </a>
+        ))}
+      </div>
     </section>
   );
 }
