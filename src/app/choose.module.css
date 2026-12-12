@@ -40,9 +40,14 @@
   translate: -50% 0;
   width: var(--panorama);
   aspect-ratio: 1942 / 809;
+  background: #06080a;
   container-type: inline-size;
   mask-image: linear-gradient(transparent, black 17%, black 79%, transparent), linear-gradient(90deg, transparent, black 7% 93%, transparent);
   mask-composite: intersect;
+}
+/* Start the lamp and monitor with the photograph, even on slow connections. */
+@media (scripting: enabled) {
+  .desk[data-ready="false"] { display: none; }
 }
 /* Keep the sky cool while letting the desk pick up the lamp's warmth. */
 .desk::after {

@@ -1,10 +1,9 @@
-import Image from "next/image";
 import { LuAlignLeft, LuClapperboard } from "react-icons/lu";
 import Wordmark from "./components/Wordmark";
 import Link from "next/link";
 import SpaceField from "./components/SpaceField";
-import Monitor from "./Monitor";
-import { RESUME_HREF, SITE_URL, socials, withBasePath } from "./data";
+import Desk from "./Desk";
+import { RESUME_HREF, SITE_URL, socials } from "./data";
 import styles from "./choose.module.css";
 
 export const metadata = {
@@ -22,15 +21,7 @@ export default function Choose() {
         </nav>
       </header>
       <div className={styles.scene} aria-hidden>
-        <div className={styles.desk}>
-          <Image src={withBasePath("/choose/desk-night.webp")} fill priority sizes="110vw" alt="" />
-          <span className={styles.lamp} />
-          <div className={styles.terminal}>
-            <span>const portfolio = await build();</span>
-            <span>await portfolio.open();</span>
-          </div>
-          <div className={styles.screen}><Monitor /></div>
-        </div>
+        <Desk />
         <div className={styles.sky}><SpaceField /></div>
       </div>
       <Link prefetch={false} href="/galaxy/" data-choice="developer" className={styles.developer}>
