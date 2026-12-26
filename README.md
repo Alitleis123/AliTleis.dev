@@ -6,7 +6,7 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 
 ## Pages
 
-- `/` is a chooser between the two views below.
+- `/` is one night in Boston, told in five places. Scrolling moves a camera from Ali's window to the desk and its projects, over the city, down a street and back to a second desk. The timeline along the bottom jumps to a place, scrubs when dragged and plays the whole page with music. Moving the pointer wipes the fogged window, and the lamp at the end has a switch.
 - `/galaxy/` is the reading view, one scrolling page with Intro, Experience and education, Projects, Skills, Video editing, Resume and Contact. Its command palette searches the site and holds the Ask panel.
 - `/studio/` opens the featured edit. Scrub the filmstrip, use the arrow keys to step through frames or select a cut to compare the source and final shots. The player loads video on demand.
 - `/studio/?c=intro` opens the 75-second portfolio reel. Choose a clip in Chapters or on V1. Drag on the ruler or waveform to scrub, use the arrow keys to jump between chapters, or press comma and period to step through frames. K toggles playback. The URL follows the chapter, so `/studio/?c=projects` opens Projects directly.
@@ -18,6 +18,7 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 - **React 19** + **TypeScript**
 - **Tailwind CSS 4**
 - **Framer Motion** for scroll and stagger animations
+- **WebGL 2** for the home page, with still pictures where it is missing
 - **Geist** Sans / Mono and Instrument Serif Italic
 - **react-icons** for stack and social glyphs
 
@@ -45,7 +46,8 @@ src/app/
   data.ts                  # all site content: timeline, projects, stack, about
   tiktokStats.ts           # TikTok counts, rewritten by a weekly workflow
   layout.tsx               # metadata (OG/Twitter), fonts, SiteShell
-  page.tsx                 # the chooser at /
+  page.tsx                 # the home page at /
+  night/                   # its camera, shaders, handwriting and layout
   galaxy/                  # the reading view
   studio/                  # the editing suite view
   mediapool/               # the lock in front of Media Pool
@@ -62,7 +64,7 @@ ask/                       # Vercel functions for Ask and visits
 scripts/                   # image, search index, resume preview and TikTok helpers
 public/
   resume/resume.pdf        # linked from home, the developer page and the reel
-  choose/ projects/ timeline/ portrait/ offclock/ studio/
+  night/ choose/ projects/ timeline/ portrait/ offclock/ studio/
 ```
 
 ### Editing content

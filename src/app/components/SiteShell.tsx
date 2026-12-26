@@ -20,11 +20,9 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
     const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
     if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
 
-    const covers = pathname === "/"
-      ? ["/portrait/ali.webp", "/studio/featured-poster.webp"]
-      : pathname.startsWith("/studio") && !new URLSearchParams(location.search).has("c")
-        ? ["/studio/boston.webp"]
-        : [];
+    const covers = pathname.startsWith("/studio") && !new URLSearchParams(location.search).has("c")
+      ? ["/studio/boston.webp"]
+      : [];
     for (const cover of covers) {
       const image = new Image();
       image.fetchPriority = "low";
@@ -71,9 +69,8 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   // Three routes bring their own frame. The suite and the Media Pool door are
-  // full viewport screens, and the chooser is a single screen that would
-  // look absurd under a nav offering to take you to the page you are choosing
-  // between.
+  // full viewport screens, and the home page has a header and a timeline of
+  // its own over one moving picture.
   const bare =
     pathname?.startsWith("/studio") ||
     pathname?.startsWith("/mediapool") ||

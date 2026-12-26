@@ -6,6 +6,7 @@ import {
   LuArrowUp, LuBriefcase, LuChevronDown, LuClapperboard, LuCornerDownLeft, LuFileText,
   LuFolder, LuLayers, LuList, LuMail, LuMessageCircle, LuSparkles, LuUser, LuX,
 } from "react-icons/lu";
+import { useRouter } from "next/navigation";
 import { withBasePath } from "../data";
 import { scrollBehavior } from "../lib/animations";
 import { useFocusTrap } from "../lib/useFocusTrap";
@@ -191,6 +192,7 @@ export default function CommandPalette() {
   const [waiting, setWaiting] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, open);
   const threadRef = useRef<HTMLDivElement>(null);
@@ -547,7 +549,8 @@ export default function CommandPalette() {
     setOpen(false);
     const el = document.querySelector(href);
     if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
-    else window.location.assign(href);
+    // The home page has none of these sections, so the reading view opens there.
+    else router.push(`/galaxy/${href}`);
   }
 
   return (
