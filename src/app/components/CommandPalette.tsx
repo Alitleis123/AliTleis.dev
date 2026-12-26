@@ -153,6 +153,9 @@ function namedProject(q: string, hits: Hit[]): Hit[] {
 /** Below this the span is noise, so the passages answer instead. */
 const ANSWER_FLOOR = 0.22;
 
+/** What the home page calls the same places. */
+const HOME_IDS: Record<string, string> = { "#timeline": "experience", "#projects": "upflow2x", "#offclock": "edits", "#resume": "contact", "#contact": "contact" };
+
 const SECTIONS = [
   { id: "about", label: "About", icon: LuUser },
   { id: "timeline", label: "Experience", icon: LuBriefcase, aliases: ["education", "work"] },
@@ -547,9 +550,13 @@ export default function CommandPalette() {
     setQuery("");
     setShowSections(false);
     setOpen(false);
+    if (HOME_IDS[href] && document.querySelector("[data-night]")) {
+      window.dispatchEvent(new CustomEvent("night:go", { detail: HOME_IDS[href] }));
+      return;
+    }
     const el = document.querySelector(href);
     if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
-    // The home page has none of these sections, so the reading view opens there.
+    // The reel has no Skills or About, so the recruiter view opens for those.
     else router.push(`/galaxy/${href}`);
   }
 

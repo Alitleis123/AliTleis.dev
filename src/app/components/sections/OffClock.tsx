@@ -19,14 +19,14 @@ export default function OffClock() {
     <section id="offclock" className="relative pt-16 sm:pt-20">
       <SectionHeading>Off the clock</SectionHeading>
       <div className="grid items-center gap-7 md:grid-cols-2 md:gap-12">
-        <Link href="/studio/" className="group block">
+        <Link href="/#edits" className="group block">
           <div className="relative aspect-video overflow-hidden rounded-xl border border-white/15">
-            <Image src={withBasePath("/switch/studio.webp")} alt="Featured edit player with a filmstrip and waveform"
+            <Image src={withBasePath("/reel/still/edits.webp")} alt="One of my Attack on Titan edits playing on a screen over a river at night"
               fill sizes="(min-width: 768px) 480px, 90vw"
               className="object-cover motion-safe:transition-transform motion-safe:duration-700 group-hover:scale-105" />
           </div>
           <span className="mt-3 flex items-center gap-1.5 text-sm font-medium text-[#ffca90] group-hover:text-white">
-            Open editing suite <LuArrowUpRight aria-hidden className="transition-transform group-hover:translate-x-0.5" />
+            See it in the reel <LuArrowUpRight aria-hidden className="transition-transform group-hover:translate-x-0.5" />
           </span>
         </Link>
         <div>
@@ -47,7 +47,7 @@ export default function OffClock() {
           </div>
           <p className="text-base leading-[1.7] text-white/85">
             For fun, I cut anime clips to music in After Effects and DaVinci Resolve.
-            In the editing suite, drag across a shot to compare the original footage with my cut.
+            The reel on the home page has one of them, with the original footage next to my cut.
           </p>
           <motion.div className="mt-5 grid grid-cols-3 gap-2" variants={staggerParent}
             initial="hidden" whileInView="visible" viewport={{ once: true, amount: .2 }}>

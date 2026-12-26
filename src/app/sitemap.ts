@@ -7,7 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
   return [
     {
-      // The home page. It covers the work in a line or two each, so the reading
+      // The reel. It covers the work in a line or two each, so the recruiter
       // view is still the page a query about the work should land on.
       url: `${SITE_URL}/`,
       lastModified,
@@ -22,14 +22,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified,
       changeFrequency: "monthly",
       priority: 1,
-    },
-    {
-      // The same content as an application. Listed so it is discoverable, at
-      // a lower priority than the reading view.
-      url: `${SITE_URL}/studio/`,
-      lastModified,
-      changeFrequency: "monthly",
-      priority: 0.8,
     },
   ];
 }

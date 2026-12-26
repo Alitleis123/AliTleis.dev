@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   // No og:url. Set here, every page inherited the home page's address, so a
-  // shared /studio/ or /galaxy/ card opened the home page. Without it, a card
+  // shared /galaxy/ card opened the home page. Without it, a card
   // links to the page that was shared.
   openGraph: {
     type: "website",
@@ -60,6 +60,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${GeistSans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >

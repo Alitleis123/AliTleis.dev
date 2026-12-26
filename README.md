@@ -6,10 +6,9 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 
 ## Pages
 
-- `/` is one night in Boston, told in five places. Scrolling moves a camera from Ali's window to the desk and its projects, over the city, down a street and back to a second desk. The timeline along the bottom jumps to a place, scrubs when dragged and plays the whole page with music. Moving the pointer wipes the fogged window, and the lamp at the end has a switch.
-- `/galaxy/` is the reading view, one scrolling page with Intro, Experience and education, Projects, Skills, Video editing, Resume and Contact. Its command palette searches the site and holds the Ask panel.
-- `/studio/` opens the featured edit. Scrub the filmstrip, use the arrow keys to step through frames or select a cut to compare the source and final shots. The player loads video on demand.
-- `/studio/?c=intro` opens the 75-second portfolio reel. Choose a clip in Chapters or on V1. Drag on the ruler or waveform to scrub, use the arrow keys to jump between chapters, or press comma and period to step through frames. K toggles playback. The URL follows the chapter, so `/studio/?c=projects` opens Projects directly.
+- `/` is the portfolio as a 75-second reel. It opens on Ali's fogged window in Boston, where moving the pointer wipes the glass. "Play the reel" runs a real-time 3D edit cut to the beat of the song, with a chapter each for Ali, the edits, the four projects, Lincoln Lab and the other jobs. Scrolling moves through the same reel by hand, and the timeline along the bottom jumps to a chapter or scrubs when dragged. Without WebGL or JavaScript, or with reduced motion on, each chapter is a still picture with the same words.
+- `/galaxy/` is the recruiter view, one scrolling page with Intro, Experience and education, Projects, Skills, Video editing, Resume and Contact. Its command palette searches the site and holds the Ask panel.
+- `/studio/` sends old links to the matching chapter, so `/studio/?c=projects` opens the projects.
 - `/mediapool/` is the owner's way into Media Pool, his own app, where the log of visits and Ask questions is read. It sends a browser that can reach the app on to it, shows anyone else a lock, and asks search engines not to index it.
 
 ## Stack
@@ -18,7 +17,7 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 - **React 19** + **TypeScript**
 - **Tailwind CSS 4**
 - **Framer Motion** for scroll and stagger animations
-- **WebGL 2** for the home page, with still pictures where it is missing
+- **three.js** for the reel and plain WebGL 2 for the fogged window
 - **Geist** Sans / Mono and Instrument Serif Italic
 - **react-icons** for stack and social glyphs
 
@@ -47,29 +46,30 @@ src/app/
   tiktokStats.ts           # TikTok counts, rewritten by a weekly workflow
   layout.tsx               # metadata (OG/Twitter), fonts, SiteShell
   page.tsx                 # the home page at /
-  night/                   # its camera, shaders, handwriting and layout
-  galaxy/                  # the reading view
-  studio/                  # the editing suite view
+  night/                   # the window, handwriting, sound, timeline and layout
+  reel/                    # the 3D reel: cuts.ts holds the timing, scenes/ one file per chapter
+  galaxy/                  # the recruiter view
+  studio/                  # sends old suite links to the reel, and holds the old suite
   mediapool/               # the lock in front of Media Pool
   ask-context.txt/         # plain-text profile the Ask backend reads
   opengraph-image.png      # 1200x630 share card (+ .alt.txt for alt text)
   sitemap.ts / robots.ts   # generated as static files on export
   globals.css              # design tokens, keyframes, studio and door styles
   components/
-    SiteShell.tsx          # nav, footer and command palette for the reading view
-    sections/              # the reading view's sections
+    SiteShell.tsx          # nav, footer and command palette for the recruiter view
+    sections/              # the recruiter view's sections
     projectCovers/         # hand-built SVG covers per project
   lib/                     # shared hooks and helpers
 ask/                       # Vercel functions for Ask and visits
 scripts/                   # image, search index, resume preview and TikTok helpers
 public/
-  resume/resume.pdf        # linked from home, the developer page and the reel
-  night/ choose/ projects/ timeline/ portrait/ offclock/ studio/
+  resume/resume.pdf        # linked from both views
+  reel/ night/ choose/ projects/ timeline/ portrait/ offclock/ studio/
 ```
 
 ### Editing content
 
-Edit the experience entries, projects, skills and social links in `src/app/data.ts`. The reading view and reel share these records. For a featured project, add its short description in `components/sections/Projects.tsx` and reel copy in `studio/Studio.tsx`. The reel uses `studio/comps.ts` for chapter start times.
+Edit the experience entries, projects, skills and social links in `src/app/data.ts`. For a featured project in the recruiter view, add its short description in `components/sections/Projects.tsx`. The words in the reel are in `reel/captions.tsx`, and its chapters and beats are in `reel/cuts.ts`.
 
 `isCurrentEntry` checks each role's start and end months against the build month in `NEXT_PUBLIC_NOW_SORTKEY`. Leave `endKey` out for an ongoing role.
 

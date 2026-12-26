@@ -1,9 +1,9 @@
 /**
- * One vertex shader and five fragment shaders, one for each place in the night.
+ * The fogged window.
  *
- * Every place is a still picture with a depth map. A ray is walked from the
- * nearest depth to the farthest until it meets the picture, so the camera can
- * push into it and near things pass in front of far ones.
+ * It is a still picture with a depth map. A ray is walked from the nearest
+ * depth to the farthest until it meets the picture, so the camera can push into
+ * it and near things pass in front of far ones.
  */
 export const VERT = `#version 300 es
 in vec2 a;out vec2 vS;uniform vec2 uRes;
@@ -66,7 +66,7 @@ void done(vec3 c,vec2 s){
 `;
 
 /** Ali at the window. Fog on the glass, rain running down it, a name in it. */
-const WINDOW = `${COMMON}
+export const WINDOW = `${COMMON}
 uniform sampler2D uAli,uWipe,uName;uniform vec4 uRect;uniform float uLamp,uBob,uMA,uMG;
 vec3 beads(vec2 p){
   vec3 r=vec3(0.);
@@ -131,97 +131,3 @@ void main(){
 }`;
 
 /** The desk. The monitor plays a video, or shows Ali's reflection when dark. */
-const DESK = `${COMMON}
-uniform sampler2D uVid,uFace;uniform vec4 uMon;uniform vec3 uCast;uniform float uOn,uMM,uWave[32];
-void main(){
-  vec2 s=vS;vec3 h=hit(s);vec2 p=h.xy,uv=uvOf(p);
-  /* The monitor is flat, so it is met directly and its edges stay straight. */
-  vec2 flat1=at(s,uMM),mu=(uvOf(flat1)-uMon.xy)/uMon.zw;vec2 lip=vec2(.008,.016);
-  if(all(greaterThan(mu,-lip))&&all(lessThan(mu,1.+lip))){p=flat1;uv=uvOf(p);h.z=.5;}
-  vec3 c=pic(p);
-  float far=smoothstep(.06,.0,h.z),hot=smoothstep(.2,.7,lum(c));
-  c*=1.+far*hot*(.3*sin(uT*2.3+h2(floor(p*90.))*40.)*uCalm+uBeat*1.4);
-  vec2 m=(uv-uMon.xy)/uMon.zw;
-  vec2 dd=max(abs(m-.5)-.5,0.)*vec2(uMon.z*uA,uMon.w);
-  float spill=exp(-dot(dd,dd)*30.)*smoothstep(.0,.25,h.z);
-  c+=c*uCast*uOn*spill*3.2+uCast*uOn*spill*.045*step(uMon.y+uMon.w,uv.y);
-  vec2 px=fwidth(m)*.7;vec2 in2=smoothstep(-px,px,m)*smoothstep(-px,px,1.-m);float ins=in2.x*in2.y;
-  if(ins>0.){
-    float va=uMon.z*uA/uMon.w,fa=1.09;
-    vec2 fu=vec2((m.x-.5)*va/fa*1.02+.5,(m.y-.5)*1.02+.52);
-    vec3 face=textureLod(uFace,fu,0.).rgb*step(0.,fu.x)*step(fu.x,1.)*smoothstep(0.,.12,fu.x)*smoothstep(1.,.88,fu.x);
-    face*=.95;
-    float i=clamp(m.x,0.,.999)*31.;int a=int(i);float w=mix(uWave[a],uWave[min(a+1,31)],smoothstep(0.,1.,fract(i)));
-    float ln=abs(m.y-.5-w*.24);float edge=smoothstep(0.,.12,m.x)*smoothstep(1.,.88,m.x);
-    float th=fwidth(m.y);
-    face+=vec3(1.,.68,.28)*(smoothstep(th*1.6,0.,ln)+exp(-ln*60.)*.16)*edge*.8;
-    vec3 v=texture(uVid,m).rgb;
-    c=mix(c,mix(face,v,uOn),ins);
-  }
-  c*=smoothstep(-.12,.02,uv.y)*smoothstep(1.1,.98,uv.y);
-  done(c,s);
-}`;
-
-/** Boston from above. The windows come on in the order stored in uOrd. */
-const CITY = `${COMMON}
-uniform sampler2D uOrd;uniform float uLit;
-float on(vec2 u,out float isW){vec2 e=.35/vec2(textureSize(uOrd,0));float r=0.;isW=0.;
-  for(int i=0;i<4;i++){vec2 k=vec2(i&1,i>>1)*2.-1.;float d=texture(uOrd,u+e*k).r;float w=step(.002,d);isW+=w*.25;
-    r+=w*smoothstep(d-.004,d+.004,uLit*1.02)*.25;}
-  return r;}
-void main(){
-  vec2 s=vS;vec3 h=hit(s);vec2 p=h.xy,uv=uvOf(p);
-  float sky=smoothstep(.03,.0,h.z)*smoothstep(.42,.3,uv.y);
-  vec2 q=p;q.x+=sky*(fbm(p*3.+vec2(uT*.03,0.))-.5)*.06*uCalm;
-  vec3 c=pic(q);float w,l=on(uv,w);
-  float id=h2(floor(uv*vec2(260.,130.)));
-  vec3 off=c*.10+vec3(.004,.003,.002);
-  vec3 lit=c*(1.32+.16*sin(uT*(.6+id)+id*50.)*uCalm+uBeat*1.6*step(.5,id));
-  c=mix(c*mix(.45,1.,uLit),mix(off,lit,w>0.?l/max(w,.01):0.),w);
-  c+=soft(p,4.)*vec3(1.,.72,.4)*.32*uLit;
-  c+=fall(s)*(.03+soft(p,5.)*.42);
-  done(c,s);
-}`;
-
-/** A brick street in the rain. */
-const STREET = `${COMMON}
-void main(){
-  vec2 s=vS;vec3 h=hit(s);vec2 p=h.xy,uv=uvOf(p);
-  float road=smoothstep(.60,.72,uv.y)*smoothstep(.40,.54,uv.x+(uv.y-.6)*.35)*smoothstep(1.,.86,uv.x-(uv.y-.6)*.1);
-  vec2 w=vec2(ns(vec2(p.x*46.,p.y*110.-uT*1.7))-.5,ns(vec2(p.x*90.,p.y*150.+uT*2.1))-.5)*road*uCalm;
-  vec3 c=pic(p+w*vec2(.008,.005));
-  float hot=smoothstep(.45,.95,lum(c));
-  c+=c*hot*(.12*sin(uT*7.+floor(p.x*6.))*sin(uT*3.1)*uCalm+uBeat*.8);
-  vec3 g=soft(p,5.);c+=g*vec3(1.,.7,.38)*.26;
-  /* Small rings where drops land on the stones. */
-  if(road>.02){vec2 r=vec2(uv.x*uA*1.,uv.y*2.6)*26.,id=floor(r);float n=h2(id),t=fract(uT*.9*uCalm+n*9.);
-    float d=length(fract(r)-.5-(vec2(h1(n*3.),h1(n*5.))-.5)*.5);
-    c+=g*road*smoothstep(.05,.0,abs(d-t*.42))*(1.-t)*step(.4,n)*1.1;}
-  c+=fall(s)*(.02+g*.62);
-  done(c,s);
-}`;
-
-/** The other desk, by lamplight. The lamp has a switch. */
-const LAMP = `${COMMON}
-uniform float uLamp;
-void main(){
-  vec2 s=vS;vec3 h=hit(s);vec2 p=h.xy,uv=uvOf(p);
-  float out1=smoothstep(.05,.015,h.z);
-  float water=out1*smoothstep(.405,.43,uv.y);
-  vec2 w=vec2(ns(vec2(p.x*30.,p.y*160.-uT*.9))-.5,0.)*.006*water*uCalm;
-  vec3 c=pic(p+w);
-  float hot=smoothstep(.2,.7,lum(c));
-  c*=1.+out1*hot*(.25*sin(uT*2.+h2(floor(p*80.))*40.)*uCalm+uBeat*1.5);
-  vec3 dark=c*vec3(.075,.07,.085);
-  vec3 lit=c*1.04;
-  c=mix(mix(dark,lit,uLamp),c*mix(1.25,1.,uLamp),out1);
-  vec2 L=vec2((.255-.5)*uA,.205-.5),d=p-L;
-  c+=vec3(1.,.62,.26)*uLamp*(exp(-dot(d,d)*26.)*.16+exp(-dot(d,d)*260.)*.3);
-  float cone=smoothstep(.0,.05,d.y)*smoothstep(.62,.1,d.y)*smoothstep(.16+d.y*.85,.02+d.y*.5,abs(d.x+.02));
-  for(int i=0;i<2;i++){float f=float(i);vec2 g=(s+uM*(.02+.02*f))*(17.+f*9.)+vec2(uT*.09,-uT*(.13+f*.05));vec2 id=floor(g);float n=h2(id+f*5.);
-    float m=length(fract(g)-.5-(vec2(h1(n*9.),h1(n*7.))-.5)*.6);
-    c+=vec3(1.,.72,.4)*smoothstep(.05,.0,m)*step(.6,n)*cone*uLamp*.5*(.5+.5*sin(uT+n*30.));}
-  done(c,s);
-}`;
-
-export const FRAG = [WINDOW, DESK, CITY, STREET, LAMP];

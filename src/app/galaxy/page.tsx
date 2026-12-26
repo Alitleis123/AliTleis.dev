@@ -15,11 +15,11 @@ export const metadata: Metadata = {
 };
 
 /**
- * The reading view.
+ * The recruiter view.
  *
  * Scrolling is a thing every visitor already knows how to do, so this is the
  * one to send anybody who is screening rather than browsing. The bare domain
- * opens on the home page, and this sits one click behind it.
+ * opens on the reel, and this sits one click behind it.
  */
 export default function Galaxy() {
   return (

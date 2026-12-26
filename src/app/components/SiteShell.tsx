@@ -3,7 +3,7 @@
 import { MotionConfig } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { BUILD_YEAR, withBasePath } from "../data";
+import { BUILD_YEAR } from "../data";
 import BackgroundRings from "./BackgroundRings";
 import NavBar from "./NavBar";
 import CommandPalette from "./CommandPalette";
@@ -14,22 +14,6 @@ let firstView = true;
 
 export default function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-
-  // Link prefetch gets the route code, but not the artwork in its first frame.
-  useEffect(() => {
-    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
-    if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
-
-    const covers = pathname.startsWith("/studio") && !new URLSearchParams(location.search).has("c")
-      ? ["/studio/boston.webp"]
-      : [];
-    for (const cover of covers) {
-      const image = new Image();
-      image.fetchPriority = "low";
-      image.src = withBasePath(cover);
-      void image.decode().catch(() => {});
-    }
-  }, [pathname]);
 
   // Counts each page view for the Site screen in Media Pool, Ali's own app,
   // which reads the log. Opening the site once with ?notrack stops counting
@@ -68,9 +52,9 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
     firstView = false;
   }, [pathname]);
 
-  // Three routes bring their own frame. The suite and the Media Pool door are
-  // full viewport screens, and the home page has a header and a timeline of
-  // its own over one moving picture.
+  // Three routes bring their own frame. The home page has its own header over
+  // one moving picture, the Media Pool door is a full screen, and /studio only
+  // sends old links on to the home page.
   const bare =
     pathname?.startsWith("/studio") ||
     pathname?.startsWith("/mediapool") ||

@@ -1,6 +1,6 @@
 /**
- * "Ali Tleis" as strokes a finger would make, in order. Each stroke is a list
- * of points on a sheet where a capital is 100 tall and y runs down.
+ * Words as strokes a finger would make, in order. Each stroke is a list of
+ * points on a sheet where a capital is 100 tall and y runs down.
  */
 type Point = readonly [number, number];
 type Stroke = readonly Point[];
@@ -23,14 +23,46 @@ const TLEIS: Stroke[] = [
   [[199, 54], [187, 47], [175, 53], [175, 66], [188, 74], [197, 84], [190, 98], [177, 101], [166, 94]],
 ];
 
-/** Where water collects and runs: which word, where on the sheet, how far. */
-const RUNS = [
-  { word: 0, x: 70, y: 101, len: 74, at: 0.4 },
-  { word: 0, x: 0, y: 101, len: 30, at: 1.6 },
-  { word: 1, x: 31, y: 101, len: 96, at: 0.2 },
-  { word: 1, x: 116, y: 101, len: 26, at: 2.2 },
-  { word: 1, x: 184, y: 101, len: 58, at: 1 },
+const SAY: Stroke[] = [
+  [[56, 13], [40, 1], [18, 4], [7, 20], [15, 38], [36, 50], [51, 67], [47, 89], [27, 102], [2, 91]],
+  [[101, 57], [88, 47], [73, 55], [67, 75], [72, 95], [85, 99], [96, 85], [101, 58]],
+  [[103, 47], [101, 70], [104, 91], [113, 99]],
+  [[126, 49], [127, 69], [136, 81], [148, 73], [154, 49]],
+  [[155, 48], [155, 84], [149, 116], [135, 130], [121, 121]],
 ];
+
+const HI: Stroke[] = [
+  [[8, -5], [5, 38], [3, 100]],
+  [[4, 68], [17, 51], [32, 52], [38, 69], [38, 91], [45, 100]],
+  [[64, 48], [61, 70], [62, 91], [71, 99]],
+  [[67, 22], [68, 23]],
+];
+
+/** Where water collects and runs: which word, where on the sheet, how far. */
+type Run = { word: number; x: number; y: number; len: number; at: number };
+type Text = { words: Stroke[][]; gap: number; runs: Run[] };
+
+const NAME: Text = {
+  words: [ALI, TLEIS],
+  gap: 176,
+  runs: [
+    { word: 0, x: 70, y: 101, len: 74, at: 0.4 },
+    { word: 0, x: 0, y: 101, len: 30, at: 1.6 },
+    { word: 1, x: 31, y: 101, len: 96, at: 0.2 },
+    { word: 1, x: 116, y: 101, len: 26, at: 2.2 },
+    { word: 1, x: 184, y: 101, len: 58, at: 1 },
+  ],
+};
+const HELLO: Text = {
+  words: [SAY, HI],
+  gap: 200,
+  runs: [
+    { word: 0, x: 27, y: 102, len: 60, at: 0.3 },
+    { word: 0, x: 85, y: 99, len: 34, at: 1.4 },
+    { word: 1, x: 3, y: 100, len: 88, at: 0.6 },
+    { word: 1, x: 62, y: 91, len: 40, at: 1.9 },
+  ],
+};
 
 /** Points along a Catmull-Rom curve, close enough together to draw as dots. */
 function smooth(stroke: Stroke) {
@@ -50,9 +82,9 @@ function smooth(stroke: Stroke) {
 
 const SPEED = 330;
 const LIFT = 0.075;
-const plan = (() => {
+const planned = (text: Text) => {
   let at = 0;
-  return [ALI, TLEIS].flatMap((word, w) => {
+  const strokes = text.words.flatMap((word, w) => {
     if (w) at += 0.16;
     return word.map((stroke) => {
       const points = smooth(stroke);
@@ -61,19 +93,22 @@ const plan = (() => {
       return { word: w, points, from, to: at - LIFT };
     });
   });
-})();
-export const WRITE_TIME = plan[plan.length - 1].to;
+  return { ...text, strokes, time: strokes[strokes.length - 1].to };
+};
+export const WRITING = { name: planned(NAME), hello: planned(HELLO) };
+export type Writing = keyof typeof WRITING;
 
-/** Draws the name as far as it has got after `t` seconds. Red is the finger, green the hand. */
-export function drawName(ctx: CanvasRenderingContext2D, t: number, at: { x: number; y: number; size: number; stacked: boolean }) {
+/** Draws the words as far as they have got after `t` seconds. Red is the finger, green the hand. */
+export function write(ctx: CanvasRenderingContext2D, what: Writing, t: number, at: { x: number; y: number; size: number; stacked: boolean }) {
   const { x, y, size, stacked } = at;
+  const { strokes, runs, gap, time } = WRITING[what];
   const k = size / 100;
-  const origin = (word: number) => (word === 0 ? [x, y] : stacked ? [x + 8 * k, y + 134 * k] : [x + 176 * k, y]);
+  const origin = (word: number) => (word === 0 ? [x, y] : stacked ? [x + 8 * k, y + 134 * k] : [x + gap * k, y]);
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.lineCap = ctx.lineJoin = "round";
   /* The heel of a hand, dragged under the name so the skyline shows. */
-  const palm = Math.min(1, (t - WRITE_TIME - 0.25) / 0.5);
+  const palm = Math.min(1, (t - time - 0.25) / 0.5);
   if (palm > 0 && !stacked) {
     const { width: w, height: h } = ctx.canvas;
     const go = 1 - Math.pow(1 - palm, 3);
@@ -95,7 +130,7 @@ export function drawName(ctx: CanvasRenderingContext2D, t: number, at: { x: numb
     }
     ctx.globalCompositeOperation = "source-over";
   }
-  for (const { word, points, from, to } of plan) {
+  for (const { word, points, from, to } of strokes) {
     if (t <= from) continue;
     const [ox, oy] = origin(word);
     const n = Math.max(2, Math.ceil(points.length * Math.min(1, (t - from) / (to - from))));
@@ -109,8 +144,8 @@ export function drawName(ctx: CanvasRenderingContext2D, t: number, at: { x: numb
     ctx.lineWidth = 9.6 * k;
     ctx.stroke(path);
   }
-  for (const run of RUNS) {
-    const p = Math.min(1, (t - WRITE_TIME - run.at) / 7);
+  for (const run of runs) {
+    const p = Math.min(1, (t - time - run.at) / 7);
     if (p <= 0) continue;
     const [ox, oy] = origin(run.word);
     const down = run.len * (1 - Math.pow(1 - p, 2.2));

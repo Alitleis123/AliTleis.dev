@@ -1,0 +1,62 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { withBasePath } from "../data";
+
+type Kit = { ctx: AudioContext; analyser: AnalyserNode; music: GainNode; rain: GainNode; song: HTMLAudioElement };
+
+function build(): Kit {
+  const ctx = new AudioContext();
+  const song = new Audio(withBasePath("/audio/reel.m4a"));
+  song.preload = "auto";
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  analyser.smoothingTimeConstant = 0.72;
+  const music = ctx.createGain();
+  music.gain.value = 0;
+  ctx.createMediaElementSource(song).connect(analyser);
+  analyser.connect(music).connect(ctx.destination);
+  const noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+  const data = noise.getChannelData(0);
+  let low = 0;
+  for (let i = 0; i < data.length; i++) {
+    low += (Math.random() * 2 - 1 - low) * 0.32;
+    data[i] = low * 0.6 + (Math.random() < 0.0009 ? (Math.random() - 0.5) * 0.9 : 0);
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = noise;
+  source.loop = true;
+  const band = ctx.createBiquadFilter();
+  band.type = "lowpass";
+  band.frequency.value = 2600;
+  const rain = ctx.createGain();
+  rain.gain.value = 0;
+  source.connect(band).connect(rain).connect(ctx.destination);
+  source.start();
+  return { ctx, analyser, music, rain, song };
+}
+
+/** The reel's song, and rain made from noise. The song only runs while the reel does. */
+export function useSound() {
+  const kit = useRef<Kit | null>(null);
+  const [on, setOn] = useState(true);
+  const loud = useRef(true);
+
+  const level = useCallback(() => {
+    const k = kit.current;
+    if (!k) return;
+    const live = loud.current && !k.song.paused;
+    k.music.gain.setTargetAtTime(live ? 0.75 : 0, k.ctx.currentTime, 0.05);
+    k.rain.gain.setTargetAtTime(live ? 0.12 : 0, k.ctx.currentTime, 0.3);
+  }, []);
+  /** Needs a click the first time, like all sound on the web. */
+  const play = useCallback((at: number) => {
+    const k = (kit.current ??= build());
+    void k.ctx.resume();
+    if (Math.abs(k.song.currentTime - at) > 0.05) k.song.currentTime = at;
+    void k.song.play().then(level).catch(() => {});
+  }, [level]);
+  const pause = useCallback(() => { kit.current?.song.pause(); level(); }, [level]);
+  const toggle = useCallback(() => { loud.current = !loud.current; setOn(loud.current); level(); }, [level]);
+
+  useEffect(() => () => { kit.current?.song.pause(); void kit.current?.ctx.close(); kit.current = null; }, []);
+  return useMemo(() => ({ on, play, pause, toggle, kit }), [on, play, pause, toggle]);
+}
