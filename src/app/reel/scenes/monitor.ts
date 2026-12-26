@@ -95,10 +95,10 @@ export function monitor(kit: Kit): Scene {
       }`,
   }));
   sheetAt.o.add(doc);
-  const one = kit.letters("One screen", 1), two = kit.letters("Two screens", 1);
+  const one = kit.letters("One screen", 1), two = kit.letters("Two screens", 1), plus = kit.letters("Plus an iPad", 1);
   const glow = haze("#ffab52", 15);
   glow.position.set(0, 2.4, -6);
-  group.add(one, two, glow);
+  group.add(one, two, plus, glow);
   const v0 = new Vector3();
 
   return {
@@ -152,8 +152,10 @@ export function monitor(kit: Kit): Scene {
       one.position.set(tall ? 0 : -0.8, 0.05, tall ? 2 : 1.05);
       two.position.set(tall ? 0 : 0.5, 0.05, tall ? 2 : 1.05);
       rise(one, t - beat(34), beat(36.75) - beat(34), 0.03);
-      rise(two, t - beat(37), beat(38.7) - beat(37), 0.03);
-      if (t > beat(40)) rise(two, t - beat(41), beat(43.4) - beat(41), 0.03);
+      fit(plus, tall ? 3.4 : 4.2);
+      plus.position.set(tall ? 0 : 1.5, 0.05, tall ? 2 : 1.3);
+      rise(plus, t - beat(37), beat(38.75) - beat(37), 0.03);
+      rise(two, t - beat(41), beat(43.4) - beat(41), 0.03);
       fx.flash = hit(t, 37, 14) * 0.3 + hit(t, 41, 16) * 0.2;
       fx.split = hit(t, 37, 6) * 0.8 + land * 0.8;
       fx.zoom = land * 0.07;

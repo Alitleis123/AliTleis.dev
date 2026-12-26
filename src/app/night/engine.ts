@@ -1,4 +1,3 @@
-import { CLOSE, SPOT } from "../reel/door";
 import { VERT, WINDOW } from "./shaders";
 
 /** Everything the page tells the picture about one frame. */
@@ -10,18 +9,22 @@ export type Frame = {
   beat: number;
   bob: number;
   lamp: number;
-  /** How far the camera has gone out of the window, from 0 in the room to 1 over the water. */
-  dive: number;
-  /** How much of the fog a hand has cleared. */
-  open: number;
+  /** Where the camera stands on its way through the dot. */
+  way: Way;
+  /** How much of the reel shows in the dot. */
+  lit: number;
 };
+
+/** A dot in the fog, in picture units. */
+export type Dot = { x: number; y: number; r: number };
+/** The camera on its way to a dot. `at` and `r` are where the dot is on screen, from -1 to 1 and in screen heights. */
+export type Way = { cam: Cam; view: [number, number, number]; dot: Dot; at: [number, number]; r: number; rush: number };
 
 type Cam = { V: [number, number]; O: [number, number]; C: [number, number, number]; h: number };
 type Tex = { tex: WebGLTexture; ready: boolean };
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const ramp = (x: number, a: number, b: number) => clamp((x - a) / (b - a));
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Width over height of the picture, and how deep its depth map runs. */
 const ASPECT = 2400 / 1092;
@@ -55,12 +58,16 @@ export function glassSpan(va: number) {
   return [Math.max(0.055, x(0.262)), x(0.702)];
 }
 
-/** Past Ali's shoulder to a spot on the skyline. */
-function camera(dive: number, va: number): Cam {
+/** Straight at a dot on the glass, past Ali's shoulder, until the dot is wider than the screen. */
+export function approach(dive: number, va: number, dot: Dot, rush = 0): Way {
   const v = windowView(va);
-  const vis = v.h * Math.pow(CLOSE / v.h, dive);
-  const w = (1 - vis / v.h) / (1 - CLOSE / v.h);
-  return look([v.x, v.y], v.h, 1, [mix(v.x, SPOT[0], w), mix(v.y, SPOT[1], w)], vis);
+  const wide = Math.hypot(va, 1) * 0.5 * 1.18;
+  const vis = v.h * Math.pow(dot.r / wide / v.h, dive);
+  /* The dot slides to the middle early, so the end of the push is dead straight. */
+  const off = Math.pow(1 - ramp(dive, 0, 0.62), 2);
+  const sx = ((dot.x - v.x) / v.h) * off, sy = ((dot.y - v.y) / v.h) * off;
+  const mid: [number, number] = [dot.x - sx * vis, dot.y - sy * vis];
+  return { cam: look([v.x, v.y], v.h, GLASS, mid, vis), view: [mid[0], mid[1], vis], dot, at: [(2 * sx) / va, -2 * sy], r: dot.r / vis, rush };
 }
 
 export class Night {
@@ -73,6 +80,7 @@ export class Night {
   private wipe: Tex;
   private name: Tex;
   private rect = [0, 0, 1, 1];
+  private sheet = [0, 0, 1, 1];
   private linked = false;
   private dead = false;
   private before: Frame | null = null;
@@ -89,8 +97,6 @@ export class Night {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.blank = this.make().tex;
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
     this.wipe = this.make();
@@ -179,8 +185,10 @@ export class Night {
     this.rect = rect;
   }
 
-  draw2d(which: "wipe" | "name", source: HTMLCanvasElement) {
+  /** `sheet` is the glass the words cover. It shrinks with the view, so they stay sharp up close. */
+  draw2d(which: "wipe" | "name", source: HTMLCanvasElement, sheet?: number[]) {
     const gl = this.gl;
+    if (sheet) this.sheet = sheet;
     gl.bindTexture(gl.TEXTURE_2D, this[which].tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     this[which].ready = true;
@@ -204,14 +212,15 @@ export class Night {
     const gl = this.gl;
     const { width: W, height: H } = this.canvas;
     gl.viewport(0, 0, W, H);
-    gl.clearColor(0.028, 0.026, 0.027, 1);
+    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    const cam = camera(f.dive, W / H);
+    const { cam, dot, view, rush } = f.way;
     gl.useProgram(this.prog);
     const near = clamp(cam.C[2]);
     /* The view leans with the pointer about a point part way into the picture. */
-    const mx = f.pointer[0] * 0.035 * near * f.calm;
-    const my = f.pointer[1] * 0.0175 * near * f.calm;
+    const lean = f.calm * ramp(view[2] / cam.h, 0.1, 0.9);
+    const mx = f.pointer[0] * 0.035 * near * lean;
+    const my = f.pointer[1] * 0.0175 * near * lean;
     gl.uniform2f(this.u("uRes"), W, H);
     gl.uniform1f(this.u("uA"), ASPECT);
     gl.uniform1f(this.u("uK"), DEPTH);
@@ -233,7 +242,10 @@ export class Night {
     gl.uniform4f(this.u("uRect"), this.rect[0], this.rect[1], this.rect[2], this.rect[3]);
     gl.uniform1f(this.u("uLamp"), f.lamp);
     gl.uniform1f(this.u("uBob"), f.bob);
-    gl.uniform1f(this.u("uOpen"), f.open);
+    gl.uniform4f(this.u("uSheet"), this.sheet[0], this.sheet[1], this.sheet[2], this.sheet[3]);
+    gl.uniform4f(this.u("uDot"), dot.x, dot.y, dot.r, f.lit);
+    gl.uniform1f(this.u("uNear"), 1 - ramp(view[2] / cam.h, 0.06, 0.4));
+    gl.uniform1f(this.u("uRush"), rush);
     gl.uniform1f(this.u("uMA"), ALI);
     gl.uniform1f(this.u("uMG"), GLASS);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

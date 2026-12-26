@@ -47,7 +47,9 @@ export class Clip {
   wake() { void this.el.play().then(() => { if (!this.want) this.el.pause(); }).catch(() => {}); }
 }
 
-export type Tick = { t: number; rate: number; now: number; dt: number; lean: [number, number]; beat: number };
+/** The hole the reel is seen through: where its middle is, from -1 to 1, and how wide, in screen heights. */
+export type Door = { at: [number, number]; r: number };
+export type Tick = { t: number; rate: number; now: number; dt: number; lean: [number, number]; beat: number; door?: Door };
 
 export class Reel {
   private renderer: WebGLRenderer;
@@ -232,7 +234,7 @@ export class Reel {
     return p;
   }
 
-  private aim(cam: PerspectiveCamera, p: Pose) {
+  private aim(cam: PerspectiveCamera, p: Pose, door?: Door) {
     cam.aspect = this.w / this.h;
     cam.fov = (Math.atan(p.half) * 360) / Math.PI;
     cam.near = p.near;
@@ -240,14 +242,14 @@ export class Reel {
     cam.position.y = Math.max(cam.position.y, 0.1);
     cam.quaternion.copy(p.turn);
     cam.updateProjectionMatrix();
-    cam.projectionMatrix.elements[8] = -p.sx;
-    cam.projectionMatrix.elements[9] = -p.sy;
+    cam.projectionMatrix.elements[8] = -p.sx - (door?.at[0] ?? 0);
+    cam.projectionMatrix.elements[9] = -p.sy - (door?.at[1] ?? 0);
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     cam.updateMatrixWorld();
   }
 
   /** Draws one frame of the reel. Everything but the rain and the footage depends on `t` alone. */
-  render({ t, rate, now, dt, lean, beat: thump }: Tick) {
+  render({ t, rate, now, dt, lean, beat: thump, door }: Tick) {
     if (!this.ready || this.dead) return;
     const n = chapterAt(t), scene = this.scenes[n]!;
     const held = rate > 0.02 ? scene.held?.(t) : undefined;
@@ -269,11 +271,11 @@ export class Reel {
     fx.raysAt.set(0, 2, 0);
     scene.at(t, fx, now, tall);
 
-    this.aim(this.camera, this.pose(t, lean));
+    this.aim(this.camera, this.pose(t, lean), door);
     /* Blur needs to know where the camera just was. Right after a change of place that was somewhere else, so it looks ahead instead. */
     const open = held ? 0 : SHUTTER * Math.min(rate, 5), here = this.cuts[this.cutAt(t)];
     const other = t - open < here.from && here.shot.join?.how !== "move" ? t + open : t - open;
-    this.aim(this.eye, this.pose(other, lean));
+    this.aim(this.eye, this.pose(other, lean), door);
     this.before.copy(this.eye.projectionMatrix).multiply(this.eye.matrixWorldInverse);
 
     const uses = (name: string) => scene.group.userData[name] as boolean | undefined;
@@ -304,7 +306,15 @@ export class Reel {
     this.rain.mesh.visible = false;
     this.river.reflect(this.renderer, this.world, this.camera);
     this.rain.mesh.visible = true;
-    this.post.render(this.world, this.camera, this.before, fx, now);
+    this.post.render(this.world, this.camera, this.before, fx, now, door && this.hole(door));
+  }
+
+  /** The part of the picture that shows through the hole, in pixels from the bottom left, with room for its blur. */
+  private hole({ at, r }: Door): [number, number, number, number] | undefined {
+    const W = Math.round(this.w * this.scale), H = Math.round(this.h * this.scale), reach = (r * 1.12 + 0.03) * H;
+    const x = (at[0] * 0.5 + 0.5) * W, y = (at[1] * 0.5 + 0.5) * H;
+    const x0 = Math.max(0, Math.floor(x - reach)), y0 = Math.max(0, Math.floor(y - reach)), x1 = Math.min(W, Math.ceil(x + reach)), y1 = Math.min(H, Math.ceil(y + reach));
+    return x1 - x0 < 2 || y1 - y0 < 2 || (x1 - x0 >= W && y1 - y0 >= H) ? undefined : [x0, y0, x1 - x0, y1 - y0];
   }
 
   dispose() {

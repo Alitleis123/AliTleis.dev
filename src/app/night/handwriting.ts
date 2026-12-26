@@ -40,7 +40,8 @@ const HI: Stroke[] = [
 
 /** Where water collects and runs: which word, where on the sheet, how far. */
 type Run = { word: number; x: number; y: number; len: number; at: number };
-type Text = { words: Stroke[][]; gap: number; runs: Run[] };
+/** `dotted` words start with the dot of their last letter already there, because the camera has just come out of it. */
+type Text = { words: Stroke[][]; gap: number; runs: Run[]; dotted?: boolean };
 
 const NAME: Text = {
   words: [ALI, TLEIS],
@@ -55,6 +56,7 @@ const NAME: Text = {
 };
 const HELLO: Text = {
   words: [SAY, HI],
+  dotted: true,
   gap: 200,
   runs: [
     { word: 0, x: 27, y: 102, len: 60, at: 0.3 },
@@ -80,35 +82,50 @@ function smooth(stroke: Stroke) {
   return out;
 }
 
-const SPEED = 330;
-const LIFT = 0.075;
+const SPEED = 660;
+const LIFT = 0.0375;
 const planned = (text: Text) => {
   let at = 0;
   const strokes = text.words.flatMap((word, w) => {
-    if (w) at += 0.16;
+    if (w) at += 0.08;
     return word.map((stroke) => {
       const points = smooth(stroke);
       const from = at;
-      at += Math.max(0.07, (points.length * 1.5) / SPEED) + LIFT;
+      at += Math.max(0.035, (points.length * 1.5) / SPEED) + LIFT;
       return { word: w, points, from, to: at - LIFT };
     });
   });
-  return { ...text, strokes, time: strokes[strokes.length - 1].to };
+  if (text.dotted) { const dot = strokes[strokes.length - 1]; dot.from = dot.to = -1; }
+  return { ...text, strokes, time: Math.max(...strokes.map((s) => s.to)) };
 };
 export const WRITING = { name: planned(NAME), hello: planned(HELLO) };
 export type Writing = keyof typeof WRITING;
 
-/** Draws the words as far as they have got after `t` seconds. Red is the finger, green the hand. */
-export function write(ctx: CanvasRenderingContext2D, what: Writing, t: number, at: { x: number; y: number; size: number; stacked: boolean }) {
-  const { x, y, size, stacked } = at;
-  const { strokes, runs, gap, time } = WRITING[what];
+type Place = { x: number; y: number; size: number; stacked: boolean };
+const origins = (what: Writing, { x, y, size, stacked }: Place) => (word: number) => {
   const k = size / 100;
-  const origin = (word: number) => (word === 0 ? [x, y] : stacked ? [x + 8 * k, y + 134 * k] : [x + gap * k, y]);
+  return word === 0 ? [x, y] : stacked ? [x + 8 * k, y + 134 * k] : [x + WRITING[what].gap * k, y];
+};
+/** The dot on the last i, which is the way in and out of the reel. */
+export function dotOf(what: Writing, at: Place) {
+  const { strokes } = WRITING[what], word = what === "name" ? 0 : 1;
+  const [px, py] = strokes.findLast((s) => s.word === word && s.points.length < 6)!.points[1];
+  const [ox, oy] = origins(what, at)(word);
+  return { x: ox + (px * at.size) / 100, y: oy + (py * at.size) / 100, r: at.size * 0.05 };
+}
+
+/** Draws the words as far as they have got after `t` seconds. Red is the finger, green the hand. `lens` is the part of the glass to draw, as its middle and how far in. */
+export function write(ctx: CanvasRenderingContext2D, what: Writing, t: number, at: Place, lens: { x: number; y: number; z: number }) {
+  const { size, stacked } = at;
+  const { strokes, runs, time } = WRITING[what];
+  const k = size / 100, origin = origins(what, at);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.setTransform(lens.z, 0, 0, lens.z, ctx.canvas.width / 2 - lens.x * lens.z, ctx.canvas.height / 2 - lens.y * lens.z);
   ctx.lineCap = ctx.lineJoin = "round";
   /* The heel of a hand, dragged under the name so the skyline shows. */
-  const palm = Math.min(1, (t - time - 0.25) / 0.5);
+  const palm = Math.min(1, (t - time - 0.12) / 0.25);
   if (palm > 0 && !stacked) {
     const { width: w, height: h } = ctx.canvas;
     const go = 1 - Math.pow(1 - palm, 3);

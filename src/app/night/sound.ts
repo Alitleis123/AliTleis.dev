@@ -34,18 +34,21 @@ function build(): Kit {
   return { ctx, analyser, music, rain, song };
 }
 
-/** The reel's song, and rain made from noise. The song only runs while the reel does. */
+/**
+ * The reel's song, and rain made from noise. The song only runs while the reel does.
+ * The few sound effects are mixed into the file by scripts/mix-reel-sound.py.
+ */
 export function useSound() {
   const kit = useRef<Kit | null>(null);
   const [on, setOn] = useState(true);
-  const loud = useRef(true);
+  const loud = useRef(true), room = useRef(true);
 
   const level = useCallback(() => {
     const k = kit.current;
     if (!k) return;
     const live = loud.current && !k.song.paused;
     k.music.gain.setTargetAtTime(live ? 0.75 : 0, k.ctx.currentTime, 0.05);
-    k.rain.gain.setTargetAtTime(live ? 0.12 : 0, k.ctx.currentTime, 0.3);
+    k.rain.gain.setTargetAtTime(live ? (room.current ? 0.3 : 0.1) : 0, k.ctx.currentTime, 0.3);
   }, []);
   /** Needs a click the first time, like all sound on the web. */
   const play = useCallback((at: number) => {
@@ -57,6 +60,9 @@ export function useSound() {
   const pause = useCallback(() => { kit.current?.song.pause(); level(); }, [level]);
   const toggle = useCallback(() => { loud.current = !loud.current; setOn(loud.current); level(); }, [level]);
 
+  /** The rain is louder by the window than out over the river. */
+  const indoors = useCallback((yes: boolean) => { if (room.current !== yes) { room.current = yes; level(); } }, [level]);
+
   useEffect(() => () => { kit.current?.song.pause(); void kit.current?.ctx.close(); kit.current = null; }, []);
-  return useMemo(() => ({ on, play, pause, toggle, kit }), [on, play, pause, toggle]);
+  return useMemo(() => ({ on, play, pause, toggle, indoors, kit }), [on, play, pause, toggle, indoors]);
 }

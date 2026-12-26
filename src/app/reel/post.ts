@@ -113,9 +113,11 @@ export class Post {
     this.renderer.render(this.flat, this.eye);
   }
 
-  /** `before` is where the camera was a shutter's length ago. */
-  render(scene: World, camera: PerspectiveCamera, before: Matrix4, fx: Fx, now: number) {
+  /** `before` is where the camera was a shutter's length ago. `only` is the part of the screen that will be seen, when it is not all of it. */
+  render(scene: World, camera: PerspectiveCamera, before: Matrix4, fx: Fx, now: number, only?: [number, number, number, number]) {
     const r = this.renderer;
+    this.rt.scissorTest = !!only;
+    if (only) this.rt.scissor.set(...only);
     r.setRenderTarget(this.rt);
     r.clear();
     r.render(scene, camera);
@@ -141,7 +143,10 @@ export class Post {
     (u.uRayAt.value as Vector2).set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5);
     u.uZoom.value = fx.zoom; u.uSplit.value = fx.split; u.uRays.value = at.z < 1 ? fx.rays : 0; u.uBloom.value = fx.bloom;
     u.uFlash.value = fx.flash; u.uDark.value = fx.dark; u.uT.value = now % 60;
+    r.setScissorTest(!!only);
+    if (only) r.setScissor(...only);
     this.pass(this.last, null);
+    r.setScissorTest(false);
   }
 
   dispose() {

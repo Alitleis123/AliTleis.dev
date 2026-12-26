@@ -9,10 +9,10 @@ import { RESUME_HREF, socials, withBasePath } from "../data";
 import { captions, EDIT_EVENT } from "../reel/captions";
 import { CHAPTERS, END, START, kickAt } from "../reel/cuts";
 import type { Reel } from "../reel/engine";
-import { comeIn, goOut, over, wiped } from "../reel/door";
-import { Night, glassSpan, ramp, windowView } from "./engine";
+import { HELLO, dive, inside, lit, outside } from "../reel/door";
+import { Night, approach, glassSpan, ramp, windowView, type Dot } from "./engine";
 import FullEdit from "./FullEdit";
-import { WRITING, write, type Writing } from "./handwriting";
+import { WRITING, dotOf, write, type Writing } from "./handwriting";
 import styles from "./night.module.css";
 import { useSound } from "./sound";
 
@@ -49,7 +49,7 @@ export default function NightPage() {
   const [loaded, setLoaded] = useState(0);
   const [waiting, setWaiting] = useState(false);
   const [full, setFull] = useState(false);
-  const { on: loud, play: startSong, pause: stopSong, toggle: toggleSound, kit } = useSound();
+  const { on: loud, play: startSong, pause: stopSong, toggle: toggleSound, indoors, kit } = useSound();
   const go = useRef<{ to: (t: number) => void; run: (on: boolean) => void; want: () => void }>({ to: () => {}, run: () => {}, want: () => {} });
 
 
@@ -86,14 +86,16 @@ export default function NightPage() {
     const lean: [number, number] = [0, 0], mouse: [number, number] = [0, 0];
     let lamp = 0, beat = 0, bob = 0, average = 0.2;
     let bins: Uint8Array<ArrayBuffer> | null = null;
-    let slow = 0, frames = 0, faint = -1;
+    let slow = 0, frames = 0;
 
     /* The fog has its own sheet to wipe and the words have another. */
     const wipe = document.createElement("canvas").getContext("2d")!;
     const name = document.createElement("canvas").getContext("2d")!;
     let nameAt = { x: 0, y: 0, size: 1, stacked: false };
-    let wet = 0, faded = 0, dirty = true, drew = -1, seen = 0;
-    let what: Writing = "name";
+    let wet = 0, faded = 0, dirty = true, drew = -1, seen = 0, near = false;
+    let what: Writing = "name", rest = 0;
+    let rect = [0, 0, 1, 1];
+    const dots: Record<Writing, Dot> = { name: { x: 0, y: 0, r: 1 }, hello: { x: 0, y: 0, r: 1 } };
 
     /** Scroll position to seconds in the song, and back. The page is one long timeline. */
     const timeAt = (y: number) => {
@@ -141,7 +143,12 @@ export default function NightPage() {
       const size = stacked ? Math.min((0.56 * cw) / 2.1, 0.096 * ch) : Math.min(0.205 * ch, (px(to) - px(from)) / 3.82);
       nameAt = { x: px(stacked ? 0.1 : from), y: py(stacked ? 0.125 : 0.17), size, stacked };
       clean();
-      night?.setRect([v.x - w / 2, v.y - h / 2, w, h]);
+      rect = [v.x - w / 2, v.y - h / 2, w, h];
+      for (const k of ["name", "hello"] as const) {
+        const d = dotOf(k, nameAt);
+        dots[k] = { x: rect[0] + (d.x / cw) * w, y: rect[1] + (d.y / ch) * h, r: (d.r / ch) * h };
+      }
+      night?.setRect(rect);
       fit();
     };
 
@@ -173,7 +180,8 @@ export default function NightPage() {
           if (gone) return;
           const next = new Reel(film, withBasePath(""), Math.min(vw, vh) < 700);
           reel = next;
-          holder.append(film);
+          film.style.visibility = "hidden";
+          holder.prepend(film);
           fit();
           const tell = setInterval(() => setLoaded(next.progress), 120);
           await next.load().finally(() => clearInterval(tell));
@@ -251,12 +259,16 @@ export default function NightPage() {
         shown = place;
         page.dataset.place = place;
         if (place !== "reel") {
-          what = place === "top" ? "name" : "hello";
           seen = now;
+          /* The finger waits for the camera to back out of the dot, unless it is already out. */
+          rest = clock > END + 1.5 ? 0.3 : HELLO;
           clean();
           if (place === "top" && born && now - born > 1500) seen = now - 60000;
         }
       }
+      const word: Writing = clock < END / 2 ? "name" : "hello";
+      /* Coming back up, the name is already there. */
+      if (word !== what) { what = word; seen = word === "hello" ? now : now - 60000; clean(); }
       for (const p of parts) {
         const on = clock >= Number(p.dataset.from) && clock < Number(p.dataset.to);
         if (on !== (p.dataset.on === "1")) p.dataset.on = on ? "1" : "0";
@@ -290,27 +302,27 @@ export default function NightPage() {
         if (!net?.saveData || place === "reel") fetchReel();
       }
 
-      /* The two pictures overlap for a moment on the way out of the window and on the way back in. */
-      const shows = !reel?.ready ? 0 : still ? (place === "reel" ? 1 : 0) : over(clock);
-      const inReel = shows > 0.5;
-      if (shows > 0) reel!.render({ t: clock, rate: still ? 0 : rate, now: now / 1000, dt, lean, beat });
-      if (shows !== faint) { faint = shows; film.style.opacity = String(shows); }
-      if (night && shows < 1 && (place !== "reel" || shows > 0)) {
+      /* Near either end the reel is behind the window, and shows through the dot on the i. */
+      const shows = !!reel?.ready && (still ? place === "reel" : outside(clock)), pane = still ? place !== "reel" : inside(clock);
+      const far = still ? 0 : dive(clock), dot = dots[what];
+      const rush = running || rate > 0.1 ? Math.min(0.12, Math.abs(far - dive(clock - 1 / 60)) * 1.8) : 0;
+      const way = approach(far, vw / vh, dot, still ? 0 : rush);
+      if (shows) reel!.render({ t: clock, rate: still ? 0 : rate, now: now / 1000, dt, lean, beat, door: pane ? { at: way.at, r: way.r } : undefined });
+      film.style.visibility = shows ? "" : "hidden";
+      glass.style.visibility = pane || !shows ? "" : "hidden";
+      if (night && pane) {
         const age = born ? (now - Math.max(born, what === "name" ? born : seen)) / 1000 : 0;
         const flick = still || what === "hello" ? 1 : age < 0.25 ? 0 : age < 0.33 ? 0.8 : age < 0.46 ? 0.1 : age < 0.53 ? 0.6 : age < 0.7 ? 0.22 : 1;
         lamp += (flick - lamp) * (flick < 1 ? 0.6 : 0.14);
         if (night.ready()) {
-          const since = what === "name" ? (now - Math.max(born, seen > born ? seen : born)) / 1000 - 0.75 : (now - seen) / 1000 - 2.3;
-          const t = still ? 99 : since;
-          const until = WRITING[what].time + 10;
-          if (drew < until && t > drew && t > 0) {
+          const t = still ? 99 : Math.max(0, what === "name" ? (now - Math.max(born, seen)) / 1000 - 0.36 : place === "contact" ? (now - seen) / 1000 - rest : 0);
+          const until = WRITING[what].time + 10, close = far > 0;
+          if ((drew < until && t > drew) || close !== near || close) {
             drew = Math.min(t, until);
-            write(name, what, drew, nameAt);
-            night.draw2d("name", name.canvas);
-          } else if (drew < 0 && dirty) {
-            name.fillStyle = "#000";
-            name.fillRect(0, 0, name.canvas.width, name.canvas.height);
-            night.draw2d("name", name.canvas);
+            near = close;
+            const { width: cw, height: ch } = name.canvas, [x, y, vis] = way.view, z = windowView(vw / vh).h / vis;
+            write(name, what, drew, nameAt, { x: ((x - rect[0]) / rect[2]) * cw, y: ((y - rect[1]) / rect[3]) * ch, z });
+            night.draw2d("name", name.canvas, [x - rect[2] / 2 / z, y - rect[3] / 2 / z, rect[2] / z, rect[3] / z]);
           }
           if (now - faded > 160) {
             faded = now;
@@ -323,16 +335,18 @@ export default function NightPage() {
           }
           if (dirty) { night.draw2d("wipe", wipe.canvas); dirty = false; }
         }
-        const dive = still ? 0 : clock < END - 1 ? goOut(clock) : comeIn(clock);
-        night.render({ time: still ? 4 : now / 1000, calm: still ? 0 : 1, pointer: lean, beat, bob, lamp, dive, open: still ? 0 : wiped(clock) });
+        night.render({ time: still ? 4 : now / 1000, calm: still ? 0 : 1, pointer: lean, beat, bob, lamp, way, lit: shows ? lit(clock) : 0 });
       }
-      page.dataset.film = shows > 0 ? "1" : "0";
+      indoors(clock < START - 0.15 || clock > END + 0.2);
+      page.dataset.film = shows ? "1" : "0";
 
       /* Fewer pixels when frames run late. */
       frames++;
       if (frames > 30 && past < 0.2) slow += past > 0.024 ? 1 : -0.35;
       slow = Math.max(0, slow);
-      const drawing = inReel ? reel : night;
+      /* Both pictures are being drawn while the dot is open, which says nothing about either one alone. */
+      if (shows && pane) slow = 0;
+      const drawing = shows && !pane ? reel : night;
       if (slow > 16 && drawing && now - late > 600 && drawing.scale > 0.45) {
         drawing.scale *= 0.84;
         slow = 0;
@@ -419,7 +433,7 @@ export default function NightPage() {
       film.remove();
       for (const k of ["live", "gl", "ready", "reel", "film", "place"]) delete page.dataset[k];
     };
-  }, [kit, startSong, stopSong]);
+  }, [kit, indoors, startSong, stopSong]);
 
   const press = () => {
     if (playing) return go.current.run(false);
@@ -442,7 +456,7 @@ export default function NightPage() {
   const busy = waiting ? `Loading ${Math.max(1, Math.round(loaded * 100))}%` : "Play the reel";
 
   return (
-    <div ref={root} className={styles.night} data-night>
+    <div ref={root} className={styles.night} data-night data-playing={playing ? "1" : "0"}>
       <a className={styles.skip} href={withBasePath("/galaxy/")}>Skip to the recruiter view</a>
       <div ref={stage} className={styles.stage} aria-hidden />
       <div className={styles.shade} aria-hidden />
@@ -484,7 +498,8 @@ export default function NightPage() {
                 <div className={styles.words}>
                   <h2>{c.title}</h2>
                   <div>
-                    <p>{c.body}</p>
+                    <p className={styles.quick} aria-hidden>{c.short}</p>
+                    <p className={styles.whole}>{c.body}</p>
                     {c.links && <div className={styles.links}>{c.links}</div>}
                   </div>
                 </div>
@@ -496,7 +511,7 @@ export default function NightPage() {
         <section id="contact" style={{ "--len": TALL.contact } as React.CSSProperties}>
           <div className={styles.pin}>
             <img className={styles.still} src={pic("hero")} alt="" loading="lazy" />
-            <div className={`${styles.intro} ${styles.end}`} data-part="contact" data-from={END + 1.4} data-to={999} data-on="0">
+            <div className={`${styles.intro} ${styles.end}`} data-part="contact" data-from={END + 1.9} data-to={999} data-on="0">
               <h2>Say hi</h2>
               <a className={styles.mail} href={`mailto:${socials.email}`}>{socials.email}</a>
               <div className={styles.links}>

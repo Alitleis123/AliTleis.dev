@@ -1,13 +1,12 @@
 import { Color, Group, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Vector2 } from "three";
 import { beat } from "../cuts";
-import { back, clamp, facing, fit, hit, into, mix, orbit, out, ramp, rise, smooth, type Kit, type Scene } from "../kit";
+import { back, facing, fit, hit, into, mix, orbit, ramp, rise, sign, smooth, type Kit, type Scene } from "../kit";
 import { haze } from "../world";
 import { CLIP, STEP, cellOf, clipUniforms, runClip } from "./gallop";
 
 const W = 5.2, H = W * (9 / 16), MID = 2.72;
-/** The strip of drawings, three from the show with two gaps between, and one more pair to run past. */
-const CARD = 3.1, PITCH = 3.45, SLOTS = 7, MINE = 2;
-const place = (i: number) => (i - MINE) * PITCH;
+/** Two drawings from the show, a sixth of a stride apart, and the empty frame between them. */
+const CARD = 3.7, PITCH = 4;
 /** The lens every chapter uses where one hands its picture to the next. */
 export const FIT = 0.36;
 
@@ -16,7 +15,7 @@ const PLAIN = "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatr
 /** One drawing. `uP` runs from an empty frame, through pencil lines, to the finished picture. */
 const cel = (kit: Kit, i: number) => new Mesh(new PlaneGeometry(CARD, CARD * (9 / 16)), new ShaderMaterial({
   transparent: true, side: 2,
-  uniforms: { uTex: { value: kit.textures.gallop }, uAt: { value: new Vector2(...cellOf((20 + i * 2) % 24)) }, uP: { value: 0 }, uC: { value: new Color("#ffb04a") }, uNew: { value: i % 2 } },
+  uniforms: { uTex: { value: kit.textures.gallop }, uAt: { value: new Vector2(...cellOf(i * 2)) }, uP: { value: 0 }, uC: { value: new Color("#ffb04a") }, uNew: { value: i % 2 } },
   vertexShader: PLAIN,
   fragmentShader: /* glsl */ `
     uniform sampler2D uTex; uniform vec2 uAt; uniform float uP, uNew; uniform vec3 uC; varying vec2 v;
@@ -56,25 +55,23 @@ export function upflow(kit: Kit): Scene {
         gl_FragColor = vec4(c, 1.);
       }`,
   }));
-  const cels = Array.from({ length: SLOTS }, (_, i) => { const m = cel(kit, i); m.renderOrder = i === MINE ? 2 : 1; group.add(m); return m; });
+  const cels = Array.from({ length: 3 }, (_, i) => { const m = cel(kit, i); m.renderOrder = i ? 1 : 2; group.add(m); return m; });
   const choppy = kit.letters("Choppy", 1), smoothly = kit.letters("Smooth", 1), sharp = kit.letters("4K", 1);
-  const three = ["Fills", "every", "gap"].map((w) => kit.letters(w, 1));
+  const fills = sign(kit, ["Fills the gap"]);
   const at = new Object3D(), glow = haze("#ff9a3a", 15);
   glow.position.set(0, 2.4, -7);
-  group.add(flat, choppy, smoothly, sharp, ...three, glow);
+  group.add(flat, choppy, smoothly, sharp, fills, glow);
 
   /** The same slow walk past the clip, once in steps and once smooth. */
   const walk = (u: number, tall: boolean) => ({ pos: orbit([0, 0, 0], mix(-24, 20, u), mix(8.6, 8, u), mix(0.75, 1.3, u)), look: [0, tall ? 2.1 : 2.3, 0] as [number, number, number], fov: tall ? 38 : 35, roll: mix(-0.05, 0.03, u) });
-  /** Along the strip, stopping at each gap on a beat. */
-  const along = (t: number) => { const k = (t - beat(26)) / (beat(27) - beat(26)), n = Math.floor(clamp(k + 0.32, 0, 2.999)); return place(1) + PITCH * 2 * clamp(n - 1 + smooth(clamp((k + 0.32 - n) / 0.5)), 0, 2) + clamp(k + 0.6, 0, 3) * 0.16; };
 
   return {
     group,
     held: (t) => (t >= beat(21) && t < beat(25) ? { from: beat(21), step: (beat(1) - beat(0)) * STEP } : undefined),
-    jolts: [[26, 0.5], [27, 0.5], [28, 0.5], [29, 1.3]],
+    jolts: [[27.5, 0.6], [29, 1.3]],
     shots: [
       { k: 21, join: { how: "seam", pre: 0.5, post: 1, roll: -2, zoom: 1.1 }, view: (u, s, tall) => walk(u, tall) },
-      { k: 25, join: { how: "move", pre: 0.1, post: 0.9 }, view: (u, s, tall) => { const x = along(beat(25) + s); return { pos: [x + 0.7, 1.75, tall ? 6.6 : 6.9], look: [x + 0.12, 1.98, 0], fov: tall ? 40 : 38, roll: 0.02 }; } },
+      { k: 25, join: { how: "move", pre: 0.1, post: 0.9 }, view: (u, s, tall) => ({ pos: [0.25 - u * 0.5, tall ? 2.6 : 1.75, (tall ? 9.6 : 10) - u * 0.35], look: [0, tall ? 3.3 : 2.05, 0], fov: tall ? 38 : 36, roll: 0 }) },
       { k: 29, join: { how: "move", pre: 0.45, post: 0.5, arc: [0, 0.2, 2] }, view: (u, s, tall) => walk(mix(0.08, 0.92, u), tall) },
       /* In on the clip until it is all there is. The next chapter starts on the same picture. */
       { k: 31, join: { how: "move", pre: 0.4, post: 0.6 }, view: (u, s, tall, va) => ({ ...facing(at, W, tall ? 99 : H, FIT, va, tall ? 1.04 : 1.22, [0, tall ? -0.9 : -0.16]), fov: 0, half: FIT, shift: [0, 0] }) },
@@ -89,10 +86,11 @@ export function upflow(kit: Kit): Scene {
       flat.position.set(0, MID, 0);
       flat.visible = t < beat(25) || t >= beat(29);
       cels.forEach((m, i) => {
-        const u = m.material.uniforms, drawn = i % 2, k = 26 + (i - 1) / 2;
-        m.visible = !flat.visible && (i === MINE || apart > 0.02);
-        u.uP.value = drawn ? out(ramp(t, beat(k - 0.12), beat(k + 0.72)), 1.4) : 1;
-        m.position.set(place(i) * apart, mix(MID, 2.12, apart) + (drawn ? hit(t, k, 7) * 0.1 : 0), (i === MINE ? 0 : -0.05) + Math.abs(i - MINE) * -0.01);
+        const u = m.material.uniforms, drawn = i === 1;
+        m.visible = !flat.visible && (i === 0 || apart > 0.02);
+        u.uP.value = drawn ? ramp(t, beat(26.2), beat(27.5)) : 1;
+        /* Side by side, or one above the other on a phone. */
+        m.position.set(tall ? 0 : (i - 1) * PITCH * apart, mix(MID, tall ? 4.6 + (1 - i) * 2.24 : 2.3, apart) + (drawn ? hit(t, 27.5, 7) * 0.12 : 0), i * -0.03 + (drawn ? 0.02 : 0));
         m.scale.setScalar(mix(W / CARD, 1, apart));
       });
       const u = flat.material.uniforms;
@@ -104,18 +102,15 @@ export function upflow(kit: Kit): Scene {
       smoothly.position.set(0, 0.05, 1.3);
       rise(choppy, t - beat(21.75), beat(24.6) - beat(21.75));
       rise(smoothly, t - beat(29.1), beat(30.45) - beat(29.1), 0.035);
-      three.forEach((w, i) => {
-        fit(w, [2.2, 2.4, 1.75][i]);
-        w.position.set(place(1 + i * 2), 0.05, 0.9);
-        rise(w, t - beat(25.8 + i), beat(28.45) - beat(25.8 + i), 0.03);
-      });
+      fills.stand([0, 0, 1.3], [tall ? 3.7 : 6], tall);
+      fills.show(t - beat(26), beat(28.45) - beat(26));
       /* Stands up as the line goes by. */
       const up = back(ramp(t, beat(31.5), beat(32.05)), 1.6) * (1 - ramp(t, beat(32.35), beat(32.6)));
       fit(sharp, 1.5);
       sharp.visible = up > 0.01;
       sharp.position.set(-1.7, 1.46, 0.35);
       sharp.rotation.x = (up - 1) * 1.5;
-      fx.flash = hit(t, 21, 16) * 0.25 + hit(t, 29, 14) * 0.4 + (hit(t, 26, 14) + hit(t, 27, 14) + hit(t, 28, 14)) * 0.12;
+      fx.flash = hit(t, 21, 16) * 0.25 + hit(t, 29, 14) * 0.4 + hit(t, 27.5, 12) * 0.16;
       fx.split = hit(t, 25, 5) * 0.5 + hit(t, 29, 5) * 1.2;
       fx.zoom = hit(t, 29, 8) * 0.16;
       fx.sky = 0.72;
@@ -123,7 +118,7 @@ export function upflow(kit: Kit): Scene {
       fx.turn = t * 0.25;
       fx.rays = hit(t, 29.2, 1.8) * 0.4;
       fx.raysAt.set(0, 1, 2);
-      fx.rings.push({ x: 0, z: 2, age: t - beat(21.75), power: 0.8 }, { x: place(3), z: 1.5, age: t - beat(27), power: 0.7 }, { x: 0, z: 2, age: t - beat(29), power: 1.4 });
+      fx.rings.push({ x: 0, z: 2, age: t - beat(21.75), power: 0.8 }, { x: 0, z: 1.5, age: t - beat(27.5), power: 0.9 }, { x: 0, z: 2, age: t - beat(29), power: 1.4 });
       glow.material.uniforms.uP.value = 0.1;
     },
   };

@@ -109,7 +109,7 @@ export function approve(kit: Kit): Scene {
 
   return {
     group,
-    jolts: [[58, 0.5], [58.5, 0.5], [61, 0.9], [65, 3]],
+    jolts: [[58, 0.5], [58.5, 0.5], [61, 0.9], [65, 2]],
     shots: [
       { k: 57, view: (u, s, tall, va) => {
         const f = facing(start, 5.3, 9, FIT, va, 1), r = smooth(ramp(u, 0.02, 0.42)), g = speed(u, 0.5);
@@ -176,10 +176,10 @@ export function approve(kit: Kit): Scene {
       fx.env = mix(1.1, 0.75, still);
       fx.sky = mix(0.72, 0.4, still);
       fx.bloom = 0.36;
-      fx.flash = hit(t, 61, 12) * 0.2 + hit(t, 65, 13) * 0.95;
-      fx.split = hit(t, 58, 8) * 0.4 + hit(t, 61, 5) * 0.9 + hit(t, 65, 4) * 1.8;
-      fx.zoom = hit(t, 65, 6) * 0.3;
-      fx.rays = hit(t, 65, 1.5) * 0.8;
+      fx.flash = hit(t, 61, 12) * 0.2 + hit(t, 65, 15) * 0.42;
+      fx.split = hit(t, 58, 8) * 0.4 + hit(t, 61, 5) * 0.9 + hit(t, 65, 6) * 1.1;
+      fx.zoom = hit(t, 65, 9) * 0.14;
+      fx.rays = hit(t, 65, 2.4) * 0.45;
       fx.raysAt.set(tall ? 0 : 1.95, 1, 1.5);
       fx.turn = 0.2 + (t - beat(57)) * 0.13;
       fx.dark = into(ramp(t, beat(68.6), beat(69)), 2) * 0.75;

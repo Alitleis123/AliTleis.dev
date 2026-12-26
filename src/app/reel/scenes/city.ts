@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry } from "three";
 import { beat } from "../cuts";
-import { hit, into, lerp3, mix, out, ramp, rise, smooth, type Kit, type Scene } from "../kit";
+import { hit, into, lerp3, mix, out, ramp, sign, smooth, type Kit, type Scene } from "../kit";
 import { haze } from "../world";
 
 /** One window for each engineer. */
@@ -160,7 +160,7 @@ export function city(kit: Kit): Scene {
   }
   bulbs.frustumCulled = stems.frustumCulled = false;
   group.add(bulbs, stems);
-  const count = kit.letters("4,500+", 2.9);
+  const count = sign(kit, ["AI search for", "4,500+ engineers"], ["AI search for", "4,500+", "engineers"]);
   const glow = haze("#ff8f2c", 46);
   glow.position.set(0, 3, -27);
   group.add(towers, windows, count, glow);
@@ -183,9 +183,8 @@ export function city(kit: Kit): Scene {
       }
       bulbs.instanceColor!.needsUpdate = true;
       time.uSky.value = 0.5 + lit * 0.9;
-      count.scale.setScalar(tall ? 3.5 : 2.6);
-      count.position.set(tall ? 0 : -0.4, 0.05, tall ? 7.5 : 5.6);
-      rise(count, t - beat(74.6), 1e9, 0.06);
+      count.stand([tall ? 0 : -0.2, 0, tall ? 10 : 7.6], tall ? [5, 5.4, 6.2] : [3.5, 7], tall);
+      count.show(t - beat(74.2), 1e9, 0.035);
       red.color.setRGB(2.5 + 2.5 * Math.sin(now * 2.2), 0.4, 0.15);
       fx.rain = 0.8;
       fx.sky = 0.16;

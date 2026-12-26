@@ -160,5 +160,31 @@ export function rise(word: Word, s: number, end = 1e9, gap = 0.045, deep = 1.35)
   });
 }
 
+/** Rows of words standing on the water as one sign, each set to its own width. Phones can have their own rows. */
+export type Sign = Group & { stand: (at: [number, number, number], widths: number[], tall: boolean) => void; show: (s: number, end?: number, gap?: number) => void };
+export function sign(kit: Kit, wide: string[], narrow = wide): Sign {
+  const group = new Group() as Sign;
+  const sets = [wide, narrow].map((rows, i) => (i && narrow === wide ? [] : rows.map((row) => { const w = kit.letters(row, 1); group.add(w); return w; })));
+  if (narrow === wide) sets[1] = sets[0];
+  let live = sets[0];
+  group.stand = ([x, y, z], widths, tall) => {
+    live = sets[tall ? 1 : 0];
+    sets.flat().forEach((w) => { if (!live.includes(w)) w.visible = false; });
+    let foot = 0.05;
+    for (let i = live.length - 1; i >= 0; i--) {
+      const w = live[i], k = widths[i] / w.width, hang = w.userData.hang ??= w.lift;
+      /* Only the bottom row has to keep its tails out of the water by itself. The rest get the room when they are stacked. */
+      w.lift = i === live.length - 1 ? hang : 0;
+      foot += i === live.length - 1 ? 0 : hang * k;
+      w.scale.setScalar(k);
+      w.position.set(x, y + foot, z);
+      w.userData.deep = 1.35 + foot / k;
+      foot += k * (0.8 + (i === live.length - 1 ? hang : 0));
+    }
+  };
+  group.show = (s, end = 1e9, gap = 0.03) => live.forEach((w, i) => rise(w, s - i * 0.16, end - i * 0.1, gap, w.userData.deep));
+  return group;
+}
+
 export const find = (root: Object3D | undefined, name: string) => root?.getObjectByName(name);
 export { Vector3 };

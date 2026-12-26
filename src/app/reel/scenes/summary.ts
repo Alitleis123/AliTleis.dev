@@ -1,6 +1,6 @@
 import { Color, Group, Mesh, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, Vector4 } from "three";
 import { beat } from "../cuts";
-import { back, facing, fit, hit, into, lerp3, mix, out, ramp, rise, smooth, speed, type Kit, type Scene } from "../kit";
+import { back, facing, fit, hit, into, lerp3, mix, ramp, rise, sign, smooth, speed, type Kit, type Scene } from "../kit";
 import { haze } from "../world";
 import { FIT } from "./upflow";
 
@@ -92,16 +92,27 @@ export function summary(kit: Kit): Scene {
   const top = new Object3D(), ask = new Object3D();
   ask.position.set(0, -CARD * 0.4375, 0.01);
   card.add(ask);
-  const long = kit.letters("Too long", 1), short = kit.letters("tl;dr", 1), any = kit.letters("Ask it", 1);
+  /* From the source under the answer back to the passage it came from. */
+  const thread = new Mesh(new PlaneGeometry(1, 1, 60, 1), new ShaderMaterial({
+    transparent: true, side: 2, depthTest: false, uniforms: { uA: { value: new Vector3() }, uB: { value: new Vector3() }, uE: { value: new Vector3() }, uF: { value: new Vector3() }, uP: { value: 0 }, uC: { value: new Color("#ffae3d") } },
+    vertexShader: /* glsl */ `
+      uniform vec3 uA, uB, uE, uF; varying vec2 v;
+      vec3 on(float t){ vec3 c = uA + uE, d = uB + uF; float s = 1. - t; return s*s*s*uA + 3.*s*s*t*c + 3.*s*t*t*d + t*t*t*uB; }
+      void main(){ v = uv; vec3 p = on(uv.x), w = normalize(on(min(uv.x + .01, 1.01)) - on(uv.x - .01)); p += vec3(-w.y, w.x, 0.) * (uv.y - .5) * .075; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+    fragmentShader: "uniform float uP; uniform vec3 uC; varying vec2 v; void main(){ if (v.x > uP) discard; float a = smoothstep(.5, .3, abs(v.y - .5)); gl_FragColor = vec4(uC * (1.5 + 3. * exp(-(uP - v.x) * 14.) * step(uP, .999)), a); }",
+  }));
+  thread.frustumCulled = false;
+  thread.renderOrder = 6;
+  const long = kit.letters("Too long", 1), short = kit.letters("tl;dr", 1), source = sign(kit, ["Shows its source"]);
   const glow = haze("#ffd9a0", 14);
   glow.position.set(0, 3, -5);
-  group.add(page, card, ...strips, long, short, any, glow);
+  group.add(page, card, ...strips, long, short, source, thread, glow);
   const p0 = new Vector3(), p1 = new Vector3(), q1 = new Quaternion();
   const leaves = (i: number) => beat(48.75 + i * 0.5), lands = (i: number) => beat(49.75 + i * 0.5);
 
   return {
     group,
-    jolts: [[51.5, 0.9], [55, 0.5]],
+    jolts: [[51.5, 0.9]],
     shots: [
       { k: 45, view: (u, s, tall, va) => {
         const f = facing(top, W, PAGE * H, FIT, va, 0.94), r = smooth(ramp(u, 0, 0.62));
@@ -109,9 +120,9 @@ export function summary(kit: Kit): Scene {
         return { pos, look, roll: Math.sin(r * Math.PI) * 0.08, fov: 0, half: mix(FIT, tall ? 0.62 : 0.44, r), shift: [0, 0.36 * r] };
       } },
       { k: 48.6, join: { how: "move", pre: 0.4, post: 1.1 }, view: (u, s, tall) => { const r = speed(u, 0.5); return { pos: lerp3([tall ? 0.6 : 1.2, 1.5, tall ? 9.4 : 8.6], [tall ? 1.3 : 2.6, 1.8, tall ? 8.9 : 7.7], r), look: tall ? [0, 2.6, 0] : [mix(1.9, 2.1, r), 2.25, 0], fov: tall ? 21 : 36, roll: mix(0.02, -0.01, r) }; } },
-      { k: 53, join: { how: "move", pre: 0.35, post: 0.7 }, view: (u, s, tall) => ({ pos: lerp3([tall ? 1.2 : 4.0, tall ? 2.2 : 1.7, tall ? 8 : 7.7], [tall ? 0.2 : 1.9, tall ? 2.1 : 1.7, tall ? 7.6 : 7.3], smooth(u)), look: tall ? [0, 2.3, 0] : [mix(2.25, 1.9, u), 2.0, 0], fov: tall ? 21 : 34, roll: 0 }) },
+      { k: 53, join: { how: "move", pre: 0.35, post: 0.7 }, view: (u, s, tall) => { const r = smooth(ramp(u, 0, 0.6)); return { pos: lerp3([tall ? 1.2 : 3.4, tall ? 2.2 : 1.7, tall ? 8 : 7.9], [tall ? 0.2 : 2.3, tall ? 2.1 : 1.75, tall ? 7.8 : 7.9], r), look: tall ? [0, 2.3, 0] : [mix(2.5, 2.2, r), 2.0, 0], fov: tall ? 21 : 34, roll: 0 }; } },
       /* Down to the box that says "Ask about this page". The next one says what to do. */
-      { k: 56.45, join: { how: "move", pre: 0.45, post: 0.65 }, view: (u, s, tall, va) => ({ ...facing(ask, CARD * 1.02, 9, FIT, va, 1), fov: 0, half: FIT, shift: [0, 0] }) },
+      { k: 56.6, join: { how: "move", pre: 0.35, post: 0.5 }, view: (u, s, tall, va) => ({ ...facing(ask, CARD * 1.02, 9, FIT, va, 1), fov: 0, half: FIT, shift: [0, 0] }) },
     ],
     at(t, fx, now, tall) {
       const px = tall ? 0 : 0.9, answered = t > beat(54);
@@ -124,8 +135,8 @@ export function summary(kit: Kit): Scene {
       pu.uMark.value = ramp(t, beat(46.6), beat(48.6)) * 4;
       pu.uGone.value = LINES.filter((_, i) => t > leaves(i)).length;
       /* The page comes back at the passage the answer used. */
-      const again = back(ramp(t, beat(54.75), beat(55.35)), 0.7);
-      pu.uProof.value = answered ? ramp(t, beat(55.2), beat(55.75)) : 0;
+      const again = back(ramp(t, beat(54.5), beat(55)), 0.7);
+      pu.uProof.value = answered ? ramp(t, beat(55.3), beat(55.7)) : 0;
       pu.uDim.value = answered ? 0.25 : 0;
       if (answered) (pu.uCrop.value as Vector2).set(tall ? 0.6 : 0.5, tall ? 0.735 : 0.86); else (pu.uCrop.value as Vector2).set(0, 1);
       if (answered) { pu.uMark.value = pu.uGone.value = 0; }
@@ -144,8 +155,8 @@ export function summary(kit: Kit): Scene {
       const cu = card.material.uniforms;
       cu.uShown.value = LINES.reduce((n, _, i) => n + ramp(t, lands(i) - 0.04, lands(i) + 0.35), 0);
       cu.uScroll.value = talk;
-      cu.uTalk.value = ramp(t, beat(53.3), beat(53.31)) * 0.29 + ramp(t, beat(53.7), beat(54.6)) * 0.75;
-      cu.uTap.value = t < beat(54.75) ? -1 : t - beat(54.75);
+      cu.uTalk.value = ramp(t, beat(53.3), beat(53.31)) * 0.29 + ramp(t, beat(53.5), beat(54.2)) * 0.75;
+      cu.uTap.value = t < beat(54.5) ? -1 : t - beat(54.5);
 
       strips.forEach((m, i) => {
         const [y, h] = LINES[i], [by, bh] = BULLETS[i];
@@ -166,14 +177,19 @@ export function summary(kit: Kit): Scene {
 
       fit(long, tall ? 3.2 : 4.1);
       fit(short, tall ? 2.6 : 3.3);
-      fit(any, tall ? 2.2 : 3.1);
       long.position.set(tall ? 0 : -3.3, 0.05, tall ? 2 : 0.8);
       short.position.set(tall ? 0 : 0.6, 0.05, tall ? 2 : 0.7);
-      any.position.set(tall ? 0 : 0.45, 0.05, tall ? 2 : 0.7);
+      source.stand([tall ? 0 : 1.9, 0, tall ? 2 : 1.3], [tall ? 2.7 : 5], tall);
       rise(long, t - beat(46.2), beat(48.55) - beat(46.2), 0.035);
       rise(short, t - beat(51.35), beat(52.85) - beat(51.35), 0.03);
-      rise(any, t - beat(53.15), beat(54.6) - beat(53.15), 0.03);
-      fx.flash = hit(t, 51.5, 14) * 0.25 + out(ramp(t, beat(54.75), beat(54.8))) * Math.exp(-Math.max(0, t - beat(54.75)) * 9) * 0.12;
+      source.show(t - beat(54.75), beat(56.35) - beat(54.75), 0.022);
+      thread.visible = t > beat(54.8) && t < beat(56.9);
+      (thread.material.uniforms.uA.value as Vector3).set(-0.2735 * CARD, CARD * (0.5 - (0.9105 - 0.5) * 2), 0.03).applyMatrix4(card.matrixWorld);
+      (thread.material.uniforms.uB.value as Vector3).set(tall ? -0.2 * W : W * 0.465, H / 2 - (tall ? LINES[PROOF][0] : line) * H, 0.12).applyMatrix4(page.matrixWorld);
+      (thread.material.uniforms.uE.value as Vector3).set(tall ? 0 : -1.15, tall ? -0.5 : -0.05, 0.3);
+      (thread.material.uniforms.uF.value as Vector3).set(tall ? 0 : 0.5, tall ? 0.4 : -0.15, 0.3);
+      thread.material.uniforms.uP.value = smooth(ramp(t, beat(54.85), beat(55.3)));
+      fx.flash = hit(t, 51.5, 14) * 0.25 + hit(t, 55.3, 9) * 0.1;
       fx.split = hit(t, 48.7, 6) * 0.5 + hit(t, 51.5, 5) * 0.8;
       fx.zoom = hit(t, 51.5, 7) * 0.1;
       fx.sky = 0.7;
@@ -182,7 +198,7 @@ export function summary(kit: Kit): Scene {
       fx.turn = 0.6 + (t - beat(45)) * 0.2;
       fx.rays = hit(t, 51.7, 1.8) * 0.4;
       fx.raysAt.set(0.6, 1.2, -0.4);
-      fx.rings.push({ x: 0.9, z: 0, age: t - beat(51.4), power: 1.3 }, { x: 4, z: 0.6, age: s, power: 1 }, { x: 0.6, z: 0, age: t - beat(54.9), power: 1 });
+      fx.rings.push({ x: 0.9, z: 0, age: t - beat(51.4), power: 1.3 }, { x: 4, z: 0.6, age: s, power: 1 }, { x: 0.6, z: 0, age: t - beat(54.6), power: 1 });
       glow.material.uniforms.uP.value = 0.07;
     },
   };
