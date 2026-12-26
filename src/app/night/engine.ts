@@ -1,3 +1,4 @@
+import { CLOSE, SPOT } from "../reel/door";
 import { VERT, WINDOW } from "./shaders";
 
 /** Everything the page tells the picture about one frame. */
@@ -9,8 +10,10 @@ export type Frame = {
   beat: number;
   bob: number;
   lamp: number;
-  /** How far the camera has gone into the glass, from 0 in the room to 1 through it. */
+  /** How far the camera has gone out of the window, from 0 in the room to 1 over the water. */
   dive: number;
+  /** How much of the fog a hand has cleared. */
+  open: number;
 };
 
 type Cam = { V: [number, number]; O: [number, number]; C: [number, number, number]; h: number };
@@ -52,12 +55,12 @@ export function glassSpan(va: number) {
   return [Math.max(0.055, x(0.262)), x(0.702)];
 }
 
+/** Past Ali's shoulder to a spot on the skyline. */
 function camera(dive: number, va: number): Cam {
   const v = windowView(va);
-  const e = dive * dive * (1.6 - 0.6 * dive);
-  const vis = v.h * Math.pow(0.1, e);
-  const w = (1 - vis / v.h) / 0.9;
-  return look([v.x, v.y], v.h, ALI, [mix(v.x, (0.815 - 0.5) * ASPECT, w), mix(v.y, 0.17, w)], vis);
+  const vis = v.h * Math.pow(CLOSE / v.h, dive);
+  const w = (1 - vis / v.h) / (1 - CLOSE / v.h);
+  return look([v.x, v.y], v.h, 1, [mix(v.x, SPOT[0], w), mix(v.y, SPOT[1], w)], vis);
 }
 
 export class Night {
@@ -230,6 +233,7 @@ export class Night {
     gl.uniform4f(this.u("uRect"), this.rect[0], this.rect[1], this.rect[2], this.rect[3]);
     gl.uniform1f(this.u("uLamp"), f.lamp);
     gl.uniform1f(this.u("uBob"), f.bob);
+    gl.uniform1f(this.u("uOpen"), f.open);
     gl.uniform1f(this.u("uMA"), ALI);
     gl.uniform1f(this.u("uMG"), GLASS);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -37,7 +37,7 @@ void main(){
   vec2 vel = v - (was.xy / was.w * .5 + .5);
   if (was.w <= 0.) vel = vec2(0.);
   vel += (v - .5) * uZoom + uPush;
-  float len = length(vel * uRes), cap = uRes.y * .22;
+  float len = length(vel * uRes), cap = uRes.y * .4;
   if (len > cap) vel *= cap / len;
   vec2 fringe = (v - .5) * dot(v - .5, v - .5) * .008 * (1. + uSplit * 7.) + vel * .07 * (1. + uSplit);
   vec3 c = vec3(0.);
@@ -45,11 +45,13 @@ void main(){
     c = vec3(texture(uTex, v - fringe).r, texture(uTex, v).g, texture(uTex, v + fringe).b);
   } else {
     float j = ign(gl_FragCoord.xy + fract(uT) * 97.);
-    for (int i = 0; i < 12; i++) {
-      vec2 p = v - vel * ((float(i) + j) / 12. - .5);
+    /* Long streaks need more samples to stay smooth. */
+    int n = len > uRes.y * .06 ? 22 : 11; float w = 1. / float(n);
+    for (int i = 0; i < n; i++) {
+      vec2 p = v - vel * ((float(i) + j) * w - .5);
       c += vec3(texture(uTex, p - fringe).r, texture(uTex, p).g, texture(uTex, p + fringe).b);
     }
-    c /= 12.;
+    c *= w;
   }
   vec3 glow = texture(uGlow, v).rgb;
   c += glow * uBloom;

@@ -9,6 +9,7 @@ import { RESUME_HREF, socials, withBasePath } from "../data";
 import { captions, EDIT_EVENT } from "../reel/captions";
 import { CHAPTERS, END, START, kickAt } from "../reel/cuts";
 import type { Reel } from "../reel/engine";
+import { comeIn, goOut, over, wiped } from "../reel/door";
 import { Night, glassSpan, ramp, windowView } from "./engine";
 import FullEdit from "./FullEdit";
 import { WRITING, write, type Writing } from "./handwriting";
@@ -85,7 +86,7 @@ export default function NightPage() {
     const lean: [number, number] = [0, 0], mouse: [number, number] = [0, 0];
     let lamp = 0, beat = 0, bob = 0, average = 0.2;
     let bins: Uint8Array<ArrayBuffer> | null = null;
-    let slow = 0, frames = 0;
+    let slow = 0, frames = 0, faint = -1;
 
     /* The fog has its own sheet to wipe and the words have another. */
     const wipe = document.createElement("canvas").getContext("2d")!;
@@ -289,14 +290,17 @@ export default function NightPage() {
         if (!net?.saveData || place === "reel") fetchReel();
       }
 
-      const inReel = place === "reel" && !!reel?.ready;
-      if (inReel) reel!.render({ t: clock, rate: still ? 0 : rate, now: now / 1000, dt, lean, beat });
-      else if (night && place !== "reel") {
+      /* The two pictures overlap for a moment on the way out of the window and on the way back in. */
+      const shows = !reel?.ready ? 0 : still ? (place === "reel" ? 1 : 0) : over(clock);
+      const inReel = shows > 0.5;
+      if (shows > 0) reel!.render({ t: clock, rate: still ? 0 : rate, now: now / 1000, dt, lean, beat });
+      if (shows !== faint) { faint = shows; film.style.opacity = String(shows); }
+      if (night && shows < 1 && (place !== "reel" || shows > 0)) {
         const age = born ? (now - Math.max(born, what === "name" ? born : seen)) / 1000 : 0;
         const flick = still || what === "hello" ? 1 : age < 0.25 ? 0 : age < 0.33 ? 0.8 : age < 0.46 ? 0.1 : age < 0.53 ? 0.6 : age < 0.7 ? 0.22 : 1;
         lamp += (flick - lamp) * (flick < 1 ? 0.6 : 0.14);
         if (night.ready()) {
-          const since = what === "name" ? (now - Math.max(born, seen > born ? seen : born)) / 1000 - 0.75 : (now - seen) / 1000 - 0.9;
+          const since = what === "name" ? (now - Math.max(born, seen > born ? seen : born)) / 1000 - 0.75 : (now - seen) / 1000 - 2.3;
           const t = still ? 99 : since;
           const until = WRITING[what].time + 10;
           if (drew < until && t > drew && t > 0) {
@@ -319,11 +323,10 @@ export default function NightPage() {
           }
           if (dirty) { night.draw2d("wipe", wipe.canvas); dirty = false; }
         }
-        const back = 1 - Math.pow(1 - ramp(clock, END, END + 2.6), 3);
-        const dive = still ? 0 : place === "top" ? ramp(clock, START * 0.05, START) : 1 - back;
-        night.render({ time: still ? 4 : now / 1000, calm: still ? 0 : 1, pointer: lean, beat, bob, lamp, dive });
+        const dive = still ? 0 : clock < END - 1 ? goOut(clock) : comeIn(clock);
+        night.render({ time: still ? 4 : now / 1000, calm: still ? 0 : 1, pointer: lean, beat, bob, lamp, dive, open: still ? 0 : wiped(clock) });
       }
-      page.dataset.film = inReel ? "1" : "0";
+      page.dataset.film = shows > 0 ? "1" : "0";
 
       /* Fewer pixels when frames run late. */
       frames++;

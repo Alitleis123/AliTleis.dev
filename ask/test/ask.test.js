@@ -4,7 +4,7 @@ import { beforeEach, test } from "node:test";
 process.env.KV_REST_API_URL = "https://kv.test";
 process.env.KV_REST_API_TOKEN = "test-token";
 delete process.env.VERCEL_ENV;
-const { POST } = await import("../api/ask.js");
+const { POST, OFF_TOPIC } = await import("../api/ask.js");
 
 const calls = [];
 const counters = new Map();
@@ -67,6 +67,8 @@ test("OpenAI receives the profile and follow-up, and only the answer goes back",
   assert.equal(headers.Authorization, "Bearer openai-test");
   assert.equal(body.store, false);
   assert.match(body.instructions, /Sample profile/);
+  assert.match(body.instructions, /only answer questions about Ali and about this portfolio/);
+  assert.ok(body.instructions.includes(`reply with exactly this and nothing more: "${OFF_TOPIC}"`));
   assert.deepEqual(body.input, [
     { role: "user", content: "First question" },
     { role: "assistant", content: "First reply" },

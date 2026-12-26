@@ -1,6 +1,7 @@
 import { BoxGeometry, CanvasTexture, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Color } from "three";
 import { beat } from "../cuts";
-import { hit, into, lerp3, mix, out, ramp, rise, speed, type Kit, type Scene, type Word } from "../kit";
+import { comeIn, outlook } from "../door";
+import { hit, lerp3, mix, out, ramp, rise, speed, type Kit, type Scene, type Shot, type Word } from "../kit";
 import { haze } from "../world";
 import { wall } from "./screens";
 
@@ -81,7 +82,11 @@ export function jobs(kit: Kit): Scene {
   };
   return {
     group,
-    shots: FROM.map((k, i) => ({ k, view: stand(i, i % 2 ? -1 : 1) })),
+    jolts: FROM.map((k) => [k, 0.7] as [number, number]),
+    shots: [...FROM.map((k, i): Shot => ({ k, join: i ? { how: "move" as const, pre: 0.45, post: 0.65, arc: [0, 0.2, 2.5] as [number, number, number] } : { how: "seam" as const, pre: 0.55, post: 0.7, yaw: 5 }, view: stand(i, 1) })),
+      /* Back from the water, in through the window and past his shoulder. */
+      { k: 96.2, join: { how: "move", pre: 0.6, post: 1.1 }, view: (u, s, tall, va) => outlook([3 * STEP + 0.35, 2.35, 12 + Math.max(0, s) * 11], comeIn(beat(96.2) + s), va) },
+    ],
     at(t, fx, now, tall) {
       const n = Math.max(0, FROM.findLastIndex((k) => t >= beat(k)));
       signs.forEach((words, i) => {
@@ -92,19 +97,19 @@ export function jobs(kit: Kit): Scene {
           w.size = size;
           w.scale.setScalar(size);
           w.position.set(i * STEP + (tall ? 0 : i === 3 ? 0 : -2), 0.05 + w.userData.row * size * 0.9, tall ? 1.6 : i === 3 ? 0 : 0.4);
-          rise(w, i === n ? s - 0.02 - (1 - w.userData.row) * 0.08 : -1, 1e9, 0.03, 1.35 + w.userData.row);
+          rise(w, i === n || t < beat((FROM[i + 1] ?? 97) + 0.6) ? s + 0.1 - (1 - w.userData.row) * 0.08 : -1, i === 3 ? beat(96.1) - beat(93) : 1e9, 0.03, 1.35 + w.userData.row);
         });
       });
       screens.forEach((w, i) => {
-        w.visible = i === n;
+        w.visible = t > beat(FROM[i] - 0.5) && t < beat(FROM[i + 1] + 0.6);
         const s = t - beat(FROM[i]);
-        w.position.set(i * STEP + (tall ? 0 : 2.9), mix(-2, tall ? 3.1 : 2.5, out(ramp(s, 0, 0.5), 3)) + Math.sin(now + i) * 0.02, tall ? -1 : -2.2);
+        w.position.set(i * STEP + (tall ? 0 : 2.9), mix(-2, tall ? 3.1 : 2.5, out(ramp(s, -0.2, 0.35), 3)) + Math.sin(now + i) * 0.02, tall ? -1 : -2.2);
         w.rotation.y = tall ? 0 : -0.16;
         w.scale.setScalar(tall ? 0.9 : 1);
       });
-      cases.visible = glass.visible = n === 2;
+      cases.visible = glass.visible = t > beat(88.5) && t < beat(93.6);
       for (const o of [cases, glass]) { o.position.set(tall ? -2.6 : 0, tall ? 3.05 : 0, 0); }
-      if (n === 2) {
+      if (cases.visible) {
         for (let i = 0; i < N; i++) {
           const on = ramp(t - beat(89) - i * 0.055, 0.1, 0.2);
           glass.setColorAt(i, tint.set("#ffb765").multiplyScalar(on * (0.8 + 1.6 * Math.exp(-Math.max(0, t - beat(89) - 0.15 - i * 0.055) * 6))));
@@ -114,10 +119,10 @@ export function jobs(kit: Kit): Scene {
       seal.position.set(n * STEP, 2.4, -7);
       seal.material.uniforms.uP.value = n === 3 ? 0.26 : 0.1;
       const k = FROM[n];
-      fx.flash = hit(t, k, 15) * 0.3 + into(ramp(t, beat(96.4), beat(97)), 2);
+      fx.flash = hit(t, k, 15) * 0.12;
       fx.split = hit(t, k, 5);
       fx.zoom = hit(t, k, 8) * 0.06;
-      fx.sky = 0.85;
+      fx.sky = mix(0.85, 1, ramp(t, beat(96), beat(97)));
       fx.env = 1.05;
       fx.turn = 0.5 + n * 1.3 + (t - beat(81)) * 0.15;
       fx.rays = (0.18 + hit(t, k, 1.4) * 0.5) * (n === 3 ? 1.4 : 1);

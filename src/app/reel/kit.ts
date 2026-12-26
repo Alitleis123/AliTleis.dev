@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, ShapePath, Vector3,
+  BufferGeometry, Color, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Quaternion, ShapePath, Vector3,
   type Material, type Object3D, type Texture,
 } from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
@@ -18,12 +18,39 @@ export const speed = (u: number, hang = 0.35) => { const x = clamp(u) * 2 - 1; r
 /** 1 on a beat, falling to 0 after it. */
 export const hit = (t: number, k: number, fall = 6) => { const s = t - beat(k); return s < 0 ? 0 : Math.exp(-s * fall); };
 
-export type View = { pos: [number, number, number]; look: [number, number, number]; fov: number; roll?: number; near?: number; shift?: [number, number] };
-export type Shot = { k: number; view: (u: number, s: number, tall: boolean) => View };
+/** `half` sets the lens outright, as the tangent of half its height, and skips the widening for captions and narrow screens. */
+export type View = { pos: [number, number, number]; look: [number, number, number]; fov: number; roll?: number; near?: number; shift?: [number, number]; half?: number };
+/**
+ * How the camera gets into a shot. `move` flies there from the shot before it,
+ * fastest on the beat. `seam` hides a change of place: the camera leaves at some
+ * speed and the next shot picks it up at the same speed. Speeds are per beat,
+ * `pre` and `post` are beats either side. Without a join the shot just starts,
+ * for the places where the picture already matches.
+ */
+export type Join =
+  | { how: "move"; pre: number; post: number; arc?: [number, number, number] }
+  | { how: "seam"; pre: number; post: number; yaw?: number; pitch?: number; roll?: number; push?: number; rise?: number; zoom?: number };
+export type Shot = { k: number; join?: Join; view: (u: number, s: number, tall: boolean, va: number) => View };
 
 export const lerp3 = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 /** A place on a circle around `c`, `deg` from straight in front. */
 export const orbit = (c: [number, number, number], deg: number, r: number, y: number): [number, number, number] => [c[0] + Math.sin((deg * Math.PI) / 180) * r, y, c[2] + Math.cos((deg * Math.PI) / 180) * r];
+
+/**
+ * How far to stand from a flat picture so it covers the whole screen, and the
+ * place to stand. `keep` is how much of it to show.
+ */
+export function facing(o: Object3D, w: number, h: number, half: number, va: number, keep = 0.96, off: [number, number] = [0, 0]) {
+  const p = new Vector3(), q = new Quaternion(), s = new Vector3();
+  o.matrixWorld.decompose(p, q, s);
+  const d = (Math.min(h, w / va) * keep) / (2 * half);
+  const at = p.add(new Vector3(off[0], off[1], 0).applyQuaternion(q)), n = new Vector3(0, 0, 1).applyQuaternion(q);
+  const up = new Vector3(0, 1, 0).applyQuaternion(q);
+  const eye = at.clone().addScaledVector(n, d);
+  /* Leaning the same way the picture does keeps its edges level on screen. */
+  const side = new Vector3().crossVectors(new Vector3(0, 1, 0), n).normalize(), top = new Vector3().crossVectors(n, side);
+  return { pos: eye.toArray() as [number, number, number], look: at.toArray() as [number, number, number], roll: Math.atan2(-up.dot(side), up.dot(top)) };
+}
 
 /** What a chapter can ask of the camera's finish on one frame. */
 export type Fx = {
@@ -41,6 +68,10 @@ export type Kit = {
 export type Scene = {
   group: Group;
   shots: Shot[];
+  /** Holds the whole picture, camera included, and lets it move only every `step` seconds. */
+  held?: (t: number) => { from: number; step: number } | undefined;
+  /** Beats that hit hard enough to shake the camera, with how hard. */
+  jolts?: [number, number][];
   at: (t: number, fx: Fx, now: number, tall: boolean) => void;
 };
 
@@ -107,6 +138,9 @@ export function typeSetter(face: Face, look: Material[]) {
     return word;
   };
 }
+
+/** Sets a word to a width on the water. */
+export const fit = (word: Word, width: number) => word.scale.setScalar((width * word.size) / word.width);
 
 /**
  * Letters come up out of the water one after another, and go back under.

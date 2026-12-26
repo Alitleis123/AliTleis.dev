@@ -67,7 +67,7 @@ void done(vec3 c,vec2 s){
 
 /** Ali at the window. Fog on the glass, rain running down it, a name in it. */
 export const WINDOW = `${COMMON}
-uniform sampler2D uAli,uWipe,uName;uniform vec4 uRect;uniform float uLamp,uBob,uMA,uMG;
+uniform sampler2D uAli,uWipe,uName;uniform vec4 uRect;uniform float uLamp,uBob,uMA,uMG,uOpen;
 vec3 beads(vec2 p){
   vec3 r=vec3(0.);
   for(int i=0;i<2;i++){float f=float(i),z=34.+f*31.;vec2 g=p*z,id=floor(g);float n=h2(id+f*9.);
@@ -94,8 +94,12 @@ void main(){
   vec2 fr=(pg-uRect.xy)/uRect.zw;
   float palm=texture(uName,fr).g*(.72+.5*ns(vec2(pg.x*3.,pg.y*150.)));
   float wipe=max(smoothstep(.16,.66,texture(uWipe,fr).r+(fbm(pg*26.)-.5)*.2),smoothstep(.2,.8,palm)*.94);
+  /* One long sweep of the palm, left to right, that takes the fog and the name with it. */
+  float edge=uOpen*1.75-.2-(fr.x*.95+.13*sin(fr.y*5.+.6)+fr.y*.16);
+  float sweep=smoothstep(0.,.09,edge+(fbm(pg*vec2(5.,34.))-.5)*.13)*step(.001,uOpen);
+  wipe=max(wipe,sweep);
   vec2 e=vec2(.0018/uRect.z,.0018/uRect.w)*1.6;
-  float nm=texture(uName,fr).r,nx=texture(uName,fr+vec2(e.x,0)).r-texture(uName,fr-vec2(e.x,0)).r,ny=texture(uName,fr+vec2(0,e.y)).r-texture(uName,fr-vec2(0,e.y)).r;
+  float nm=texture(uName,fr).r*(1.-sweep),nx=texture(uName,fr+vec2(e.x,0)).r-texture(uName,fr-vec2(e.x,0)).r,ny=texture(uName,fr+vec2(0,e.y)).r-texture(uName,fr-vec2(0,e.y)).r;
   vec3 b=beads(pg),r1=run(pg,9.,3.),r2=run(pg+.37,14.,11.);
   float runs=max(r1.z,r2.z),name=smoothstep(.3,.62,nm);
   float clear=max(max(wipe,name),max(runs*.95,b.z*.2));
@@ -111,6 +115,7 @@ void main(){
   float amt=glass*(1.-clear)*.96;
   vec3 c=mix(sharp,fog,amt);
   /* Water pushed to the edge of a finger stroke catches the lamp. */
+  c+=glass*vec3(.95,.62,.3)*.2*uLamp*smoothstep(.0,.05,edge)*smoothstep(.16,.05,edge)*step(.001,uOpen)*step(uOpen,.999);
   float rim=smoothstep(.02,.3,nm)*smoothstep(.75,.35,nm);
   c+=glass*rim*vec3(.95,.62,.3)*(.12+.34*clamp(-ny*2.4-nx*.8,0.,1.))*uLamp;
   c+=glass*(r1.z*max(-r1.y,0.)+r2.z*max(-r2.y,0.))*vec3(.9,.55,.25)*.22*(uLamp*.6+.4);
@@ -124,7 +129,7 @@ void main(){
   vec2 aq=vec2((ua.x-.52)/.48,ua.y);
   if(aq.x>0.&&aq.y>0.){
     aq.y=min(aq.y,.995);aq.x=min(aq.x,.998);
-    vec4 k=texture(uAli,aq);k.rgb*=mix(.35,1.06,uLamp)+uBeat*.3;
+    vec4 k=texture(uAli,aq)*smoothstep(.015,.07,uC.z-1.+1./uMA);k.rgb*=mix(.35,1.06,uLamp)+uBeat*.3;
     c=c*(1.-k.a)+k.rgb;
   }
   done(c,s);

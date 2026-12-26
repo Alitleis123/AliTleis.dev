@@ -1,15 +1,18 @@
 import {
-  Color, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, SRGBColorSpace, Scene as World, TextureLoader, Vector3, VideoTexture, WebGLRenderer,
+  Color, Euler, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene as World, TextureLoader, Vector3, VideoTexture, WebGLRenderer,
   type Group, type MeshStandardMaterial, type Texture,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CHAPTERS, beat, chapterAt } from "./cuts";
+import { BEAT, CHAPTERS, END, beat, chapterAt } from "./cuts";
 import { Rain, River, lights, skyline } from "./world";
 import { Post } from "./post";
-import { clamp, letterLook, mix, typeSetter, type Fx, type Kit, type Scene, type Shot, type View } from "./kit";
+import { clamp, letterLook, mix, typeSetter, type Fx, type Join, type Kit, type Scene, type Shot } from "./kit";
 import { SCENES } from "./scenes";
 
-const SHUTTER = 1 / 34;
+const SHUTTER = 1 / 30;
+const UP = new Vector3(0, 1, 0);
+/** A camera, boiled down to what two of them need to be mixed. */
+type Pose = { pos: Vector3; turn: Quaternion; half: number; sx: number; sy: number; near: number };
 
 /** Footage. It follows the reel's clock when the reel is running and loops on its own when it is not. */
 export class Clip {
@@ -63,7 +66,15 @@ export class Reel {
   private w = 1;
   private h = 1;
   private dead = false;
+  private built = false;
   private small: boolean;
+  private cuts: { shot: Shot; from: number; to: number }[] = [];
+  private jolts: [number, number][] = [];
+  private rig = new PerspectiveCamera();
+  private shake = new Quaternion();
+  /** Time the water and rain still have to catch up on, for when the picture is held. */
+  private owed = 0;
+  private frame = NaN;
   private fx: Fx = { flash: 0, zoom: 0, split: 0, rays: 0, raysAt: new Vector3(), bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, rings: [] };
   /** Pixels drawn for each one on the page. Drops when a machine can't keep up. */
   scale = 1;
@@ -102,12 +113,12 @@ export class Reel {
     const [face, sky] = await Promise.all([
       tick(fetch(`${base}/reel/serif.json`).then((r) => r.json())),
       picture("sky", "/reel/sky.webp"),
-      picture("cels", "/reel/cels.webp"),
+      picture("gallop", "/reel/gallop.webp"),
+      picture("drawing", "/reel/drawing.webp"),
       picture("page", "/reel/page.webp"),
-      picture("panel", "/reel/panel.webp"),
+      picture("chat", "/reel/chat.webp"),
       picture("desk", "/reel/desk.webp"),
       picture("host", "/projects/em-host.webp"),
-      picture("tasks", "/projects/clawtrate-tasks.webp"),
       picture("studio", "/projects/sideband-hero.webp"),
       picture("agents", "/projects/top-choice-dashboard.webp"),
       ...["headphones", "key", "ipad", "monitor"].map(model),
@@ -133,10 +144,15 @@ export class Reel {
       this.scenes[i]!.group.visible = false;
     }
     Object.values(this.kit.textures).forEach((t) => { if (!(t instanceof VideoTexture)) this.renderer.initTexture(t); });
+    this.cuts = this.scenes.flatMap((scene) => scene!.shots.map((shot) => ({ shot, from: beat(shot.k), to: 0 })));
+    this.cuts.forEach((c, i) => { c.to = this.cuts[i + 1]?.from ?? END; });
+    this.jolts = this.scenes.flatMap((scene) => scene!.jolts ?? []);
     this.progress = 1;
+    this.built = true;
   }
 
-  get ready() { return this.progress === 1; }
+  /** Downloads finishing is not enough. The scenes have to exist before a frame can be drawn. */
+  get ready() { return this.built; }
   wake() { Object.values(this.clips).forEach((c) => c.wake()); }
 
   size(w: number, h: number) {
@@ -150,35 +166,82 @@ export class Reel {
     this.river.size(W * k, H * k);
   }
 
-  private shotAt(scene: Scene, t: number): [Shot, number, number] {
-    const i = Math.max(0, scene.shots.findLastIndex((s) => t >= beat(s.k)));
-    const c = CHAPTERS[this.scenes.indexOf(scene)];
-    return [scene.shots[i], beat(scene.shots[i].k), scene.shots[i + 1] ? beat(scene.shots[i + 1].k) : c.to];
-  }
-
-  private aim(cam: PerspectiveCamera, v: View, lean: [number, number]) {
+  /** Where the camera would be for one shot on its own. */
+  private stand(i: number, t: number, lean: [number, number]): Pose {
+    const { shot, from, to } = this.cuts[i];
     const va = this.w / this.h, tall = va < 0.95;
-    cam.aspect = va;
-    /* Written for a wide screen. Narrower ones widen the lens so the same things stay in frame. */
+    const v = shot.view(clamp((t - from) / (to - from)), t - from, tall, va);
     /* The bottom quarter belongs to the words, so most shots are framed a little wide and pushed up. */
     const [sx, sy] = v.shift ?? [0, 0.36];
-    const half = Math.tan((v.fov * Math.PI) / 360) * (v.shift ? 1 : 1.16);
-    const want = half * Math.max(1, Math.pow(1.72 / va, tall ? 0.72 : 0.9));
-    cam.fov = (Math.atan(want) * 360) / Math.PI;
-    cam.near = v.near ?? 0.05;
-    cam.position.set(...v.pos);
-    const look = new Vector3(...v.look);
-    const reach = cam.position.distanceTo(look);
-    cam.up.set(0, 1, 0);
-    cam.lookAt(look);
-    cam.translateX(lean[0] * reach * 0.045);
-    cam.translateY(-lean[1] * reach * 0.03);
+    /* Written for a wide screen. Narrower ones widen the lens so the same things stay in frame. */
+    const half = v.half ?? Math.tan((v.fov * Math.PI) / 360) * (v.shift ? 1 : 1.16) * Math.max(1, Math.pow(1.72 / va, tall ? 0.72 : 0.9));
+    const o = this.rig;
+    o.position.set(...v.pos);
+    const look = new Vector3(...v.look), reach = Math.min(12, o.position.distanceTo(look));
+    o.up.set(0, 1, 0);
+    o.lookAt(look);
+    o.translateX(lean[0] * reach * 0.045);
+    o.translateY(-lean[1] * reach * 0.03);
+    o.lookAt(look);
+    if (v.roll) o.rotateZ(v.roll);
+    return { pos: o.position.clone(), turn: o.quaternion.clone(), half, sx, sy, near: v.near ?? 0.05 };
+  }
+
+  private blend(a: Pose, b: Pose, w: number, arc?: [number, number, number]): Pose {
+    const pos = a.pos.lerp(b.pos, w);
+    if (arc) pos.addScaledVector(new Vector3(...arc), Math.sin(w * Math.PI));
+    return { pos, turn: a.turn.slerp(b.turn, w), half: a.half * Math.pow(b.half / a.half, w), sx: mix(a.sx, b.sx, w), sy: mix(a.sy, b.sy, w), near: Math.min(a.near, b.near) };
+  }
+
+  /** Pushes a pose along a seam. `e` runs from 0 to 1 on the way out and from -1 to 0 on the way in. */
+  private carry(p: Pose, j: Join & { how: "seam" }, e: number, len: number): Pose {
+    const o = this.rig, k = (e * len) / 3;
+    o.position.copy(p.pos);
+    o.quaternion.copy(p.turn);
+    if (j.yaw) o.rotateOnWorldAxis(UP, -j.yaw * k);
+    if (j.pitch) o.rotateX(j.pitch * k);
+    if (j.roll) o.rotateZ(j.roll * k);
+    if (j.push) o.translateZ(-j.push * k);
+    o.position.y += (j.rise ?? 0) * k;
+    return { ...p, pos: o.position.clone(), turn: o.quaternion.clone(), half: p.half * Math.exp(-(j.zoom ?? 0) * k) };
+  }
+
+  private cutAt(t: number) { return Math.max(0, this.cuts.findLastIndex((c) => t >= c.from)); }
+
+  /** The camera at any moment, joins included. */
+  private pose(t: number, lean: [number, number]): Pose {
+    const i = this.cutAt(t), here = this.cuts[i], next = this.cuts[i + 1];
+    let p = this.stand(i, t, lean);
+    const into = here.shot.join, onto = next?.shot.join;
+    if (into) {
+      const y = (t - here.from) / (into.post * BEAT), rest = Math.pow(1 - clamp(y), 3);
+      if (y < 1 && into.how === "move" && i > 0) p = this.blend(this.stand(i - 1, t, lean), p, 1 - (into.post / (into.pre + into.post)) * rest, into.arc);
+      else if (y < 1 && into.how === "seam") p = this.carry(p, into, -rest, into.post);
+    }
+    if (onto) {
+      const x = 1 - (next.from - t) / (onto.pre * BEAT), gone = Math.pow(clamp(x), 3);
+      if (x > 0 && onto.how === "move") p = this.blend(p, this.stand(i + 1, t, lean), (onto.pre / (onto.pre + onto.post)) * gone, onto.arc);
+      else if (x > 0 && onto.how === "seam") p = this.carry(p, onto, gone, onto.pre);
+    }
+    for (const [k, power] of this.jolts) {
+      const s = t - beat(k);
+      if (s < 0 || s > 0.7) continue;
+      const a = power * Math.exp(-s * 7) * 0.012;
+      p.turn.multiply(this.shake.setFromEuler(new Euler(Math.sin(s * 71) * a, Math.sin(s * 53 + 1) * a, Math.sin(s * 43) * a * 0.8)));
+    }
+    return p;
+  }
+
+  private aim(cam: PerspectiveCamera, p: Pose) {
+    cam.aspect = this.w / this.h;
+    cam.fov = (Math.atan(p.half) * 360) / Math.PI;
+    cam.near = p.near;
+    cam.position.copy(p.pos);
     cam.position.y = Math.max(cam.position.y, 0.1);
-    cam.lookAt(look);
-    if (v.roll) cam.rotateZ(v.roll);
+    cam.quaternion.copy(p.turn);
     cam.updateProjectionMatrix();
-    cam.projectionMatrix.elements[8] = -sx;
-    cam.projectionMatrix.elements[9] = -sy;
+    cam.projectionMatrix.elements[8] = -p.sx;
+    cam.projectionMatrix.elements[9] = -p.sy;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     cam.updateMatrixWorld();
   }
@@ -187,6 +250,17 @@ export class Reel {
   render({ t, rate, now, dt, lean, beat: thump }: Tick) {
     if (!this.ready || this.dead) return;
     const n = chapterAt(t), scene = this.scenes[n]!;
+    const held = rate > 0.02 ? scene.held?.(t) : undefined;
+    if (held) {
+      const k = Math.floor((t - held.from) / held.step + 1e-4);
+      t = held.from + k * held.step;
+      this.owed += dt;
+      now = k * held.step;
+      dt = 0;
+      lean = [0, 0];
+      if (k !== this.frame) { dt = this.owed; this.owed = 0; }
+      this.frame = k;
+    } else { this.owed = 0; this.frame = NaN; }
     const tall = this.w / this.h < 0.95;
     this.scenes.forEach((s) => { s!.group.visible = s === scene; });
     const fx = this.fx;
@@ -195,11 +269,11 @@ export class Reel {
     fx.raysAt.set(0, 2, 0);
     scene.at(t, fx, now, tall);
 
-    const [shot, from, to] = this.shotAt(scene, t);
-    const u = clamp((t - from) / (to - from));
-    this.aim(this.camera, shot.view(u, t - from, tall), lean);
-    const back = Math.max(from, t - SHUTTER * Math.min(rate, 5));
-    this.aim(this.eye, shot.view(clamp((back - from) / (to - from)), back - from, tall), lean);
+    this.aim(this.camera, this.pose(t, lean));
+    /* Blur needs to know where the camera just was. Right after a change of place that was somewhere else, so it looks ahead instead. */
+    const open = held ? 0 : SHUTTER * Math.min(rate, 5), here = this.cuts[this.cutAt(t)];
+    const other = t - open < here.from && here.shot.join?.how !== "move" ? t + open : t - open;
+    this.aim(this.eye, this.pose(other, lean));
     this.before.copy(this.eye.projectionMatrix).multiply(this.eye.matrixWorldInverse);
 
     const uses = (name: string) => scene.group.userData[name] as boolean | undefined;

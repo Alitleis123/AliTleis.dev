@@ -167,9 +167,10 @@ export function city(kit: Kit): Scene {
 
   return {
     group,
+    jolts: [[73, 1]],
     shots: [
-      { k: 69, view: (u) => { const r = mix(u, into(u, 1.8), 0.6); return { pos: lerp3([0, 0.55, 6.5], [0.05, 0.85, -7], r), look: lerp3([0.2, 1.9, -4], [0, 2.5, -20], r), fov: 60, roll: Math.sin(u * 5) * 0.1, shift: [0, 0] }; } },
-      { k: 73, view: (u, s, tall) => { const r = out(u, 2.1); return { pos: lerp3([0.4, 0.8, 5], [-3.2, tall ? 4.6 : 3.2, tall ? 23 : 17], r), look: lerp3([0, 3.4, -9], [0, tall ? 3.8 : 3.2, -6], r), fov: mix(54, tall ? 42 : 38, r), roll: mix(-0.06, 0, r) }; } },
+      { k: 69, join: { how: "seam", pre: 0.95, post: 0.9, push: 9, rise: -5 }, view: (u) => { const r = mix(u, into(u, 1.8), 0.6); return { pos: lerp3([0, 0.55, 6.5], [0.05, 0.85, -7], r), look: lerp3([0.2, 1.9, -4], [0, 2.5, -20], r), fov: 60, roll: Math.sin(u * 5) * 0.1, shift: [0, 0] }; } },
+      { k: 73, join: { how: "move", pre: 0.3, post: 0.4 }, view: (u, s, tall) => { const r = out(u, 2.1); return { pos: lerp3([0.4, 0.8, 5], [-3.2, tall ? 4.6 : 3.2, tall ? 23 : 17], r), look: lerp3([0, 3.4, -9], [0, tall ? 3.8 : 3.2, -6], r), fov: mix(54, tall ? 42 : 38, r), roll: mix(-0.06, 0, r) }; } },
       { k: 77, view: (u, s, tall) => { const r = smooth(u) * 0.8 + u * 0.2; return { pos: lerp3([-3.2, tall ? 4.6 : 3.2, tall ? 23 : 17], [3.6, tall ? 5.4 : 4.4, tall ? 22 : 15.8], r), look: [0, tall ? 3.8 : 3.2, -6], fov: tall ? 42 : 38, roll: 0 }; } },
     ],
     at(t, fx, now, tall) {
@@ -192,7 +193,7 @@ export function city(kit: Kit): Scene {
       fx.swell = 0.7;
       fx.bloom = 0.75;
       fx.flash = hit(t, 73, 13) * 0.5;
-      fx.dark = (1 - ramp(t, beat(69), beat(69.6))) * 0.8 + into(ramp(t, beat(80.5), beat(81)), 2) * 0.9;
+      fx.dark = (1 - ramp(t, beat(69), beat(69.6))) * 0.8 ;
       fx.split = hit(t, 73, 4) * 1.3;
       fx.zoom = hit(t, 73, 6) * 0.18;
       fx.rays = hit(t, 74.8, 1.2) * 0.45;

@@ -12,10 +12,10 @@ export type Chapter = { id: string; label: string; from: number; to: number };
 /** Each chapter's first beat. The last number is where the reel hands back to the window. */
 const PLAN: [string, string, number][] = [
   ["who", "Ali", 1],
-  ["edits", "Edits", 13],
-  ["upflow2x", "Upflow2x", 25],
-  ["eternalmonitor", "EternalMonitor", 37],
-  ["eternal-summary", "Eternal Summary", 49],
+  ["edits", "Edits", 9],
+  ["upflow2x", "Upflow2x", 21],
+  ["eternalmonitor", "EternalMonitor", 33],
+  ["eternal-summary", "Eternal Summary", 45],
   ["clawtrate", "Clawtrate", 57],
   ["lincoln-lab", "Lincoln Lab", 69],
   ["experience", "Experience", 81],

@@ -187,8 +187,9 @@ export class Rain {
       fragmentShader: /* glsl */ `
         uniform float uGain; varying vec2 vQ; varying float vA, vBead;
         void main(){
+          /* Streaks thinner than a pixel are read outside their own edges, where this would go below zero. */
           float r = length(vQ);
-          float streak = (1. - vQ.x * vQ.x) * (1. - vQ.y * vQ.y) * .2;
+          float streak = max(0., 1. - vQ.x * vQ.x) * max(0., 1. - vQ.y * vQ.y) * .2;
           float edge = smoothstep(1., .86, r);
           float bead = edge * (smoothstep(.45, 1., r) * (.35 + .65 * smoothstep(-.6, .9, vQ.x - vQ.y)) * .8 + smoothstep(.3, .0, length(vQ - vec2(-.35, .4))) * 2.2 + .02);
           vec3 c = mix(vec3(1., .8, .56) * streak, vec3(1., .72, .42) * bead, vBead);
