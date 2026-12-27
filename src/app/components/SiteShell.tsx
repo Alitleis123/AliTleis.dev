@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { BUILD_YEAR, withBasePath } from "../data";
 import Backdrop from "./Backdrop";
-import Glass from "./Glass";
 import NavBar from "./NavBar";
 import CommandPalette from "./CommandPalette";
 import { askEndpoint } from "../lib/askApi";
@@ -69,7 +68,6 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
   // through Framer Motion, and none of it checked the preference before.
   return (
     <MotionConfig reducedMotion="user">
-      <Glass />
       <Backdrop />
       <NavBar />
 
