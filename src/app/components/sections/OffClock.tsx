@@ -21,7 +21,7 @@ export default function OffClock() {
       <div className="grid items-center gap-7 md:grid-cols-2 md:gap-12">
         <Link href="/#edits" className="group block">
           <div className="relative aspect-video overflow-hidden rounded-lg border border-white/15">
-            <Image src={withBasePath("/reel/still/edits.webp")} alt="One of my Attack on Titan edits playing on a screen over a river at night"
+            <Image src={withBasePath("/reel/still/edits.webp")} alt="Someone in a dark crowd watching one of my Attack on Titan edits on their phone"
               fill sizes="(min-width: 768px) 480px, 90vw"
               className="object-cover motion-safe:transition-transform motion-safe:duration-700 group-hover:scale-105" />
           </div>
