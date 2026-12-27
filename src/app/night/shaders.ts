@@ -67,7 +67,7 @@ void done(vec3 c,vec2 s){
 
 /** Ali at the window. Fog on the glass, rain running down it, a name in it. */
 export const WINDOW = `${COMMON}
-uniform sampler2D uAli,uWipe,uName;uniform vec4 uRect,uSheet,uDot;uniform float uLamp,uBob,uMA,uMG,uNear,uRush;
+uniform sampler2D uAli,uWipe,uName;uniform vec4 uRect,uSheet,uDot;uniform vec3 uAliAt;uniform float uLamp,uBob,uMA,uMG,uNear,uRush;
 vec3 beads(vec2 p){
   vec3 r=vec3(0.);
   for(int i=0;i<2;i++){float f=float(i),z=34.+f*31.;vec2 g=p*z,id=floor(g);float n=h2(id+f*9.);
@@ -140,7 +140,7 @@ void main(){
   c+=glass*b.z*(1.-name)*(1.-wipe)*vec3(1.,.68,.36)*.16*smoothstep(.0,-.12,b.x+b.y)*uLamp;
   c*=mix(.34,1.,uLamp*.75+.25*glass);
   /* Ali, on a layer of his own between the camera and the glass. */
-  vec2 pa=at(s,uMA),ua=uvOf(pa);
+  vec2 pa=at(s,uMA),ua=vec2(.8,1.)+(uvOf(pa)-vec2(.8,1.)-uAliAt.xy)/uAliAt.z;
   ua.y-=sin(uT*1.15)*.0011*uCalm*smoothstep(1.,.5,ua.y);
   vec2 pv=vec2(.80,.60);float bend2=uBob*.02*smoothstep(.68,.5,ua.y);
   vec2 dq=(ua-pv)*vec2(uA,1.);dq=mat2(cos(bend2),-sin(bend2),sin(bend2),cos(bend2))*dq;ua=pv+dq/vec2(uA,1.);

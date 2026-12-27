@@ -126,7 +126,9 @@ export function write(ctx: CanvasRenderingContext2D, what: Writing, t: number, a
   ctx.lineCap = ctx.lineJoin = "round";
   /* The heel of a hand, dragged under the name so the skyline shows. */
   const palm = Math.min(1, (t - time - 0.12) / 0.25);
-  if (palm > 0 && !stacked) {
+  if (palm > 0) {
+    /* Where the wipe starts, how far it goes, and how much it bows. */
+    const [x0, reach, y0, bow] = stacked ? [0.03, 0.97, 0.52, 0.018] : [0.075, 0.555, 0.585, 0.035];
     const { width: w, height: h } = ctx.canvas;
     const go = 1 - Math.pow(1 - palm, 3);
     ctx.globalCompositeOperation = "lighter";
@@ -138,8 +140,8 @@ export function write(ctx: CanvasRenderingContext2D, what: Writing, t: number, a
       const end = go * (0.97 - Math.abs(off - 0.1) * 0.09 + 0.022 * Math.sin(lane * 1.9));
       for (let i = 0; i <= 40; i++) {
         const u = (i / 40) * end;
-        const px = (0.075 + Math.abs(off) * 0.012 + u * 0.555) * w;
-        const py = (0.585 - Math.sin(u * 2.5) * 0.035 + u * 0.02 + off * 0.098 * (0.72 + 0.28 * Math.sin(u * 3))) * h;
+        const px = (x0 + Math.abs(off) * 0.012 + u * reach) * w;
+        const py = (y0 - Math.sin(u * 2.5) * bow + u * 0.02 + off * 0.098 * (0.72 + 0.28 * Math.sin(u * 3))) * h;
         if (i) ctx.lineTo(px, py);
         else ctx.moveTo(px, py);
       }

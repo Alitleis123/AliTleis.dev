@@ -34,6 +34,10 @@ const ALI = 2.1;
 const GLASS = 1.22;
 const FILES = ["window.webp", "window-d.webp", "ali.webp"];
 
+/** Screens narrower than this get a view of their own. Ali stands further back in it, so the city shows over his shoulder. */
+const TALL = 0.9;
+const stand = (va: number): [number, number, number] => (va < TALL ? [0.539 * va - 0.549, 0, 0.62] : [0, 0, 1]);
+
 /** A camera that puts `target` mid-screen on the layer at 1/m, showing `vis` of its height. */
 function look(V: [number, number], h: number, m: number, target: [number, number], vis: number): Cam {
   const cz = 1 - 1 / m + vis / (h * m);
@@ -42,11 +46,8 @@ function look(V: [number, number], h: number, m: number, target: [number, number
 
 /** The part of the window that is on screen before anything moves, as centre and height. */
 export function windowView(va: number) {
-  if (va < 0.9) {
-    const h = 1.56;
-    /* Raised, so his head clears the words along the bottom of a phone. */
-    return { x: (0.82 - 0.5) * ASPECT, y: 0.63 - h / 2, h };
-  }
+  /* The bridge and the Hancock tower, high enough to clear the words along the bottom of a phone. */
+  if (va < TALL) return { x: 0.78 * va - 0.513, y: 0.047, h: 1.56 };
   const h = Math.min(0.97, (ASPECT * 0.97) / va);
   return { x: Math.min((0.6 - 0.5) * ASPECT, ASPECT / 2 - (va * h) / 2 - 0.02), y: 0.5 - h / 2 - 0.004, h };
 }
@@ -246,6 +247,7 @@ export class Night {
     gl.uniform4f(this.u("uDot"), dot.x, dot.y, dot.r, f.lit);
     gl.uniform1f(this.u("uNear"), 1 - ramp(view[2] / cam.h, 0.06, 0.4));
     gl.uniform1f(this.u("uRush"), rush);
+    gl.uniform3f(this.u("uAliAt"), ...stand(W / H));
     gl.uniform1f(this.u("uMA"), ALI);
     gl.uniform1f(this.u("uMG"), GLASS);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
