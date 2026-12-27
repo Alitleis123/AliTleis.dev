@@ -52,9 +52,9 @@ export const captions: Caption[] = [
   {
     id: "eternalmonitor", ...span("eternalmonitor"), still: "eternalmonitor", title: "EternalMonitor",
     lines: [
-      [46.4, "It turns an iPad into a second screen for a Windows PC."],
+      [47.5, "It turns an iPad into a second screen for a Windows PC."],
       [49.6, "I co-founded it and own the display driver setup and AMD encoding."],
-      [53.2, "It has 10,000+ installs, and 1,000+ people use it every week."],
+      [53.4, "Each of these is one of its 10,000+ installs. 1,000+ people use it every week."],
     ],
     body: "It turns an iPad into a second screen for a Windows PC. I co-founded it and own the display driver setup and AMD encoding. It has 10,000+ installs, and 1,000+ people use it every week.",
     links: <><Out href={monitor.demo!}>eternalmonitor.dev</Out><Code href={monitor.repo!} /></>,
@@ -62,20 +62,20 @@ export const captions: Caption[] = [
   {
     id: "clawtrate", ...span("clawtrate"), still: "clawtrate", title: "Clawtrate",
     lines: [
-      [57.8, "A desktop app for handing tasks to AI agents and approving what they ask to do."],
-      [62, "I co-own it and run the Windows client, from packaging to updates."],
+      [57.8, "A free, open-source app for running your own team of AI bots. Give each one a job and see what it brings back."],
+      [62, "You choose what they have to ask about first. I co-own it and build the Windows version."],
     ],
-    body: "A desktop app for handing tasks to AI agents and approving what they ask to do. I co-own it and run the Windows client, from packaging to updates.",
+    body: "A free, open-source app for running your own team of AI bots. Give each one a job, see what it brings back, and choose what it has to ask about first. I co-own it and build the Windows version, including packaging and updates.",
     links: <><Out href={clawtrate.demo!}>clawtrate.dev</Out><Code href={clawtrate.repo!} /></>,
   },
   {
     id: "lincoln-lab", ...span("lincoln-lab"), still: "lincoln-lab", title: "MIT Lincoln Laboratory",
     lines: [
-      [73.4, "4,500 windows, one for each engineer who can use the AI search I built there."],
-      [80, "I took it from proposal to production."],
+      [73.4, "Every window that lights up is an engineer using the AI search I built there."],
+      [80.2, "I took it from proposal to production."],
       [85.3, "Each wave is one search. This is the old wait."],
       [89.2, "This is the new one, 70% shorter, and it uses 40% fewer tokens."],
     ],
-    body: "4,500 windows, one for each engineer who can use the AI search I built there. I took it from proposal to production, cut query latency by 70% and used 40% fewer tokens.",
+    body: "4,500 windows, one for each engineer using the AI search I built there. I took it from proposal to production, cut query latency by 70% and used 40% fewer tokens.",
   },
 ];

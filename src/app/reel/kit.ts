@@ -18,8 +18,8 @@ export const speed = (u: number, hang = 0.35) => { const x = clamp(u) * 2 - 1; r
 /** 1 on a beat, falling to 0 after it. */
 export const hit = (t: number, k: number, fall = 6) => { const s = t - beat(k); return s < 0 ? 0 : Math.exp(-s * fall); };
 
-/** `half` sets the lens outright, as the tangent of half its height, and skips the widening for captions and narrow screens. */
-export type View = { pos: [number, number, number]; look: [number, number, number]; fov: number; roll?: number; near?: number; shift?: [number, number]; half?: number };
+/** `half` sets the lens outright, as the tangent of half its height, and skips the widening for captions and narrow screens. `up` is for the shots that don't have the sky above them. */
+export type View = { pos: [number, number, number]; look: [number, number, number]; fov: number; roll?: number; near?: number; shift?: [number, number]; half?: number; up?: [number, number, number] };
 /**
  * How the camera gets into a shot. `move` flies there from the shot before it,
  * fastest on the beat. `seam` hides a change of place: the camera leaves at some
@@ -60,6 +60,8 @@ export type Fx = {
 };
 
 export type Kit = {
+  /** A phone, which gets fewer of everything. */
+  small: boolean;
   models: Record<string, Group | undefined>;
   textures: Record<string, Texture>;
   letters: (text: string, size: number, look?: Material[]) => Word;
@@ -181,6 +183,33 @@ export function sign(kit: Kit, wide: string[], narrow = wide): Sign {
     }
   };
   group.show = (s, end = 1e9, gap = 0.03) => live.forEach((w, i) => rise(w, s - i * 0.16, end - i * 0.1, gap, w.userData.deep));
+  return group;
+}
+
+/** A number that counts, in the middle of its group. Every place holds all ten digits and shows one, on a fixed width so it doesn't shake. `+` lands when it is done. */
+export type Tally = Group & { set: (n: number, done: number) => void; width: number };
+export function tally(kit: Kit): Tally {
+  const group = new Group() as Tally;
+  const places = [0, 1, 2, 3].map(() => Array.from("0123456789", (d) => { const w = kit.letters(d, 1); group.add(w); return w; }));
+  const comma = kit.letters(",", 1), plus = kit.letters("+", 1), wide = Math.max(...places[0].map((w) => w.width)) * 0.98;
+  group.add(comma, plus);
+  comma.children[0].position.y = 0.02;
+  group.width = wide * 4 + comma.width;
+  group.set = (n, done) => {
+    const text = String(Math.floor(n));
+    const long = text.length > 3 ? group.width : wide * text.length;
+    let x = -long / 2 - wide * Math.max(0, 4 - text.length);
+    places.forEach((place, i) => {
+      const at = text.length - 4 + i, digit = at >= 0 ? Number(text[at]) : -1;
+      if (i === 1) { comma.position.x = x + comma.width / 2; if (text.length > 3) x += comma.width; }
+      place.forEach((w, d) => { w.visible = d === digit; w.position.x = x + wide / 2; });
+      x += wide;
+    });
+    comma.visible = text.length > 3;
+    plus.visible = done > 0;
+    plus.position.x = x + plus.width / 2;
+    plus.scale.setScalar(Math.max(1e-4, back(done, 2.4)));
+  };
   return group;
 }
 

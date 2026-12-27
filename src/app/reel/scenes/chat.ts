@@ -1,9 +1,9 @@
 import { CanvasTexture, Color, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, type Texture } from "three";
 
 export const MINT = "#3ee6c2", AMBER = "#f2b155";
-/** Clawtrate's own screenshot, the message in it and its two tasks, in its pixels. x and y are the middle of each. */
-export const CHAT = { w: 1100, h: 720 }, BUBBLE = { x: 754, y: 281.5, w: 584, h: 63 };
-export const CARDS = { book: { x: 554, y: 425 }, trail: { x: 554, y: 518 }, w: 440, h: 76 };
+/** Clawtrate's own screenshot, the message in it and the lines where its two bots start, in its pixels. x and y are the middle of each. */
+export const CHAT = { w: 1100, h: 720 }, BUBBLE = { x: 770, y: 221.2, w: 560, h: 63 };
+export const CARDS = { otto: { x: 550, y: 330 }, marlow: { x: 690, y: 284 }, w: 440, h: 76 };
 /** How much shows on the cut into Clawtrate, in widths of the message, and how bright the message is there. */
 export const SEEN = [1.06, 0.92, 0.92];
 
@@ -35,37 +35,38 @@ export const message = () => paint(BUBBLE.w * 4, BUBBLE.h * 4, (x, font) => {
   x.roundRect(0, 0, BUBBLE.w * 4, BUBBLE.h * 4, 70);
   x.fill();
   x.fillStyle = "#0a3b32";
-  const one = "Put the book club questions in a task, and compare the trail apps in another one.";
+  const one = "Check that last night's backups finished, and clear the old files off the media";
   x.font = font(500, 60);
-  x.font = font(500, (60 * 2140) / x.measureText(one).width);
+  x.font = font(500, (60 * 2044) / x.measureText(one).width);
   x.fillText(one, 56, 104);
-  x.fillText("Tell me when they need me.", 56, 190);
+  x.fillText("box. Ask me before you delete anything.", 56, 192);
 });
 /** The button on the waiting task, in that card's pixels. */
 export const BUTTON = { x: 1012, y: 222, w: 232, h: 154 };
-/** One of its tasks, drawn bigger. The one that is waiting has a button on it. */
-export const task = (title: string, line: string, status: string, colour: string) => paint(1200, 420, (x, font) => {
+/** One of its bots at work, drawn bigger. `pose` is which picture of it to use. The one that is waiting has a button on it. */
+export const task = (bots: Texture, pose: number, name: string, title: string, line: string, waiting = false) => paint(1200, 420, (x, font) => {
   x.fillStyle = "#1b1d1f";
-  x.strokeStyle = status === "Working" ? "#34383b" : AMBER;
-  x.lineWidth = status === "Working" ? 4 : 9;
+  x.strokeStyle = waiting ? AMBER : "#34383b";
+  x.lineWidth = waiting ? 9 : 4;
   x.beginPath();
   x.roundRect(8, 8, 1184, 404, 58);
   x.fill();
   x.stroke();
+  x.drawImage(bots.image as CanvasImageSource, pose * 256, 0, 256, 256, 34, 48, 268, 268);
   x.fillStyle = "#a3a6a8";
-  x.font = font(500, 46);
-  x.fillText("Started a task", 70, 104);
+  x.font = font(500, 50);
+  x.fillText(name, 326, 108);
   x.fillStyle = "#fff";
   x.font = font(600, 82);
-  x.fillText(title, 70, 212, 780);
+  x.fillText(title, 326, 212, waiting ? 550 : 800);
   x.fillStyle = "#a3a6a8";
   x.font = font(500, 46);
-  x.fillText(line, 70, 292, 790);
-  x.fillStyle = colour;
-  x.font = font(600, 60);
+  x.fillText(line, 326, 290, waiting ? 550 : 800);
+  x.fillStyle = waiting ? AMBER : MINT;
+  x.font = font(600, 56);
   x.textAlign = "right";
-  x.fillText(status, 1130, 108);
-  if (status === "Working") return;
+  x.fillText(waiting ? "Waiting for you" : "Working", 1130, 108);
+  if (!waiting) return;
   x.strokeStyle = AMBER;
   x.lineWidth = 4;
   x.beginPath();

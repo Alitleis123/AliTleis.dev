@@ -4,7 +4,7 @@ usage: python make-reel-footage.py <cut.mp4>
 Needs ffmpeg, numpy and pillow. Reads public/studio/eyes.mp4 (the finished edit) and source.mp4 (what it was cut from).
 <cut.mp4> is the edit already cut to this song: git show ba784aa:public/reel/cut.mp4
 Writes public/reel/making.mp4 and making-s.mp4, with the edit on top and its raw footage underneath, and making.webp
-with the four frames the camera goes in through. scenes/edits.ts holds the same beats.
+and cuts.webp with the last frame of each shot. scenes/edits.ts holds the same beats.
 """
 import pathlib, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -26,13 +26,14 @@ def frames(path, a, b, slow):
 
 
 # Beat it starts, beat it ends, footage, and the times it runs between. It holds its last frame until the next one starts.
+# Each raw shot stops dead while his layers fly in, and the finished one carries on from that same frame.
 TOP = [
-    (8, 9, EDIT, 34.0, 34.0), (9, 9.25, EDIT, 34.0, 34.2), (9.25, 12, EDIT, 34.2, 35.44),
-    (14.3, 14.5, EDIT, 2.92, 2.92), (14.5, 16.1, EDIT, 2.92, 3.15),
-    (18.3, 18.5, EDIT, 28.27, 28.27), (18.5, 20.2, EDIT, 28.27, 28.79),
-    (22.3, 22.5, EDIT, 19.87, 19.87), (22.5, 24.6, EDIT, 19.87, 20.28),
+    (8, 9, EDIT, 34.0, 34.0), (9, 9.25, EDIT, 34.0, 34.2), (9.25, 12.4, EDIT, 34.2, 35.44),
+    (13.3, 15, EDIT, 2.92, 2.92), (15, 16.8, EDIT, 2.92, 3.15),
+    (17.3, 19, EDIT, 28.55, 28.55), (19, 20.8, EDIT, 28.55, 28.79),
+    (21.3, 23, EDIT, 19.87, 19.87), (23, 25.4, EDIT, 19.87, 20.28),
 ]
-LOW = [(12, 14.5, RAW, 2.63, 2.92), (14.5, 16.1, RAW, 2.92, 3.15), (16.2, 20.2, RAW, 28.27, 28.79), (20.3, 24.6, RAW, 19.7, 20.28)]
+LOW = [(12, 13.7, RAW, 2.63, 2.92), (15, 16.1, RAW, 2.92, 3.15), (16.2, 17.7, RAW, 28.27, 28.55), (19, 20.1, RAW, 28.55, 28.79), (20.2, 21.7, RAW, 19.7, 19.87), (23, 25.4, RAW, 19.87, 20.28)]
 # Then six more finished shots at full speed, one for each beat.
 TOP += [(26 + i, 27 + i, CUT, n * BEAT, (n + 1) * BEAT) for i, n in enumerate([2, 4, 5, 6, 7, 8])]
 
@@ -64,7 +65,14 @@ top, low = lay(TOP), lay(LOW)
 with ThreadPoolExecutor(2) as pool:
     list(pool.map(save, [("making", "1280:1440", 28), ("making-s", "640:720", 29)]))
 
-sheet = Image.new("RGB", (1920, 1080))
-for n, k in enumerate([12.5, 16.5, 20.5, 24.9]):
-    sheet.paste(Image.fromarray(top[round((k - FROM) * BEAT * FPS)]).resize((960, 540), Image.LANCZOS), (960 * (n % 2), 540 * (n // 2)))
-sheet.save(PUBLIC / "reel/making.webp", quality=80, method=6)
+def sheet(name, beats, across, w, h):
+    out = Image.new("RGB", (across * w, len(beats) // across * h))
+    for n, k in enumerate(beats):
+        out.paste(Image.fromarray(top[round((k - FROM) * BEAT * FPS)]).resize((w, h), Image.LANCZOS), (w * (n % across), h * (n // across)))
+    out.save(PUBLIC / f"reel/{name}.webp", quality=80, method=6)
+
+
+# The last frame of every shot, for once the video has moved on.
+sheet("making", [12.9, 17.1, 21.1, 25.8], 2, 960, 540)
+# The fourth one ends on a white flash, so that one is kept from before it.
+sheet("cuts", [26.93, 27.93, 28.93, 29.55, 30.93, 31.93], 3, 640, 360)

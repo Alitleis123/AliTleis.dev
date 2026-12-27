@@ -61,7 +61,7 @@ export class Reel {
   private rain: Rain;
   private sky?: Mesh;
   private scenes: (Scene | undefined)[] = [];
-  private kit: Kit = { models: {}, textures: {}, letters: () => { throw new Error("letters are not ready"); } };
+  private kit: Kit = { small: false, models: {}, textures: {}, letters: () => { throw new Error("letters are not ready"); } };
   private clips: Record<string, Clip> = {};
   private before = new Matrix4();
   private view = new Matrix4();
@@ -81,7 +81,7 @@ export class Reel {
   progress = 0;
 
   constructor(canvas: HTMLCanvasElement, private base: string, small: boolean) {
-    this.small = small;
+    this.small = this.kit.small = small;
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
     this.renderer.autoClear = false;
     this.renderer.setClearColor(new Color("#030202"), 1);
@@ -94,7 +94,7 @@ export class Reel {
   /** Fetches everything the reel needs, then builds each chapter and warms up its shaders. */
   async load() {
     const { base } = this;
-    const steps = 12;
+    const steps = 14;
     let done = 0;
     const tick = <T,>(p: Promise<T>) => p.then((v) => { this.progress = ++done / steps; return v; });
     const pictures = new TextureLoader();
@@ -115,9 +115,11 @@ export class Reel {
       picture("gallop", "/reel/gallop.webp"),
       picture("drawing", "/reel/drawing.webp"),
       picture("making-stills", "/reel/making.webp"),
+      picture("cuts", "/reel/cuts.webp"),
       picture("desk", "/reel/desk.webp"),
       picture("host", "/projects/em-host.webp"),
-      picture("tasks", "/projects/clawtrate-tasks.webp"),
+      picture("tasks", "/reel/clawtrate.webp"),
+      picture("bots", "/reel/bots.webp"),
       ...["headphones", "key", "ipad", "monitor"].map(model),
     ] as [Promise<Parameters<typeof typeSetter>[0]>, Promise<Texture>, ...Promise<unknown>[]]);
     if (this.dead) return;
@@ -175,7 +177,7 @@ export class Reel {
     const o = this.rig;
     o.position.set(...v.pos);
     const look = new Vector3(...v.look), reach = Math.min(12, o.position.distanceTo(look));
-    o.up.set(0, 1, 0);
+    o.up.set(...(v.up ?? [0, 1, 0]));
     o.lookAt(look);
     o.translateX(lean[0] * reach * 0.045);
     o.translateY(-lean[1] * reach * 0.03);

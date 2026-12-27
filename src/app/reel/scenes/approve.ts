@@ -2,7 +2,7 @@ import { Color, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "thr
 import { beat } from "../cuts";
 import { back, facing, find, fit, hit, into, lerp3, mix, orbit, ramp, rise, smooth, speed, type Kit, type Scene, type View } from "../kit";
 import { haze } from "../world";
-import { AMBER, BUBBLE, BUTTON, CARDS, CHAT, MINT, SEEN, legend, message, plate, task } from "./chat";
+import { BUBBLE, BUTTON, CARDS, CHAT, SEEN, legend, message, plate, task } from "./chat";
 import { FIT } from "./gallop";
 import { upright } from "./screens";
 
@@ -22,7 +22,7 @@ const CW = 4.3, CH = CW * 0.35, WIDE = 5;
 /** Where the key comes to, on a wide screen. Phones have it in the middle. */
 const KX = 1.95, KZ = 1.5;
 
-/** You hand out work and the agents get on with it. One needs an answer, and everything holds until the key goes down. */
+/** You hand out work and the bots get on with it. One needs an answer, and everything holds until the key goes down. */
 export function approve(kit: Kit): Scene {
   const group = new Group();
   const key = kit.models.key!;
@@ -41,12 +41,12 @@ export function approve(kit: Kit): Scene {
   const say = plate(WIDE, BUBBLE.h * px, message()), app = plate(CHAT.w * px, CHAT.h * px, kit.textures.tasks);
   app.position.set((CHAT.w / 2 - BUBBLE.x) * px, (BUBBLE.y - CHAT.h / 2) * px, -0.01);
   chat.add(app, say);
-  const trail = ["Trail apps compared", "Compare three trail apps: offline maps, price"] as const, book = ["Book club questions", "Ten questions for chapters 4 to 6"] as const;
-  const left = plate(CW, CH, task(...trail, "Working", MINT));
-  const right = plate(CW, CH, task(...book, "Working", MINT), task(...book, "Waiting for you", AMBER));
+  const { bots } = kit.textures;
+  const left = plate(CW, CH, task(bots, 0, "Marlow", "Checking backups", "On all three machines"));
+  const right = plate(CW, CH, task(bots, 1, "Otto", "Clearing old files", "On the media box"), task(bots, 2, "Otto", "Delete old files?", "This can't be undone.", true));
   say.renderOrder = 1;
   left.renderOrder = right.renderOrder = 2;
-  const work = kit.letters("Agents work", 1), yes = kit.letters("You approve", 1);
+  const work = kit.letters("Bots work", 1), yes = kit.letters("You approve", 1);
   const start = new Object3D(), glow = haze("#ff9a35", 15);
   glow.position.set(0, 2.2, -6);
   group.add(key, chat, left, right, work, yes, glow);
@@ -81,7 +81,7 @@ export function approve(kit: Kit): Scene {
       app.material.uniforms.uGain.value = mix(1, 0.3, dim);
 
       const lift = smooth(ramp(w, 0.05, 0.6)) * (1 - smooth(ramp(s, 0.1, 0.6)));
-      /* Each task lifts off its own place in the window, on its own half beat. */
+      /* Each bot lifts off its own place in the window, on its own half beat. */
       const place = (m: typeof left, from: { x: number; y: number }, k: number, x: number, y: number, z: number, turn: number) => {
         const u = back(ramp(t, beat(k), beat(k) + 0.6), 1.1), full = tall ? 0.92 : 1;
         m.visible = t > beat(k) && end < 1;
@@ -89,8 +89,8 @@ export function approve(kit: Kit): Scene {
         m.rotation.set(0, turn * u, 0);
         m.scale.set(mix((CARDS.w * px * sc) / CW, full, u), mix((CARDS.h * px * sc) / CH, full, u), 1);
       };
-      place(right, CARDS.book, 58, tall ? 0 : 2.3, (tall ? 2.7 : 2.6) + lift * 0.12, -0.3, tall ? 0 : -0.1);
-      place(left, CARDS.trail, 58.5, tall ? 0 : -2.3, tall ? 4.05 : 2.6, -0.3, tall ? 0 : 0.1);
+      place(right, CARDS.otto, 58, tall ? 0 : 2.3, (tall ? 2.7 : 2.6) + lift * 0.12, -0.3, tall ? 0 : -0.1);
+      place(left, CARDS.marlow, 58.5, tall ? 0 : -2.3, tall ? 4.05 : 2.6, -0.3, tall ? 0 : 0.1);
       const run = Math.max(0, t - beat(58)) * 0.62, pause = beat(61) - beat(58);
       const ran = (w < 0 ? run : pause * 0.62 + Math.max(0, s) * 0.62);
       left.material.uniforms.uRun.value = ran;

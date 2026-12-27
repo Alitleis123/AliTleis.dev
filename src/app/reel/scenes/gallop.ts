@@ -7,15 +7,15 @@ import { clamp, facing, type Kit } from "../kit";
  * from the show and the three after it were drawn by Upflow2x, which also
  * upscaled all of them. 24 frames, four across and six down.
  */
-const N = 24;
+export const N = 24;
 export const cellOf = (i: number): [number, number] => [(i % 4) / 4, 1 - (Math.floor(i / 4) + 1) / 6];
 
 /** While the clip stutters it moves in quarter beats. */
 export const STEP = 1 / 4;
 const RATE = 2 / 3;
 
-/** Where the gallop is, in strides. It steps, waits for the drawings, runs, holds still for the upscale, and runs on in the next chapter. */
-function stride(k: number) {
+/** Where the gallop is, in strides. It steps from drawing to drawing, waits for the missing ones, runs, holds still for the upscale, and runs on in the next chapter. */
+export function stride(k: number) {
   if (k < 37) return ((3 + Math.floor((k - 33) / STEP + 1e-4)) % 6) / 6;
   if (k < 40.8) return 0;
   /* Fast enough to be on the full size drawing when it stops. */
@@ -32,13 +32,14 @@ export const clipUniforms = (kit: Kit) => ({
   uA: { value: new Vector2() }, uB: { value: new Vector2() }, uMix: { value: 0 }, uHold: { value: 0 },
 });
 /** Blends each frame into the next. While the gallop holds still it shows the full size drawing. */
-export const CLIP = /* glsl */ `
+export const FRAME = /* glsl */ `
   uniform sampler2D uTex, uStill; uniform vec2 uA, uB; uniform float uMix, uHold;
   vec3 clip(vec2 q){
     q = clamp(q, .002, .998); vec2 s = q * vec2(.25, 1. / 6.);
     if (uHold > .5) return texture2D(uStill, q).rgb;
     return mix(texture2D(uTex, uA + s).rgb, texture2D(uTex, uB + s).rgb, uMix);
-  }
+  }`;
+export const CLIP = /* glsl */ `${FRAME}
   /* The same picture, made of the red, green and blue lights you see from very close. */
   vec3 pixels(vec2 q){
     vec2 g = q * vec2(1920., 1080.); float near = smoothstep(.5, .1, max(fwidth(g.x), fwidth(g.y)));
@@ -50,7 +51,7 @@ export const CLIP = /* glsl */ `
   }`;
 
 /** The spot on the picture where the camera goes in, and how much of its width is left when it gets there. */
-const SPOT = [0.437, 0.63], LEFT = 1 / 70;
+export const SPOT = [0.437, 0.63], LEFT = 1 / 70;
 /** Straight at the picture on `o`. `e` runs from all of it to a handful of its pixels. */
 export function closeUp(o: Object3D, w: number, h: number, va: number, e: number, off: [number, number] = [0, 0], keep = 0.9) {
   const z = Math.pow(LEFT, e), x = (SPOT[0] - 0.5) * w, y = (SPOT[1] - 0.5) * h;

@@ -1,50 +1,65 @@
-import { Color, Group, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Vector2 } from "three";
+import { Color, Group, Mesh, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, Euler, Vector4 } from "three";
 import { beat, beatOf } from "../cuts";
-import { back, facing, fit, hit, into, lerp3, mix, orbit, out, ramp, rise, sign, smooth, type Kit, type Scene } from "../kit";
+import { back, fit, hit, into, lerp3, mix, out, ramp, rise, sign, smooth, type Kit, type Scene, type View } from "../kit";
 import { haze } from "../world";
-import { flip } from "./edits";
-import { CLIP, FIT, STEP, cellOf, clipUniforms, closeUp, runClip } from "./gallop";
+import { BIG, crane, flip } from "./edits";
+import { CLIP, N, cellOf, clipUniforms, closeUp, runClip, stride } from "./gallop";
 
-const W = 5.2, H = W * (9 / 16), MID = 2.72;
-/** Two drawings from the show, a sixth of a stride apart, and the empty frame between them. */
-const CARD = 3.7, PITCH = 4;
-/** Three drawings, each held for three frames, which is how the show was made. */
-const HELD = 9;
+/** The last domino is cut five ways each way. One piece is left over, and the other 24 are the frames of one gallop. */
+const ACROSS = 5, CW = BIG.w / ACROSS, CH = BIG.h / ACROSS, W = CW * 0.97, H = CH * 0.97;
+const R = (N * CW * 1.045) / (Math.PI * 2), UP = CH / 2 + 0.42;
+const TURN = Math.PI * 2;
 
 const PLAIN = "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }";
 
-/** One drawing. `uP` runs from an empty frame, through pencil lines, to the finished picture. */
-const cel = (kit: Kit, i: number) => new Mesh(new PlaneGeometry(CARD, CARD * (9 / 16)), new ShaderMaterial({
+/** One frame. First a piece of the last picture, then the drawing the show held there, then its own. */
+const card = (kit: Kit, cut: Vector4) => new Mesh(new PlaneGeometry(CW, CH), new ShaderMaterial({
   transparent: true, side: 2,
-  uniforms: { uTex: { value: kit.textures.gallop }, uAt: { value: new Vector2(...cellOf(i * 2)) }, uP: { value: 0 }, uC: { value: new Color("#ffb04a") }, uNew: { value: i % 2 }, uGain: { value: 1 } },
+  uniforms: {
+    uCuts: { value: kit.textures.cuts }, uCut: { value: cut }, uTex: { value: kit.textures.gallop },
+    uOld: { value: new Vector2() }, uA: { value: new Vector2() }, uB: { value: new Vector2() }, uMix: { value: 0 },
+    /** 0 is the piece and 1 is the frame. */
+    uTurned: { value: 0 },
+    /** How much of the held drawing is left, and how far the new one has got: an empty frame, pencil lines, then colour. */
+    uHeld: { value: 1 }, uP: { value: 0 }, uC: { value: new Color("#ffb04a") }, uGain: { value: 1 }, uGap: { value: 0 },
+  },
   vertexShader: PLAIN,
   fragmentShader: /* glsl */ `
-    uniform sampler2D uTex; uniform vec2 uAt; uniform float uP, uNew, uGain; uniform vec3 uC; varying vec2 v;
-    vec3 pic(vec2 q){ return texture2D(uTex, uAt + clamp(q, .002, .998) * vec2(.25, 1. / 6.)).rgb; }
-    float lum(vec2 q){ return dot(pic(q), vec3(.35, .5, .15)); }
+    uniform sampler2D uCuts, uTex; uniform vec4 uCut; uniform vec2 uOld, uA, uB; uniform float uMix, uTurned, uHeld, uP, uGain, uGap; uniform vec3 uC; varying vec2 v;
+    const vec2 S = vec2(.25, 1. / 6.);
+    vec3 at(vec2 c, vec2 q){ return texture2D(uTex, c + clamp(q, .003, .997) * S).rgb; }
+    vec3 pic(vec2 q){ return mix(at(uA, q), at(uB, q), uMix); }
+    float lum(vec2 q){ return dot(at(uA, q), vec3(.35, .5, .15)); }
     void main(){
-      vec2 e = vec2(1. / 380., 1. / 214.);
-      float gx = lum(v + vec2(e.x, 0.)) - lum(v - vec2(e.x, 0.)), gy = lum(v + vec2(0., e.y)) - lum(v - vec2(0., e.y));
-      float line = smoothstep(.035, .2, length(vec2(gx, gy)));
-      float wob = sin(v.y * 23.) * .012 + sin(v.y * 61. + 2.) * .006;
-      float drawn = smoothstep(0., .02, uP * 2.2 - v.x + wob);
-      float filled = smoothstep(0., .1, uP * 2.2 - 1.12 - v.x + wob * 2.);
-      vec2 b = abs(v - .5) * 2.; vec2 px = fwidth(v) * 2.;
-      float rim = max(smoothstep(1. - .009 - px.x, 1. - .009, b.x), smoothstep(1. - .016 - px.y, 1. - .016, b.y));
-      vec3 c = pic(v) * filled + uC * line * drawn * (1. - filled) * 1.7;
-      float head = exp(-abs(uP * 2.2 - v.x + wob) * 60.) * step(.001, uP) * step(uP, .5);
-      c += uC * (head * 2.5 + rim * mix(.12, 1.1, uNew));
-      float a = max(max(filled, line * drawn * .9), max(rim * mix(.6, 1., uNew), max(head, .1 * uNew)));
-      gl_FragColor = vec4(c * uGain, a);
+      vec2 b = abs(v - .5) * 2., px = fwidth(v) * 2.;
+      /* The cut between two pieces. */
+      float edge = max(smoothstep(1. - uGap * .03 - px.x, 1. - uGap * .03, b.x), smoothstep(1. - uGap * .03 - px.y, 1. - uGap * .03, b.y));
+      vec2 q = gl_FrontFacing ? v : vec2(1. - v.x, v.y);
+      if (uTurned < .5) { gl_FragColor = vec4(texture2D(uCuts, uCut.xy + v * uCut.zw).rgb * uGain, 1. - edge * step(.001, uGap)); return; }
+      vec3 c; float a = 1.;
+      if (uP >= 1.) c = pic(q);
+      else {
+        vec2 e = vec2(1. / 300., 1. / 170.);
+        float gx = lum(q + vec2(e.x, 0.)) - lum(q - vec2(e.x, 0.)), gy = lum(q + vec2(0., e.y)) - lum(q - vec2(0., e.y));
+        float line = smoothstep(.035, .2, length(vec2(gx, gy))), wob = sin(q.y * 23.) * .012 + sin(q.y * 61. + 2.) * .006;
+        float drawn = smoothstep(0., .02, uP * 2.2 - q.x + wob), filled = smoothstep(0., .1, uP * 2.2 - 1.12 - q.x + wob * 2.);
+        float head = exp(-abs(uP * 2.2 - q.x + wob) * 50.) * step(.001, uP) * step(uP, .5);
+        vec2 in1 = b / (1. - uGap * .03);
+        float rim = max(smoothstep(1. - .02 - px.x, 1. - .02, in1.x), smoothstep(1. - .034 - px.y, 1. - .034, in1.y));
+        c = pic(q) * filled + uC * (line * drawn * (1. - filled) * 1.8 + head * 2.6 + rim * (1. - filled) * 1.5);
+        a = max(max(filled, line * drawn * .9), max(rim, max(head, .08)));
+        c = mix(c, at(uOld, q), uHeld); a = mix(a, 1., uHeld);
+      }
+      gl_FragColor = vec4(c * uGain, a * (1. - edge));
     }`,
 }));
 
-/** A clip pulled apart into its frames. Most are the same drawing again. The plugin draws what is missing, the clip runs smooth, and then it doubles in size. */
+/** The last domino splits into frames, and they stand up in a ring. Every drawing is held for four of them. The plugin draws the other 18, and the horse runs all the way round. Then it doubles in size. */
 export function upflow(kit: Kit): Scene {
   const group = new Group();
   const clip = clipUniforms(kit);
   const flat = new Mesh(new PlaneGeometry(W, H), new ShaderMaterial({
-    side: 2, uniforms: { ...clip, uLow: { value: 0 }, uWipe: { value: 0 }, uC: { value: new Color("#ffb04a") } },
+    uniforms: { ...clip, uLow: { value: 0 }, uWipe: { value: 0 }, uC: { value: new Color("#ffb04a") } },
     vertexShader: PLAIN,
     fragmentShader: /* glsl */ `
       ${CLIP} uniform float uLow, uWipe; uniform vec3 uC; varying vec2 v;
@@ -56,91 +71,111 @@ export function upflow(kit: Kit): Scene {
         gl_FragColor = vec4(c, 1.);
       }`,
   }));
-  const cels = Array.from({ length: 3 }, (_, i) => { const m = cel(kit, i); m.renderOrder = i ? 1 : 2; group.add(m); return m; });
-  /* The deck. The first drawing goes to the left of the gap and the second to the right. */
-  const deck = Array.from({ length: HELD }, (_, i) => {
-    const m = cel(kit, 0);
-    m.material.uniforms.uAt.value.set(...cellOf(Math.floor(i / 3) * 4));
-    m.material.uniforms.uP.value = 1;
+  flat.position.set(0, UP, -R + 0.012);
+
+  /* The pieces in order round the middle, so none has to cross another to get to its place. Place 0 is straight ahead. */
+  const pieces = Array.from({ length: ACROSS * ACROSS }, (_, i) => ({ c: i % ACROSS, r: Math.floor(i / ACROSS) })).map((p) => ({ ...p, x: (p.c - 2) * CW, z: (2 - p.r) * CH }));
+  const spare = pieces.find((p) => p.c === 2 && p.r === 2)!;
+  const round = pieces.filter((p) => p !== spare).sort((a, b) => ((Math.atan2(a.x, -a.z) + TURN + 0.13) % TURN) - ((Math.atan2(b.x, -b.z) + TURN + 0.13) % TURN));
+  const cards = [...round, spare].map((p, j) => {
+    const m = card(kit, new Vector4((2 + p.c / ACROSS) / 3, (p.r / ACROSS) * 0.5, 1 / ACROSS / 3, 0.5 / ACROSS));
     group.add(m);
-    return m;
+    return { m, p, j, a: (j / N) * TURN, far: Math.hypot(p.x, p.z) / 7 };
   });
   const choppy = kit.letters("Choppy", 1), smoothly = kit.letters("Smooth", 1), slow = kit.letters("93 seconds", 1), fast = kit.letters("33 seconds", 1);
-  const fills = sign(kit, ["Fills the gap"]);
-  const at = new Object3D(), glow = haze("#ff9a3a", 15);
-  at.position.set(0, MID, 0);
+  const fills = sign(kit, ["Fills the gaps"], ["Fills", "the gaps"]);
+  const at = new Object3D(), glow = haze("#ff9a3a", 26);
+  at.position.set(0, UP, -R);
   at.updateMatrixWorld();
-  glow.position.set(0, 2.4, -7);
+  glow.position.set(0, 2.4, -R - 9);
   group.add(flat, choppy, smoothly, slow, fast, fills, glow);
+  const spin = new Quaternion(), face = new Quaternion(), euler = new Euler(0, 0, 0, "YXZ"), AXIS = new Vector3(1, 0, 0);
+
+  /* Up as they fly out, and down to the edge of the ring to look in at it. */
+  const over = (k: number, tall: boolean): View => {
+    const c = crane(k, tall), r = smooth(ramp(k, 33.5, 35.5)), rise = Math.sin(ramp(k, 33, 35.3) * Math.PI) * (tall ? 9 : 11), a = mix(0, 0.62, r) + ramp(k, 35, 37) * 0.22;
+    const low: [number, number, number] = [Math.sin(a) * (R + (tall ? 15 : 8.6)), tall ? 8.6 : 5.2, Math.cos(a) * (R + (tall ? 15 : 8.6))];
+    const pos = lerp3(c.pos, low, r);
+    return { pos: [pos[0], pos[1] + rise, pos[2]], look: [0, mix(0, 0.9, r), mix(0, -1, r)], fov: 0, half: mix(c.half!, tall ? 0.5 : 0.4, r), shift: [0, mix(0.16, 0.3, r)], roll: Math.sin(r * Math.PI) * 0.1 };
+  };
+  /* In the middle of it. `yaw` is where it looks, from straight ahead. */
+  const inside = (yaw: number, z: number, y: number, tall: boolean): View => ({
+    pos: [0, y, z], look: [Math.sin(yaw) * 9, mix(y, UP, 0.8), z - Math.cos(yaw) * 9], fov: 0, half: tall ? 0.5 : 0.42, shift: [0, tall ? 0.24 : 0.27],
+  });
 
   return {
     group,
-    jolts: [[33, 0.5], [37, 0.5], [39.5, 0.6], [41, 1.3]],
+    jolts: [[33, 0.6], [37, 0.5], [41, 1.6]],
     shots: [
-      /* Off the edit's last picture, and round to the side to see that it is a stack of them. */
-      { k: 33, view: (u, s, tall, va) => {
-        const f = facing(at, W, H, FIT, va, 0.94), r = out(ramp(u, 0.02, 0.42), 2.6), g = smooth(ramp(u, 0.1, 1));
-        return { pos: lerp3(f.pos, orbit([0, 0, 0], mix(44, 31, g), tall ? 15 : 11.2, mix(3.6, 3.1, g)), r), look: lerp3(f.look, [0, tall ? 2.4 : 2.3, 0], r), fov: 0, half: mix(FIT, tall ? 0.52 : 0.4, r), roll: Math.sin(r * Math.PI) * 0.06, shift: [0, 0.34 * r] };
-      } },
-      { k: 37, join: { how: "move", pre: 0.35, post: 0.9 }, view: (u, s, tall) => ({ pos: [0.25 - u * 0.5, tall ? 2.6 : 1.75, (tall ? 9.6 : 10) - u * 0.35], look: [0, tall ? 3.3 : 2.05, 0], fov: tall ? 38 : 36, roll: 0 }) },
-      { k: 41, join: { how: "move", pre: 0.45, post: 0.5, arc: [0, 0.2, 2] }, view: (u, s, tall) => ({ pos: orbit([0, 0, 0], mix(-22, 16, u), mix(8.6, 8, u), mix(0.75, 1.3, u)), look: [0, tall ? 2.1 : 2.3, 0], fov: tall ? 38 : 35, roll: mix(-0.05, 0.03, u) }) },
-      /* In on the clip until it is all there is, then into its pixels. The next chapter comes back out of them. */
-      { k: 42.5, join: { how: "move", pre: 0.4, post: 0.6 }, view: (u, s, tall, va) => {
-        const k = beatOf(beat(42.5) + s), e = into(ramp(k, 44.05, 45), 2.4);
-        return { ...closeUp(at, W, H, va, e, [0, tall ? -0.3 : -0.16], tall ? 1.04 : 1.12), shift: [0, 0] };
+      { k: 33, view: (u, s, tall) => over(beatOf(beat(33) + s), tall) },
+      /* Over the near side and down into the middle, to watch the missing ones get drawn. */
+      { k: 37, join: { how: "move", pre: 0.5, post: 1.1, arc: [0, 1.6, 0] }, view: (u, s, tall) => inside(mix(-0.34, 0.2, smooth(u)), mix(-2.6, -4.2, smooth(u)) + (tall ? 2.6 : 0), 1.7, tall) },
+      /* Then all the way round, once. */
+      { k: 41, join: { how: "move", pre: 0.1, post: 0.25 }, view: (u, s, tall) => { const k = beatOf(beat(41) + s); return { ...inside(TURN * (out(ramp(k, 40.95, 41.95), 2.4) - 1) + 0.2 * (1 - ramp(k, 41, 41.6)), mix(-1.6, -4.4, smooth(ramp(k, 41, 42.4))) + (tall ? 2.6 : 0), 1.6, tall), roll: Math.sin(ramp(k, 41, 41.9) * Math.PI) * 0.07 }; } },
+      /* In on the frame ahead until it is all there is, then into its pixels. The next chapter comes back out of them. */
+      { k: 42.65, join: { how: "move", pre: 0.35, post: 0.5 }, view: (u, s, tall, va) => {
+        const k = beatOf(beat(42.65) + s), e = into(ramp(k, 44.05, 45), 2.4);
+        return { ...closeUp(at, W, H, va, e, [0, tall ? -0.17 : -0.09], tall ? 1.04 : 1.12), shift: [0, 0] };
       } },
     ],
     at(t, fx, now, tall) {
-      const k = beatOf(t), spread = back(ramp(t, beat(36.98), beat(37.7)), 0.9), shut = into(ramp(t, beat(40.5), beat(41)), 2.2);
-      const apart = spread * (1 - shut);
+      const k = beatOf(t), phase = Math.floor(stride(k) * N + 1e-3), part = Math.min(1, Math.max(0, stride(k) * N - phase));
       runClip(clip, t);
-      flat.position.set(0, MID, 0);
-      flat.visible = t < beat(33.05) || t >= beat(41);
-      cels.forEach((m, i) => {
-        const u = m.material.uniforms, drawn = i === 1;
-        m.visible = !flat.visible && k >= 36.98 && (i === 0 ? k >= 37.65 : apart > 0.02 && (drawn || k >= 37.65));
-        u.uP.value = drawn ? ramp(t, beat(38.2), beat(39.5)) : 1;
-        /* Side by side, or one above the other on a phone. */
-        m.position.set(tall ? 0 : (i - 1) * PITCH * apart, mix(MID, tall ? 4.6 + (1 - i) * 2.24 : 2.3, apart) + (drawn ? hit(t, 39.5, 7) * 0.12 : 0), i * -0.03 + (drawn ? 0.02 : 0));
-        m.scale.setScalar(mix(W / CARD, 1, apart));
+      flat.visible = k >= 42.4;
+      cards.forEach(({ m, p, j, a, far }) => {
+        const u = m.material.uniforms, last = j === N;
+        /* Off the water from the outside in, over once in the air, and up on its edge in the ring. */
+        const e = smooth(ramp(k, 33.05 + (1 - far) * 0.5, 34.35 + (1 - far) * 0.5)), lift = Math.sin(e * Math.PI) * (3.4 + (j % 3) * 1.1);
+        if (last) {
+          m.position.set(p.x, 0.05 - into(ramp(k, 33.3, 34.6), 2) * 1.5, p.z);
+          m.rotation.set(-Math.PI / 2, 0, 0);
+          m.visible = k < 34.6;
+        } else {
+          const settle = back(ramp(k, 34.1 + (1 - far) * 0.5, 34.7 + (1 - far) * 0.5), 1.6);
+          m.position.set(mix(p.x, Math.sin(a) * R, e), mix(0.05, UP, e) + lift + (e === 1 ? (settle - 1) * 0.1 : 0), mix(p.z, -Math.cos(a) * R, e));
+          euler.set(-Math.PI / 2 * (1 - e), -a * e + (a > Math.PI ? TURN * e : 0), 0);
+          face.setFromEuler(euler);
+          m.quaternion.copy(face).multiply(spin.setFromAxisAngle(AXIS, TURN * e));
+          m.visible = !(flat.visible && j === 0);
+        }
+        u.uGap.value = ramp(k, 33, 33.12);
+        u.uTurned.value = e > 0.36 && !last ? 1 : 0;
+        const own = (j + phase) % N, held = Math.floor(own / 4) * 4, fresh = k < 41 && j % 4 !== 0;
+        u.uOld.value.set(...cellOf(held));
+        u.uA.value.set(...cellOf(fresh || k >= 37 ? own : held));
+        u.uB.value.set(...cellOf((own + 1) % N));
+        u.uMix.value = k >= 40.8 ? part : 0;
+        /* The held ones empty out, and get drawn from straight ahead round to the far side. */
+        const away = Math.min(j, N - j) / (N / 2);
+        u.uHeld.value = fresh ? 1 - ramp(k, 37 + away * 0.3, 37.35 + away * 0.3) : 0;
+        u.uP.value = fresh ? 0.999 * ramp(k, 37.7 + away * 1.5, 39.1 + away * 1.5) : 1;
+        if (fresh && u.uP.value >= 0.999) u.uP.value = 1;
+        u.uGain.value = 1 + hit(t, 41, 4) * 0.9 + (fresh ? hit(t, 39.1 + away * 1.5, 6) * 0.8 : 0) - (k > 42.5 ? 0.45 * ramp(k, 42.5, 42.9) : 0);
       });
-      /* The deck opens from the one picture, a light runs through it a frame at a time, and it closes into the two drawings that matter. */
-      const fan = back(ramp(t, beat(33.1), beat(34.1)), 0.8), lit = Math.floor((k - 34) / STEP + 1e-4), gather = smooth(ramp(t, beat(36.9), beat(37.65)));
-      deck.forEach((m, i) => {
-        const g = Math.floor(i / 3), n = i - 4, side = g === 0 ? -1 : 1, on = k < 34 ? 1 : i === ((lit % HELD) + HELD) % HELD ? 1.25 : 0.3;
-        m.visible = !flat.visible && k < 37.65 && (g < 2 || k < 37.3);
-        m.renderOrder = 10 - i;
-        const x = n * (tall ? 0.12 : 0.62) + (g - 1) * (tall ? 0.08 : 0.42), z = n * (tall ? -0.72 : -0.9) - (g - 1) * 0.4;
-        m.position.set(mix(x * fan, tall ? 0 : side * PITCH, gather), mix(mix(MID, 2.42 + (tall ? 0.5 : 0), fan), tall ? 4.6 - side * 2.24 : 2.3, gather), mix(z * fan - i * 0.002, i * -0.004, gather));
-        m.scale.setScalar(mix(mix(W / CARD, tall ? 0.82 : 0.9, fan), 1, gather) * (g === 2 ? 1 - ramp(gather, 0, 0.8) : 1) + 1e-4);
-        m.material.uniforms.uGain.value = mix(on, 1, gather);
-      });
-      const u = flat.material.uniforms;
-      u.uLow.value = k < 44 ? smooth(ramp(t, beat(42.45), beat(42.9))) : 0;
-      u.uWipe.value = smooth(ramp(t, beat(43.1), beat(43.95)));
-      fit(choppy, tall ? 3.0 : 4.3);
-      fit(smoothly, tall ? 3.3 : 4.3);
-      choppy.position.set(tall ? 3.3 : 2.2, 0.05, tall ? 4.6 : 2.9);
-      choppy.rotation.y = 0.62;
-      smoothly.position.set(0, 0.05, 1.3);
-      rise(choppy, t - beat(34.25), beat(36.6) - beat(34.25));
-      rise(smoothly, t - beat(41.1), beat(42.25) - beat(41.1), 0.03);
-      fills.stand([0, 0, 1.3], [tall ? 3.7 : 6], tall);
-      fills.show(t - beat(38), beat(40.45) - beat(38));
+      const u = flat.material.uniforms, s = W / 5.2;
+      u.uLow.value = k < 44 ? smooth(ramp(t, beat(42.7), beat(43))) : 0;
+      u.uWipe.value = smooth(ramp(t, beat(43.25), beat(44)));
+      fit(choppy, tall ? 7.4 : 7.6);
+      choppy.position.set(tall ? 0 : 0.6, 0.05, 1.5);
+      choppy.rotation.y = 0.7;
+      rise(choppy, t - beat(34.9), beat(36.7) - beat(34.9));
+      fit(smoothly, tall ? 2.9 : 4.2);
+      smoothly.position.set(0, 0.05, -R + 1.9);
+      rise(smoothly, t - beat(41.2), beat(42.5) - beat(41.2), 0.02);
+      fills.stand([0, 0, -R + 2.7], tall ? [1.6, 2.5] : [3.9], tall);
+      fills.show(t - beat(38), beat(40.2) - beat(38));
       /* How long the render took before and after. The line does the work in between. */
-      [slow, fast].forEach((w) => { fit(w, tall ? 1.15 : 2.1); w.position.set(tall ? 0 : -1.25, tall ? 3.25 : 3.3, 0.3); });
-      flip(slow, t - beat(42.5), beat(43.3) - beat(42.5));
-      flip(fast, t - beat(43.55), beat(44.3) - beat(43.55));
-      fx.flash = hit(t, 41, 14) * 0.4 + hit(t, 39.5, 12) * 0.16;
-      fx.split = hit(t, 33, 6) * 0.6 + hit(t, 37, 5) * 0.5 + hit(t, 41, 5) * 1.2;
+      [slow, fast].forEach((w) => { fit(w, (tall ? 1.15 : 2.1) * s); w.position.set(tall ? 0 : -1.25 * s, UP + (tall ? 0.53 : 0.58) * s, -R + 0.3 * s); });
+      flip(slow, t - beat(42.8), beat(43.4) - beat(42.8));
+      flip(fast, t - beat(43.65), beat(44.35) - beat(43.65));
+      fx.flash = hit(t, 41, 14) * 0.45;
+      fx.split = hit(t, 33, 6) * 0.8 + hit(t, 37, 5) * 0.5 + hit(t, 41, 4) * 1.4;
       fx.zoom = hit(t, 41, 8) * 0.16;
       fx.rain = k > 42.7 ? 0 : 1;
-      fx.sky = 0.72;
+      fx.sky = 0.75;
       fx.bloom = 0.4;
-      fx.turn = t * 0.25;
-      fx.rays = hit(t, 41.2, 1.8) * 0.4;
-      fx.raysAt.set(0, 1, 2);
-      fx.rings.push({ x: 0, z: 2, age: t - beat(34.25), power: 0.8 }, { x: 0, z: 1.5, age: t - beat(39.5), power: 0.9 }, { x: 0, z: 2, age: t - beat(41), power: 1.4 });
+      fx.turn = t * 0.2;
+      fx.rings.push({ x: 0, z: 0, age: t - beat(33.05), power: 3 }, { x: 0, z: 0, age: t - beat(34.6), power: 3 }, { x: 0, z: -4, age: t - beat(41), power: 3 });
       glow.material.uniforms.uP.value = 0.1;
     },
   };
