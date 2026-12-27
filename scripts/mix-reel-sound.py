@@ -84,13 +84,18 @@ put(rush(START, 260, 2600, lambda u: u ** 2.6 * np.minimum(1, (1 - u) * 40)), ST
 put(rec("drop", 6000), START, 1)
 # The missing drawing lands in its frame.
 put(rec("click", 5200), beat(39.5), 8)
-# The window lands on the iPad.
+# The last frame of the edit comes down.
+put(rec("land", 900), beat(32.65), 3)
+# The window lands on the iPad, and 10,000 more pour out of it.
 put(rec("land", 1500), beat(53), 6)
+put(rush(1.5, 420, 1500, lambda u: np.minimum(1, u * 3) * (1 - u) ** 1.6), beat(53.35), -9, 0.4)
 # The Approve key: down, a little weight under it, and back up.
 m = np.arange(int(0.22 * SR)) / SR
 put(np.sin(2 * np.pi * (62 * m + 46 * (1 - np.exp(-m * 28)) / 28)) * np.exp(-m * 22), beat(65), 6, 0.004)
 put(rec("press", 6500), beat(65), 5)
 put(rec("press", 3800), beat(65) + 0.13, -6)
+# The counter gets to 4,500.
+put(rec("click", 3600), beat(79.65), 2)
 # Out: the same rush backwards, a drop heard through the glass, and the finger writing.
 put(rush(0.95, 2200, 240, lambda u: np.minimum(1, u * 14) * (1 - u) ** 2.2), END - 0.06, -3, 0)
 put(rec("drop", 1500), END + 0.72, -2)
@@ -110,7 +115,7 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-
 
 # How loud each effect is against the song in the octave where the effect is strongest. Around 0 can be heard without taking over.
 OCT = [(60, 125), (125, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000)]
-for name, at, span in [("tap", 0.0, .12), ("rush", .8, .5), ("drop", START, .2), ("click", beat(39.5) - .01, .06), ("land", beat(53) - .02, .12), ("press", beat(65) - .01, .09), ("out", END, .4), ("glass drop", END + .7, .2), ("write", WRITE, 1.6)]:
+for name, at, span in [("tap", 0.0, .12), ("rush", .8, .5), ("drop", START, .2), ("click", beat(39.5) - .01, .06), ("fall", beat(32.65) - .02, .12), ("land", beat(53) - .02, .12), ("pour", beat(53.5), .4), ("count", beat(79.65) - .01, .06), ("press", beat(65) - .01, .09), ("out", END, .4), ("glass drop", END + .7, .2), ("write", WRITE, 1.6)]:
     s = slice(max(0, int(at * SR)), int((at + span) * SR))
     power = lambda x: [(np.abs(np.fft.rfft(x)) ** 2)[int(a * span):int(b * span) + 1].sum() + 1e-9 for a, b in OCT]
     e, d = power(fx[s]), power((out[s] - fx[s, None]).mean(1))
