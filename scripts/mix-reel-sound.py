@@ -82,10 +82,10 @@ def rush(length, a, b, shape):
 put(rec("tap", 2600), 0.03, 1)
 put(rush(START, 260, 2600, lambda u: u ** 2.6 * np.minimum(1, (1 - u) * 40)), START, -3, START)
 put(rec("drop", 6000), START, 1)
-# The missing drawing lands in its frame.
-put(rec("click", 5200), beat(39.5), 8)
+# The last missing drawing is done.
+put(rec("click", 5200), beat(40.22), 8)
 # The last frame of the edit comes down.
-put(rec("land", 900), beat(32.65), 3)
+put(rec("land", 900), beat(32.9), 3)
 # The window lands on the iPad, and 10,000 more pour out of it.
 put(rec("land", 1500), beat(53), 6)
 put(rush(1.5, 420, 1500, lambda u: np.minimum(1, u * 3) * (1 - u) ** 1.6), beat(53.35), -9, 0.4)
@@ -115,7 +115,7 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-
 
 # How loud each effect is against the song in the octave where the effect is strongest. Around 0 can be heard without taking over.
 OCT = [(60, 125), (125, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000)]
-for name, at, span in [("tap", 0.0, .12), ("rush", .8, .5), ("drop", START, .2), ("click", beat(39.5) - .01, .06), ("fall", beat(32.65) - .02, .12), ("land", beat(53) - .02, .12), ("pour", beat(53.5), .4), ("count", beat(79.65) - .01, .06), ("press", beat(65) - .01, .09), ("out", END, .4), ("glass drop", END + .7, .2), ("write", WRITE, 1.6)]:
+for name, at, span in [("tap", 0.0, .12), ("rush", .8, .5), ("drop", START, .2), ("click", beat(40.22) - .01, .06), ("fall", beat(32.9) - .02, .12), ("land", beat(53) - .02, .12), ("pour", beat(53.5), .4), ("count", beat(79.65) - .01, .06), ("press", beat(65) - .01, .09), ("out", END, .4), ("glass drop", END + .7, .2), ("write", WRITE, 1.6)]:
     s = slice(max(0, int(at * SR)), int((at + span) * SR))
     power = lambda x: [(np.abs(np.fft.rfft(x)) ** 2)[int(a * span):int(b * span) + 1].sum() + 1e-9 for a, b in OCT]
     e, d = power(fx[s]), power((out[s] - fx[s, None]).mean(1))
