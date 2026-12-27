@@ -14,7 +14,7 @@ const summaries: Record<string, string> = {
   upflow2x: "Animation upscaling for DaVinci Resolve",
   "eternal-monitor": "An iPad as a second Windows display",
   "eternal-summary": "Article summaries and Q&A in Chrome",
-  clawtrate: "A desktop app for managing AI agents",
+  clawtrate: "Your own team of AI bots, in one app",
 };
 
 function Links({ project }: { project: Project }) {

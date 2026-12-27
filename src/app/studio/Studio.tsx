@@ -22,7 +22,7 @@ const projectLines: Record<string, string> = {
   upflow2x: "I wanted slow motion without blurry drawings. My Resolve plugin finds the frames an animator held still and fills only the gaps.",
   "eternal-monitor": "I built the Windows display setup and AMD encoder for an app that turns an iPad into a second monitor.",
   "eternal-summary": "Highlight a sentence in Chrome and ask a question without leaving the article.",
-  clawtrate: "I build the Windows client for Clawtrate, where you can give AI agents tasks and approve their tool requests.",
+  clawtrate: "I build the Windows version of Clawtrate, an app for running your own team of AI bots.",
 };
 
 const experienceLines: Record<string, string> = {
