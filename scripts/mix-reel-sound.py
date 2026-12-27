@@ -83,11 +83,9 @@ put(rec("tap", 2600), 0.03, 1)
 put(rush(START, 260, 2600, lambda u: u ** 2.6 * np.minimum(1, (1 - u) * 40)), START, -3, START)
 put(rec("drop", 6000), START, 1)
 # The missing drawing lands in its frame.
-put(rec("click", 5200), beat(27.5), 8)
+put(rec("click", 5200), beat(39.5), 8)
 # The window lands on the iPad.
-put(rec("land", 1500), beat(41), 6)
-# The page comes back with the passage.
-put(rec("page", 7000), beat(54.6), 8)
+put(rec("land", 1500), beat(53), 6)
 # The Approve key: down, a little weight under it, and back up.
 m = np.arange(int(0.22 * SR)) / SR
 put(np.sin(2 * np.pi * (62 * m + 46 * (1 - np.exp(-m * 28)) / 28)) * np.exp(-m * 22), beat(65), 6, 0.004)
@@ -112,7 +110,7 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-
 
 # How loud each effect is against the song in the octave where the effect is strongest. Around 0 can be heard without taking over.
 OCT = [(60, 125), (125, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000)]
-for name, at, span in [("tap", 0.0, .12), ("rush", .8, .5), ("drop", START, .2), ("click", beat(27.5) - .01, .06), ("land", beat(41) - .02, .12), ("page", beat(54.6) - .04, .16), ("press", beat(65) - .01, .09), ("out", END, .4), ("glass drop", END + .7, .2), ("write", WRITE, 1.6)]:
+for name, at, span in [("tap", 0.0, .12), ("rush", .8, .5), ("drop", START, .2), ("click", beat(39.5) - .01, .06), ("land", beat(53) - .02, .12), ("press", beat(65) - .01, .09), ("out", END, .4), ("glass drop", END + .7, .2), ("write", WRITE, 1.6)]:
     s = slice(max(0, int(at * SR)), int((at + span) * SR))
     power = lambda x: [(np.abs(np.fft.rfft(x)) ** 2)[int(a * span):int(b * span) + 1].sum() + 1e-9 for a, b in OCT]
     e, d = power(fx[s]), power((out[s] - fx[s, None]).mean(1))
