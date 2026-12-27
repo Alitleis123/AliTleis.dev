@@ -7,7 +7,7 @@ import CommandPalette, { OPEN_EVENT } from "../components/CommandPalette";
 import Wordmark from "../components/Wordmark";
 import { RESUME_HREF, socials, withBasePath } from "../data";
 import { captions, EDIT_EVENT } from "../reel/captions";
-import { CHAPTERS, END, START, kickAt } from "../reel/cuts";
+import { CHAPTERS, END, START, beat as beatAt, kickAt } from "../reel/cuts";
 import type { Reel } from "../reel/engine";
 import { HELLO, dive, inside, lit, outside } from "../reel/door";
 import { Night, approach, glassSpan, ramp, windowView, type Dot } from "./engine";
@@ -38,6 +38,13 @@ function remember(value?: string) {
 }
 
 const pic = (name: string) => withBasePath(`/night/${name}.webp`);
+/** The window as a flat picture. Tall screens have their own. */
+const Still = ({ first }: { first?: boolean }) => (
+  <picture>
+    <source media="(max-aspect-ratio: 9/10)" srcSet={pic("hero-tall")} />
+    <img className={styles.still} src={pic("hero")} alt="" data-still={first ? "hero" : undefined} {...(first ? { fetchPriority: "high" as const } : { loading: "lazy" as const })} />
+  </picture>
+);
 const Out = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 
 export default function NightPage() {
@@ -52,13 +59,13 @@ export default function NightPage() {
   const { on: loud, play: startSong, pause: stopSong, toggle: toggleSound, indoors, kit } = useSound();
   const go = useRef<{ to: (t: number) => void; run: (on: boolean) => void; want: () => void }>({ to: () => {}, run: () => {}, want: () => {} });
 
-
   useEffect(() => {
     const page = root.current!;
     const holder = stage.current!;
     const calm = matchMedia("(prefers-reduced-motion: reduce)");
     const sections = ["top", "reel", "contact"].map((id) => document.getElementById(id)!);
     const parts = [...page.querySelectorAll<HTMLElement>("[data-part]")];
+    const lines = [...page.querySelectorAll<HTMLElement>("[data-line]")];
     const clips = [...strip.current!.querySelectorAll<HTMLElement>("[data-clip]")];
     const abort = new AbortController();
     const { signal } = abort;
@@ -68,6 +75,8 @@ export default function NightPage() {
     let night: Night | null = null;
     let reel: Reel | null = null;
     let asked = false, gone = false, wanted = false;
+    /* A phone may be on a data plan, so there the 3D waits until somebody touches the page. */
+    let keen = Math.min(innerWidth, innerHeight) >= 700;
     let born = 0;
     try {
       night = new Night(glass, withBasePath(""), () => { born = performance.now(); page.dataset.ready = "1"; });
@@ -273,6 +282,11 @@ export default function NightPage() {
         const on = clock >= Number(p.dataset.from) && clock < Number(p.dataset.to);
         if (on !== (p.dataset.on === "1")) p.dataset.on = on ? "1" : "0";
       }
+      /* Not said yet, being said, or said already. */
+      for (const l of lines) {
+        const at = clock < Number(l.dataset.from) ? "0" : clock < Number(l.dataset.to) ? "1" : "2";
+        if (l.dataset.line !== at) l.dataset.line = at;
+      }
       const n = place === "reel" ? CHAPTERS.findLastIndex((c) => clock >= c.from) : place === "contact" ? clips.length - 1 : -1;
       if (n !== chapter) {
         chapter = n;
@@ -297,7 +311,7 @@ export default function NightPage() {
 
       /* Opening the page part way down never draws the window, so it is asked here too. */
       if (!born) night?.ready();
-      if (born && now - born > (place === "reel" ? 0 : 1400) && !asked) {
+      if (born && keen && now - born > (place === "reel" ? 0 : 1400) && !asked) {
         const net = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
         if (!net?.saveData || place === "reel") fetchReel();
       }
@@ -362,6 +376,7 @@ export default function NightPage() {
       }
       if (shown !== "reel" && born && (e.movementX || e.movementY)) smear(e.clientX - e.movementX, e.clientY - e.movementY, e.clientX, e.clientY, e.pointerType === "mouse" ? 0.9 : 1.3);
     }, { signal, passive: true });
+    for (const sign of ["pointerdown", "touchstart", "scroll", "keydown"] as const) addEventListener(sign, () => { keen = true; }, { signal, passive: true });
     let finger: [number, number] | null = null;
     addEventListener("touchmove", (e) => {
       const t = e.touches[0];
@@ -477,7 +492,7 @@ export default function NightPage() {
         <section id="top" style={{ "--len": TALL.top } as React.CSSProperties}>
           <div className={styles.pin}>
             {/* The picture on its own, until the camera starts and for browsers where it can't. */}
-            <img className={styles.still} src={pic("hero")} alt="" fetchPriority="high" data-still="hero" />
+            <Still first />
             <h1 className={styles.name}>Ali Tleis</h1>
             <div className={styles.intro} data-part="top" data-from="-1" data-to={START * 0.3} data-on="1">
               <p>I study computer science and sociology at Northeastern, build apps at Sideband, and edit anime.</p>
@@ -497,11 +512,11 @@ export default function NightPage() {
                 <img className={styles.frame} src={withBasePath(`/reel/still/${c.still}.webp`)} alt="" loading="lazy" width={1440} height={810} />
                 <div className={styles.words}>
                   <h2>{c.title}</h2>
-                  <div>
-                    <p className={styles.quick} aria-hidden>{c.short}</p>
-                    <p className={styles.whole}>{c.body}</p>
-                    {c.links && <div className={styles.links}>{c.links}</div>}
-                  </div>
+                  <p className={styles.quick} aria-hidden>
+                    {c.lines.map(([k, text], i) => <span key={k} data-line="0" data-from={beatAt(k)} data-to={c.lines[i + 1] ? beatAt(c.lines[i + 1][0]) : 999}>{text} </span>)}
+                  </p>
+                  <p className={styles.whole}>{c.body}</p>
+                  {c.links && <div className={styles.links}>{c.links}</div>}
                 </div>
               </article>
             ))}
@@ -510,11 +525,12 @@ export default function NightPage() {
 
         <section id="contact" style={{ "--len": TALL.contact } as React.CSSProperties}>
           <div className={styles.pin}>
-            <img className={styles.still} src={pic("hero")} alt="" loading="lazy" />
+            <Still />
             <div className={`${styles.intro} ${styles.end}`} data-part="contact" data-from={END + 1.9} data-to={999} data-on="0">
               <h2>Say hi</h2>
               <a className={styles.mail} href={`mailto:${socials.email}`}>{socials.email}</a>
               <div className={styles.links}>
+                <button type="button" onClick={() => window.dispatchEvent(new Event(EDIT_EVENT))}><LuPlay aria-hidden /> Watch the whole edit</button>
                 <Out href={socials.github}>GitHub</Out>
                 <Out href={socials.linkedin}>LinkedIn</Out>
                 <Out href={socials.tiktok}>TikTok</Out>

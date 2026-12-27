@@ -13,12 +13,10 @@ export type Chapter = { id: string; label: string; from: number; to: number };
 const PLAN: [string, string, number][] = [
   ["who", "Ali", 1],
   ["edits", "Edits", 9],
-  ["upflow2x", "Upflow2x", 21],
-  ["eternalmonitor", "EternalMonitor", 33],
-  ["eternal-summary", "Eternal Summary", 45],
+  ["upflow2x", "Upflow2x", 33],
+  ["eternalmonitor", "EternalMonitor", 45],
   ["clawtrate", "Clawtrate", 57],
   ["lincoln-lab", "Lincoln Lab", 69],
-  ["experience", "Experience", 81],
 ];
 const LAST = 97;
 

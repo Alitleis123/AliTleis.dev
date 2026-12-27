@@ -1,83 +1,81 @@
 import type { ReactNode } from "react";
 import { LuGithub, LuPlay } from "react-icons/lu";
 import { featuredProjects, followerLabel, socials } from "../data";
-import { beat, CHAPTERS } from "./cuts";
+import { CHAPTERS } from "./cuts";
 
 const at = (id: string) => featuredProjects.find((p) => p.id === id)!;
-const upflow = at("upflow2x"), monitor = at("eternal-monitor"), summary = at("eternal-summary"), clawtrate = at("clawtrate");
+const upflow = at("upflow2x"), monitor = at("eternal-monitor"), clawtrate = at("clawtrate");
 
 const Out = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 const Code = ({ href }: { href: string }) => <Out href={href}><LuGithub aria-hidden /> GitHub</Out>;
 
-export type Caption = { id: string; from: number; to: number; title: string; short: string; body: ReactNode; links?: ReactNode; still: string };
+/** A line of a caption and the beat it comes in on. */
+export type Line = [number, string];
+export type Caption = { id: string; from: number; to: number; title: string; lines: Line[]; body: ReactNode; links?: ReactNode; still: string };
 
 /** Asks the page to open the whole edit. */
 export const EDIT_EVENT = "night:edit";
 
 const span = (id: string) => { const c = CHAPTERS.find((x) => x.id === id)!; return { from: c.from, to: c.to }; };
-const job = (k: number) => ({ from: beat(k), to: beat(k + 4) });
 
-/** What the words say while each part of the reel is on. The short line is for while it plays, and the rest is there when it stops. */
+/** What the words say in each part of the reel. The lines come in one at a time while it plays, and the body is there when it stops. */
 export const captions: Caption[] = [
   {
-    id: "who", ...span("who"), still: "who", title: "I edit anime and I build software",
-    short: "I'm Ali. I study computer science and sociology at Northeastern.",
-    body: "I'm Ali. I study computer science and sociology at Northeastern, and everything in this reel is something I made or helped make.",
+    id: "who", ...span("who"), still: "who", title: "I'm Ali",
+    lines: [
+      [1.6, "I study computer science and sociology at Northeastern, and I co-founded Sideband, where five of us build video tools."],
+      [5.2, "Everything in this reel is something I made or helped make."],
+    ],
+    body: "I study computer science and sociology at Northeastern, and I co-founded Sideband, where five of us build video tools. Everything in this reel is something I made or helped make.",
+    links: <Out href="https://sideband.studio">sideband.studio</Out>,
   },
   {
     id: "edits", ...span("edits"), still: "edits", title: "My edits",
-    short: "I'm Lightt on TikTok, and this is one of my anime edits.",
-    body: `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut. This one is from Attack on Titan and has 2.2M views.`,
+    lines: [
+      [9.8, `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut.`],
+      [14, "Each shot starts as plain footage. The glow, the lettering and the double exposures are what I add."],
+      [26.4, "This is the finished edit. It's from Attack on Titan and has 2.2M views."],
+    ],
+    body: `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut. Each shot starts as plain footage. The glow, the lettering and the double exposures are what I add. This one is from Attack on Titan and has 2.2M views.`,
     links: <><button type="button" onClick={() => window.dispatchEvent(new Event(EDIT_EVENT))}><LuPlay aria-hidden /> Watch the whole edit</button><Out href={socials.tiktok}>TikTok</Out></>,
   },
   {
     id: "upflow2x", ...span("upflow2x"), still: "upflow2x", title: "Upflow2x",
-    short: "My DaVinci Resolve plugin draws the frames anime leaves out.",
+    lines: [
+      [33.8, "Anime holds each drawing for two or three frames, so slow motion stutters."],
+      [37.8, "My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew the one being filled in here."],
+      [42.7, "One 4K render went from 93 seconds to 33."],
+    ],
     body: "Anime holds each drawing for two or three frames, so slow motion stutters. My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew the ones you see being filled in here. One 4K render went from 93 seconds to 33.",
     links: <><Out href={upflow.demo!}>upflow2x.com</Out><Code href={upflow.repo!} /></>,
   },
   {
     id: "eternalmonitor", ...span("eternalmonitor"), still: "eternalmonitor", title: "EternalMonitor",
-    short: "It turns an iPad into a second screen for a Windows PC.",
+    lines: [
+      [46.4, "It turns an iPad into a second screen for a Windows PC."],
+      [49.6, "I co-founded it and own the display driver setup and AMD encoding."],
+      [53.2, "It has 10,000+ installs, and 1,000+ people use it every week."],
+    ],
     body: "It turns an iPad into a second screen for a Windows PC. I co-founded it and own the display driver setup and AMD encoding. It has 10,000+ installs, and 1,000+ people use it every week.",
     links: <><Out href={monitor.demo!}>eternalmonitor.dev</Out><Code href={monitor.repo!} /></>,
   },
   {
-    id: "eternal-summary", ...span("eternal-summary"), still: "eternal-summary", title: "Eternal Summary",
-    short: "A Chrome extension that sums up a page and shows its sources.",
-    body: "A Chrome extension that sums up the page you're on and answers questions about it. Each answer links to the passage it came from.",
-    links: <><Out href={summary.store!}>Chrome Web Store</Out><Code href={summary.repo!} /></>,
-  },
-  {
     id: "clawtrate", ...span("clawtrate"), still: "clawtrate", title: "Clawtrate",
-    short: "A desktop app for giving tasks to AI agents and approving what they do.",
+    lines: [
+      [57.8, "A desktop app for handing tasks to AI agents and approving what they ask to do."],
+      [62, "I co-own it and run the Windows client, from packaging to updates."],
+    ],
     body: "A desktop app for handing tasks to AI agents and approving what they ask to do. I co-own it and run the Windows client, from packaging to updates.",
     links: <><Out href={clawtrate.demo!}>clawtrate.dev</Out><Code href={clawtrate.repo!} /></>,
   },
   {
     id: "lincoln-lab", ...span("lincoln-lab"), still: "lincoln-lab", title: "MIT Lincoln Laboratory",
-    short: "I built the AI search their engineers use, from proposal to production.",
+    lines: [
+      [73.4, "4,500 windows, one for each engineer who can use the AI search I built there."],
+      [80, "I took it from proposal to production."],
+      [85.3, "Each wave is one search. This is the old wait."],
+      [89.2, "This is the new one, 70% shorter, and it uses 40% fewer tokens."],
+    ],
     body: "4,500 windows, one for each engineer who can use the AI search I built there. I took it from proposal to production, cut query latency by 70% and used 40% fewer tokens.",
-  },
-  {
-    id: "experience", ...job(81), still: "experience", title: "Sideband",
-    short: "Five of us build video tools here.",
-    body: "Co-founder and full-stack engineer since January 2026. Five of us build video tools here.",
-    links: <Out href="https://sideband.studio">sideband.studio</Out>,
-  },
-  {
-    id: "top-choice", ...job(85), still: "top-choice", title: "Top Choice Realty",
-    short: "I built the agent dashboard, summer 2025.",
-    body: "Frontend intern, summer 2025. I built the agent dashboard and cut reconciliation time by 30%.",
-  },
-  {
-    id: "defalco", ...job(89), still: "defalco", title: "Robert DeFalco Realty",
-    short: "I scripted the setup of 20+ office computers, summer 2023.",
-    body: "Technician intern, summer 2023. I scripted the setup of 20+ office computers.",
-  },
-  {
-    id: "northeastern", ...job(93), still: "northeastern", title: "Northeastern University",
-    short: "Class of 2028, and in the Video Editing Club.",
-    body: "Computer science and sociology, class of 2028. I'm in the Video Editing Club.",
   },
 ];

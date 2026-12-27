@@ -154,7 +154,7 @@ function namedProject(q: string, hits: Hit[]): Hit[] {
 const ANSWER_FLOOR = 0.22;
 
 /** What the home page calls the same places. */
-const HOME_IDS: Record<string, string> = { "#timeline": "experience", "#projects": "upflow2x", "#offclock": "edits", "#resume": "contact", "#contact": "contact" };
+const HOME_IDS: Record<string, string> = { "#projects": "upflow2x", "#offclock": "edits", "#resume": "contact", "#contact": "contact" };
 
 const SECTIONS = [
   { id: "about", label: "About", icon: LuUser },

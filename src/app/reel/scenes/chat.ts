@@ -1,0 +1,95 @@
+import { CanvasTexture, Color, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, type Texture } from "three";
+
+export const MINT = "#3ee6c2", AMBER = "#f2b155";
+/** Clawtrate's own screenshot, the message in it and its two tasks, in its pixels. x and y are the middle of each. */
+export const CHAT = { w: 1100, h: 720 }, BUBBLE = { x: 754, y: 281.5, w: 584, h: 63 };
+export const CARDS = { book: { x: 554, y: 425 }, trail: { x: 554, y: 518 }, w: 440, h: 76 };
+/** How much shows on the cut into Clawtrate, in widths of the message, and how bright the message is there. */
+export const SEEN = [1.06, 0.92, 0.92];
+
+/** Draws a texture in the site's own font. */
+export function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D, font: (weight: number, size: number) => string) => void) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const family = getComputedStyle(document.body).fontFamily;
+  draw(c.getContext("2d")!, (weight, size) => `${weight} ${size}px ${family}`);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+export const legend = () => paint(1024, 700, (x, font) => {
+  x.fillStyle = "#000";
+  x.fillRect(0, 0, 1024, 700);
+  x.fillStyle = "#fff";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.font = font(600, 196);
+  x.fillText("Approve", 512, 360, 880);
+});
+/** The message from the screenshot, drawn again so it stays sharp up close. */
+export const message = () => paint(BUBBLE.w * 4, BUBBLE.h * 4, (x, font) => {
+  x.fillStyle = MINT;
+  x.beginPath();
+  x.roundRect(0, 0, BUBBLE.w * 4, BUBBLE.h * 4, 70);
+  x.fill();
+  x.fillStyle = "#0a3b32";
+  const one = "Put the book club questions in a task, and compare the trail apps in another one.";
+  x.font = font(500, 60);
+  x.font = font(500, (60 * 2140) / x.measureText(one).width);
+  x.fillText(one, 56, 104);
+  x.fillText("Tell me when they need me.", 56, 190);
+});
+/** The button on the waiting task, in that card's pixels. */
+export const BUTTON = { x: 1012, y: 222, w: 232, h: 154 };
+/** One of its tasks, drawn bigger. The one that is waiting has a button on it. */
+export const task = (title: string, line: string, status: string, colour: string) => paint(1200, 420, (x, font) => {
+  x.fillStyle = "#1b1d1f";
+  x.strokeStyle = status === "Working" ? "#34383b" : AMBER;
+  x.lineWidth = status === "Working" ? 4 : 9;
+  x.beginPath();
+  x.roundRect(8, 8, 1184, 404, 58);
+  x.fill();
+  x.stroke();
+  x.fillStyle = "#a3a6a8";
+  x.font = font(500, 46);
+  x.fillText("Started a task", 70, 104);
+  x.fillStyle = "#fff";
+  x.font = font(600, 82);
+  x.fillText(title, 70, 212, 780);
+  x.fillStyle = "#a3a6a8";
+  x.font = font(500, 46);
+  x.fillText(line, 70, 292, 790);
+  x.fillStyle = colour;
+  x.font = font(600, 60);
+  x.textAlign = "right";
+  x.fillText(status, 1130, 108);
+  if (status === "Working") return;
+  x.strokeStyle = AMBER;
+  x.lineWidth = 4;
+  x.beginPath();
+  x.roundRect(BUTTON.x - BUTTON.w / 2, BUTTON.y - BUTTON.h / 2, BUTTON.w, BUTTON.h, 24);
+  x.stroke();
+});
+
+/** A flat piece of Clawtrate. `uOther` is what it looks like while it waits. */
+export const plate = (w: number, h: number, map: Texture, other = map) => new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
+  transparent: true, side: 2,
+  uniforms: { uTex: { value: map }, uOther: { value: other }, uWait: { value: 0 }, uRun: { value: -1 }, uGain: { value: 1 }, uMint: { value: new Color(MINT) }, uAmber: { value: new Color(AMBER) } },
+  vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+  fragmentShader: /* glsl */ `
+    uniform sampler2D uTex, uOther; uniform float uWait, uRun, uGain; uniform vec3 uMint, uAmber; varying vec2 v;
+    void main(){
+      vec4 c = mix(texture2D(uTex, v), texture2D(uOther, v), uWait);
+      if (uRun >= 0.) {
+        /* A light runs along the bottom of a task while it is being worked on. */
+        float x = (v.x - .058) / .884, on = step(0., x) * step(x, 1.) * step(.115, v.y) * step(v.y, .155);
+        float head = fract(uRun), tail = head - x;
+        float lit = tail >= 0. ? exp(-tail * 3.2) : exp(-(tail + 1.) * 3.2) * .6;
+        c.rgb = mix(c.rgb, mix(vec3(.05), mix(uMint, uAmber, uWait) * 1.5, mix(lit, .85, uWait)), on);
+      }
+      if (c.a < .02) discard;
+      gl_FragColor = vec4(c.rgb * uGain, c.a);
+    }`,
+}));

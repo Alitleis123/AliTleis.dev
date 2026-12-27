@@ -3,9 +3,9 @@
 import { useEffect } from "react";
 import { withBasePath } from "../data";
 
-/** Where each chapter of the old reel lives on the home page. */
+/** Where each chapter of the old reel lives now. */
 const CHAPTERS: Record<string, string> = {
-  intro: "", projects: "#upflow2x", timeline: "#experience", stack: "#lincoln-lab", offclock: "#edits", resume: "#contact", contact: "#contact",
+  intro: "", projects: "#upflow2x", timeline: "galaxy/#timeline", stack: "#lincoln-lab", offclock: "#edits", resume: "#contact", contact: "#contact",
 };
 
 export default function Moved() {

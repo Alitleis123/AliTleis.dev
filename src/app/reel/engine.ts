@@ -3,25 +3,27 @@ import {
   type Group, type MeshStandardMaterial, type Texture,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { BEAT, CHAPTERS, END, beat, chapterAt } from "./cuts";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { BEAT, END, beat, chapterAt } from "./cuts";
 import { Rain, River, lights, skyline } from "./world";
 import { Post } from "./post";
 import { clamp, letterLook, mix, typeSetter, type Fx, type Join, type Kit, type Scene, type Shot } from "./kit";
 import { SCENES } from "./scenes";
+import { FOOTAGE } from "./scenes/footage";
 
 const SHUTTER = 1 / 30;
 const UP = new Vector3(0, 1, 0);
 /** A camera, boiled down to what two of them need to be mixed. */
 type Pose = { pos: Vector3; turn: Quaternion; half: number; sx: number; sy: number; near: number };
 
-/** Footage. It follows the reel's clock when the reel is running and loops on its own when it is not. */
+/** Footage that follows the reel's clock. */
 export class Clip {
   el: HTMLVideoElement;
   tex: VideoTexture;
   private want = false;
   constructor(src: string) {
     const el = document.createElement("video");
-    el.muted = el.loop = el.playsInline = true;
+    el.muted = el.playsInline = true;
     el.preload = "auto";
     el.crossOrigin = "anonymous";
     el.src = src;
@@ -31,17 +33,16 @@ export class Clip {
     this.tex.minFilter = LinearFilter;
     this.tex.generateMipmaps = false;
   }
-  /** `at` is where the clip should be. `inside` keeps it within one shot while the reel waits. */
-  run(on: boolean, at?: number, rate = 1, inside?: [number, number]) {
-    const el = this.el;
-    if (on !== this.want) {
-      this.want = on;
-      if (on) void el.play().catch(() => {});
+  /** `at` is where the clip should be. While the reel waits, the clip waits with it. */
+  run(on: boolean, at: number, rate: number) {
+    const el = this.el, go = on && rate > 0.02;
+    if (go !== this.want) {
+      this.want = go;
+      if (go) void el.play().catch(() => {});
       else el.pause();
     }
-    if (!on || at === undefined || el.readyState < 1 || el.seeking) return;
-    if (rate > 0.02) { if (Math.abs(el.currentTime - at) > 0.16) el.currentTime = clamp(at, 0, el.duration - 0.05); }
-    else if (inside && (el.currentTime < inside[0] - 0.05 || el.currentTime > inside[1])) el.currentTime = inside[0];
+    if (!on || el.readyState < 1 || el.seeking) return;
+    if (Math.abs(el.currentTime - at) > (go ? 0.16 : 0.02)) el.currentTime = clamp(at, 0, el.duration - 0.05);
   }
   /** Phones only let a video start from a tap, so every clip gets started on the first one. */
   wake() { void this.el.play().then(() => { if (!this.want) this.el.pause(); }).catch(() => {}); }
@@ -74,9 +75,6 @@ export class Reel {
   private jolts: [number, number][] = [];
   private rig = new PerspectiveCamera();
   private shake = new Quaternion();
-  /** Time the water and rain still have to catch up on, for when the picture is held. */
-  private owed = 0;
-  private frame = NaN;
   private fx: Fx = { flash: 0, zoom: 0, split: 0, rays: 0, raysAt: new Vector3(), bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, rings: [] };
   /** Pixels drawn for each one on the page. Drops when a machine can't keep up. */
   scale = 1;
@@ -96,7 +94,7 @@ export class Reel {
   /** Fetches everything the reel needs, then builds each chapter and warms up its shaders. */
   async load() {
     const { base } = this;
-    const steps = 15;
+    const steps = 12;
     let done = 0;
     const tick = <T,>(p: Promise<T>) => p.then((v) => { this.progress = ++done / steps; return v; });
     const pictures = new TextureLoader();
@@ -107,22 +105,19 @@ export class Reel {
       this.kit.textures[name] = t;
       return t;
     }));
-    const gltf = new GLTFLoader();
+    const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const model = (name: string) => tick(gltf.loadAsync(`${base}/reel/${name}.glb`).then((g) => { this.kit.models[name] = g.scene; }));
     const clip = (name: string, src: string) => { const c = new Clip(`${base}${src}`); this.clips[name] = c; this.kit.textures[name] = c.tex; };
-    clip("cut", "/reel/cut.mp4");
-    clip("wall", "/reel/wall.mp4");
+    clip("making", `/reel/making${this.small ? "-s" : ""}.mp4`);
     const [face, sky] = await Promise.all([
       tick(fetch(`${base}/reel/serif.json`).then((r) => r.json())),
       picture("sky", "/reel/sky.webp"),
       picture("gallop", "/reel/gallop.webp"),
       picture("drawing", "/reel/drawing.webp"),
-      picture("page", "/reel/page.webp"),
-      picture("chat", "/reel/chat.webp"),
+      picture("making-stills", "/reel/making.webp"),
       picture("desk", "/reel/desk.webp"),
       picture("host", "/projects/em-host.webp"),
-      picture("studio", "/projects/sideband-hero.webp"),
-      picture("agents", "/projects/top-choice-dashboard.webp"),
+      picture("tasks", "/projects/clawtrate-tasks.webp"),
       ...["headphones", "key", "ipad", "monitor"].map(model),
     ] as [Promise<Parameters<typeof typeSetter>[0]>, Promise<Texture>, ...Promise<unknown>[]]);
     if (this.dead) return;
@@ -252,17 +247,6 @@ export class Reel {
   render({ t, rate, now, dt, lean, beat: thump, door }: Tick) {
     if (!this.ready || this.dead) return;
     const n = chapterAt(t), scene = this.scenes[n]!;
-    const held = rate > 0.02 ? scene.held?.(t) : undefined;
-    if (held) {
-      const k = Math.floor((t - held.from) / held.step + 1e-4);
-      t = held.from + k * held.step;
-      this.owed += dt;
-      now = k * held.step;
-      dt = 0;
-      lean = [0, 0];
-      if (k !== this.frame) { dt = this.owed; this.owed = 0; }
-      this.frame = k;
-    } else { this.owed = 0; this.frame = NaN; }
     const tall = this.w / this.h < 0.95;
     this.scenes.forEach((s) => { s!.group.visible = s === scene; });
     const fx = this.fx;
@@ -273,20 +257,12 @@ export class Reel {
 
     this.aim(this.camera, this.pose(t, lean), door);
     /* Blur needs to know where the camera just was. Right after a change of place that was somewhere else, so it looks ahead instead. */
-    const open = held ? 0 : SHUTTER * Math.min(rate, 5), here = this.cuts[this.cutAt(t)];
+    const open = SHUTTER * Math.min(rate, 5), here = this.cuts[this.cutAt(t)];
     const other = t - open < here.from && here.shot.join?.how !== "move" ? t + open : t - open;
     this.aim(this.eye, this.pose(other, lean), door);
     this.before.copy(this.eye.projectionMatrix).multiply(this.eye.matrixWorldInverse);
 
-    const uses = (name: string) => scene.group.userData[name] as boolean | undefined;
-    const cut = CHAPTERS[1].from;
-    const local = t - cut;
-    const steps = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((k) => beat(k) - beat(0));
-    if (n === 1) {
-      const i = Math.max(0, steps.findLastIndex((s) => local >= s));
-      this.clips.cut.run(true, local, rate, [steps[i] + 0.06, (steps[i + 1] ?? 8.38) - 0.05]);
-    } else this.clips.cut.run(!!uses("cut"));
-    this.clips.wall.run(!!uses("wall"));
+    this.clips.making.run(t > beat(FOOTAGE.from) && t < beat(FOOTAGE.to), t - beat(FOOTAGE.from), rate);
 
     const sky = this.sky!;
     sky.position.x = this.camera.position.x;
@@ -305,7 +281,7 @@ export class Reel {
 
     this.rain.mesh.visible = false;
     this.river.reflect(this.renderer, this.world, this.camera);
-    this.rain.mesh.visible = true;
+    this.rain.mesh.visible = fx.rain > 0;
     this.post.render(this.world, this.camera, this.before, fx, now, door && this.hole(door));
   }
 

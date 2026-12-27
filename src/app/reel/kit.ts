@@ -68,8 +68,6 @@ export type Kit = {
 export type Scene = {
   group: Group;
   shots: Shot[];
-  /** Holds the whole picture, camera included, and lets it move only every `step` seconds. */
-  held?: (t: number) => { from: number; step: number } | undefined;
   /** Beats that hit hard enough to shake the camera, with how hard. */
   jolts?: [number, number][];
   at: (t: number, fx: Fx, now: number, tall: boolean) => void;

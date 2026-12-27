@@ -1,11 +1,20 @@
-import { BoxGeometry, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry } from "three";
-import { beat } from "../cuts";
-import { hit, into, lerp3, mix, out, ramp, sign, smooth, type Kit, type Scene } from "../kit";
+import { BoxGeometry, CanvasTexture, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3 } from "three";
+import { beat, beatOf } from "../cuts";
+import { find, hit, into, lerp3, mix, out, ramp, rise, sign, smooth, type Kit, type Scene, type View, type Word } from "../kit";
 import { haze } from "../world";
+import { LIT, REST, SIZE, above } from "./approve";
+import { paint } from "./chat";
 
 /** One window for each engineer. */
 const PEOPLE = 4500;
 const COL = 0.17, ROW = 0.24;
+
+/** The board the city grows out of. The Approve key sits in the middle of the fourth row, where the space between G and H would be. */
+const HOME = { row: 3, z: -4 }, KEY = { x: 2.35, z: 1.6, w: 2.2, d: 1.46, h: 0.98 };
+const ROWS = ["", "", " ZXCVB NM,./ ", " ASDFG HJKL;'", " QWERT YUIOP[", "\\12345 67890-", "", "", "", ""];
+const STAGGER = [0.5, 0.25, 0.9, 0, -0.35, -0.8, -0.8, -0.8, -0.8, -0.8];
+/** A search used to take this many beats to reach everyone, and now takes 70% less. */
+const SLOW = 10 / 3, FAST = 1;
 
 function random(seed: number) {
   let s = seed;
@@ -13,48 +22,84 @@ function random(seed: number) {
 }
 
 const FOG = /* glsl */ `
-  uniform float uSky; varying float vD; varying float vH;
-  vec3 air(vec3 c){ float f = 1. - exp(-pow(vD * .034, 1.6)); f *= 1. - smoothstep(3., 13., vH) * .45; return mix(c, vec3(.02, .0105, .005) * uSky, clamp(f, 0., 1.)); }
+  uniform float uSky, uClear; varying float vD; varying float vH;
+  vec3 air(vec3 c){ float f = 1. - exp(-pow(vD * .034 * uClear, 1.6)); f *= 1. - smoothstep(3., 13., vH) * .45; return mix(c, vec3(.02, .0105, .005) * uSky, clamp(f, 0., 1.)); }
 `;
 
-/** Towers on the far bank, dark until people start searching. */
+/** The key turns out to be one of many. They grow into towers, dark until people start searching. */
 export function city(kit: Kit): Scene {
   const group = new Group();
   const rnd = random(77);
   const masts: [number, number, number][] = [];
-  const blocks: { x: number; z: number; w: number; d: number; h: number }[] = [];
+  const blocks: { x: number; z: number; w: number; d: number; h: number; key: [number, number, number, number] }[] = [];
+  const streets: typeof blocks = [];
   for (let gz = 0; gz < 10; gz++) for (let gx = -6; gx <= 6; gx++) {
-    if (gx === 0) continue;
+    /* Where it is on the board, and how long after the first one it starts to grow. */
+    const kx = gx * KEY.x + STAGGER[gz], kz = HOME.z - (gz - HOME.row) * KEY.z;
+    const key: [number, number, number, number] = [kx, kz, Math.min(1, Math.hypot(kx, kz - HOME.z) / 16), gz * 13 + gx + 6];
+    if (gx === 0) {
+      /* The middle of the board sinks to make the avenue. */
+      if (gz !== HOME.row) streets.push({ x: 0, z: kz, w: KEY.w, d: KEY.d, h: 0, key });
+      continue;
+    }
     const x = gx * 2.35 + (rnd() - 0.5) * 0.5 - Math.sign(gx) * 0.35, z = 1.5 - gz * 2.6 + (rnd() - 0.5) * 0.5;
     const core = Math.exp(-(x * x * 0.8 + (z + 11) * (z + 11)) / 46);
     const h = 0.8 + rnd() * (gz ? 1.7 : 0.8) + core * (3 + rnd() * 6.4) + gz * 0.2;
     const w = COL * Math.round((1.3 + rnd() * 0.65) / COL), d = COL * Math.round((1.3 + rnd() * 0.7) / COL);
     const top = ROW * Math.round(h / ROW);
-    blocks.push({ x, z, w, d, h: top });
+    blocks.push({ x, z, w, d, h: top, key });
     /* Tall ones step in near the top, and the tallest carry a mast. */
-    if (h > 3.6 && rnd() > 0.35) blocks.push({ x, z, w: w - COL * 2, d: d - COL * 2, h: ROW * Math.round((h * 1.2) / ROW) });
+    if (h > 3.6 && rnd() > 0.35) blocks.push({ x, z, w: w - COL * 2, d: d - COL * 2, h: ROW * Math.round((h * 1.2) / ROW), key: [key[0], key[1], key[2], -1] });
     if (h > 5.4) masts.push([x, h * 1.2, z]);
   }
   const shell = new InstancedBufferGeometry();
   const cube = new BoxGeometry(1, 1, 1);
   shell.index = cube.index;
   for (const k of ["position", "normal"]) shell.setAttribute(k, cube.getAttribute(k));
-  shell.setAttribute("aAt", new InstancedBufferAttribute(new Float32Array(blocks.flatMap((b) => [b.x, b.h / 2, b.z])), 3));
-  shell.setAttribute("aSize", new InstancedBufferAttribute(new Float32Array(blocks.flatMap((b) => [b.w, b.h, b.d])), 3));
-  shell.instanceCount = blocks.length;
-  const time = { uSky: { value: 1 }, uLit: { value: 0 }, uNow: { value: 0 } };
+  const all = [...blocks, ...streets];
+  shell.setAttribute("aAt", new InstancedBufferAttribute(new Float32Array(all.flatMap((b) => [b.x, b.z])), 2));
+  shell.setAttribute("aSize", new InstancedBufferAttribute(new Float32Array(all.flatMap((b) => [b.w, b.h, b.d])), 3));
+  shell.setAttribute("aKey", new InstancedBufferAttribute(new Float32Array(all.flatMap((b) => b.key)), 4));
+  shell.instanceCount = all.length;
+  /* What is printed on each key. */
+  const print = paint(13 * 96, 10 * 64, (x, font) => {
+    x.fillStyle = "#000";
+    x.fillRect(0, 0, 13 * 96, 640);
+    x.fillStyle = "#fff";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.font = font(500, 34);
+    ROWS.forEach((row, r) => [...row].forEach((ch, c) => x.fillText(ch, c * 96 + 48, r * 64 + 33)));
+  }) as CanvasTexture;
+  const time = {
+    uSky: { value: 1 }, uLit: { value: 0 }, uNow: { value: 0 }, uClear: { value: 1 }, uDim: { value: 1 }, uWave: { value: 99 },
+    uUp: { value: 0 }, uBoard: { value: 0 }, uPrint: { value: print }, uKeyAt: { value: new Vector3() }, uKeyLit: { value: 1 },
+  };
   const towers = new Mesh(shell, new ShaderMaterial({
     uniforms: { ...time, uTone: { value: new Color("#050404") } },
     vertexShader: /* glsl */ `
-      attribute vec3 aAt, aSize; varying vec3 vN, vP, vL, vS; varying float vD, vH;
-      void main(){ vS = aSize; vL = position * aSize; vec4 w = modelMatrix * vec4(vL + aAt, 1.); vP = w.xyz; vH = w.y; vN = normal; vD = length(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      attribute vec2 aAt; attribute vec3 aSize; attribute vec4 aKey; uniform float uUp, uBoard;
+      varying vec3 vN, vP, vL, vS; varying float vD, vH, vG, vCell;
+      void main(){
+        /* Keys come up out of the water one ring at a time, then the same rings turn into towers. */
+        float on = clamp(uBoard * 1.5 - aKey.z * 1.4, 0., 1.), g = clamp((uUp * 1.7 - aKey.z * 1.1) / .6, 0., 1.);
+        on = 1. - pow(1. - on, 3.);
+        float x = g - 1., tall = 1. + 1.9 * x * x * x + .9 * x * x, wide = g * g * (3. - 2. * g);
+        vec3 key = vec3(${KEY.w}, ${KEY.h}, ${KEY.d}) * (aKey.w < 0. ? .6 : 1.);
+        vG = wide; vCell = aKey.w;
+        vS = vec3(mix(key.x, aSize.x, wide), max(.01, mix(key.y, aSize.y, tall)), mix(key.z, aSize.z, wide));
+        vL = position * vS;
+        vec2 at = mix(aKey.xy, aAt, wide);
+        vec4 w = modelMatrix * vec4(vL.x + at.x, vL.y + vS.y * .5 - (1. - on) * 1.1 - (aSize.y < .01 ? wide * .3 : 0.), vL.z + at.y, 1.);
+        vP = w.xyz; vH = w.y; vN = normal; vD = length(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uTone; uniform float uLit; varying vec3 vN, vP, vL, vS; ${FOG}
+      uniform vec3 uTone, uKeyAt; uniform float uLit, uKeyLit; uniform sampler2D uPrint; varying vec3 vN, vP, vL, vS; varying float vG, vCell; ${FOG}
       void main(){
         vec2 q = abs(vN.x) > .5 ? vec2(vL.z + vS.z * .5, vL.y + vS.y * .5) : vec2(vL.x + vS.x * .5, vL.y + vS.y * .5);
         vec2 g = q / vec2(${COL}, ${ROW}), f = abs(fract(g) - .5), fw = fwidth(g);
         float glass = smoothstep(.36 + fw.x, .36 - fw.x, f.x) * smoothstep(.37 + fw.y, .37 - fw.y, f.y) * step(abs(vN.y), .5);
-        glass *= smoothstep(1.2, .5, max(fw.x, fw.y));
+        glass *= smoothstep(1.2, .5, max(fw.x, fw.y)) * smoothstep(.2, .7, vG);
         vec3 eye = normalize(cameraPosition - vP);
         float grazing = pow(1. - abs(dot(eye, vN)), 3.);
         float side = max(0., dot(vN, normalize(vec3(-.8, .25, .3))));
@@ -62,6 +107,19 @@ export function city(kit: Kit): Scene {
         c += vec3(.95, .5, .18) * side * .012 * smoothstep(0., 8., vP.y);
         c = mix(c, vec3(.0045, .0045, .006) + vec3(.9, .5, .22) * grazing * .06, glass * .9);
         if (vN.y > .5) c = vec3(.006, .004, .003);
+        if (vG < 1.) {
+          /* A key. The cap is dished and has a word or a letter on it, and the light comes from the one that was pressed. */
+          vec3 k = vec3(.0065, .006, .0065), way = uKeyAt - vP; float far = length(way);
+          vec2 e = abs(vL.xz) - vS.xz * .5 + vec2(.2, .16);
+          float dish = smoothstep(.02, -.02, length(max(e, 0.)) - .07), rim = smoothstep(.05, 0., abs(length(max(e, 0.)) - .07));
+          float lamp = uKeyLit * 1.5 / (1. + far * far * .3);
+          if (vN.y > .5) {
+            k = mix(k * 1.4, k * 2.3, dish) + vec3(1., .5, .16) * (rim * .05 + .012) * lamp;
+            vec2 u = vec2(vL.x / vS.x + .5, .5 - vL.z / vS.z), cell = vec2(mod(vCell, 13.), 9. - floor(vCell / 13.));
+            if (vCell >= 0.) k += texture2D(uPrint, (cell + u) / vec2(13., 10.)).r * vec3(1., .62, .28) * (.1 + lamp * .55);
+          } else k += vec3(1., .5, .16) * max(0., dot(vN, way / far)) * lamp * .3;
+          c = mix(k, c, smoothstep(.1, .8, vG));
+        }
         /* The streets glow once the windows are on. */
         c += vec3(1., .52, .18) * exp(-vP.y * 2.6) * (.003 + .07 * uLit) * step(abs(vN.y), .5);
         gl_FragColor = vec4(air(c), 1.);
@@ -112,12 +170,15 @@ export function city(kit: Kit): Scene {
   const windows = new Mesh(lamp, new ShaderMaterial({
     uniforms: time,
     vertexShader: /* glsl */ `
-      attribute vec3 aAt; attribute vec2 aN, aO; uniform float uLit, uNow; varying float vOn, vS, vD, vH; varying vec2 vQ;
+      attribute vec3 aAt; attribute vec2 aN, aO; uniform float uLit, uDim, uWave; varying float vOn, vS, vD, vH; varying vec2 vQ;
       void main(){
         vec3 side = vec3(aN.y, 0., -aN.x), p = aAt + side * position.x + vec3(0., position.y, 0.);
         vec4 w = modelMatrix * vec4(p, 1.); vD = length(cameraPosition - w.xyz); vH = w.y; vQ = position.xy; vS = aO.y;
         float a = (uLit * 1.12 - aO.x) * 16.;
         vOn = clamp(a, 0., 1.) * (1. + 2.2 * exp(-max(a, 0.) * .55)) * (.35 + .65 * step(.3, fract(a * 1.7 + aO.y) + step(2., a)));
+        /* A search goes out from the water, and each window it reaches has its answer. */
+        float past = uWave - length(aAt.xz * vec2(1., 1.1) - vec2(0., 3.)) - aAt.y * .25;
+        vOn *= mix(uDim, 1., smoothstep(0., .8, past)) + 2.6 * exp(-past * past * (past > 0. ? .16 : 2.5)) * step(uDim, .999);
         gl_Position = projectionMatrix * viewMatrix * w;
         if (vOn <= 0.) gl_Position = vec4(2., 2., 2., 1.);
       }`,
@@ -160,45 +221,86 @@ export function city(kit: Kit): Scene {
   }
   bulbs.frustumCulled = stems.frustumCulled = false;
   group.add(bulbs, stems);
+  /* The key from the chapter before, still lit. */
+  const approve = kit.models.key!.clone(), ink = (find(approve, "cap_top") as Mesh).material as MeshStandardMaterial;
+  approve.scale.setScalar(SIZE);
+  approve.rotation.set(0, 0, 0);
+  approve.visible = true;
   const count = sign(kit, ["AI search for", "4,500+ engineers"], ["AI search for", "4,500+", "engineers"]);
+  const answers = sign(kit, ["Answers in", "70% less time"]);
+  const [ask, answer] = answers.children as Word[];
   const glow = haze("#ff8f2c", 46);
   glow.position.set(0, 3, -27);
-  group.add(towers, windows, count, glow);
+  group.add(towers, windows, approve, count, answers, glow);
 
+  /* Down between the towers while they are still going up, and along the avenue. */
+  const drop = (k: number, tall: boolean): View => {
+    const a = above(Math.min(k, 72), [0, 0, HOME.z], tall), d = smooth(ramp(k, 70.9, 73)), l = smooth(ramp(k, 71.2, 73.1));
+    return { pos: lerp3(a.pos, [0, 0.62, 6.5], d), look: lerp3(a.look, [0.1, 1.7, -5], l), fov: 0, half: mix(a.half!, 0.6, d), roll: Math.sin(d * Math.PI) * -0.1, shift: [0, mix(a.shift![1], 0.1, d)] };
+  };
+  const wide = (k: number, tall: boolean): View => {
+    const r = smooth(ramp(k, 79, 85)) * 0.8 + ramp(k, 79, 85) * 0.2;
+    return { pos: lerp3([-3.2, tall ? 4.6 : 3.2, tall ? 23 : 17], [3.4, tall ? 5.4 : 4.4, tall ? 22 : 15.8], r), look: [0, tall ? 3.8 : 3.2, -6], fov: tall ? 42 : 38, roll: 0 };
+  };
   return {
     group,
-    jolts: [[73, 1]],
+    jolts: [[71, 0.8], [73, 0.7], [77, 1], [89, 0.9]],
     shots: [
-      { k: 69, join: { how: "seam", pre: 0.95, post: 0.9, push: 9, rise: -5 }, view: (u) => { const r = mix(u, into(u, 1.8), 0.6); return { pos: lerp3([0, 0.55, 6.5], [0.05, 0.85, -7], r), look: lerp3([0.2, 1.9, -4], [0, 2.5, -20], r), fov: 60, roll: Math.sin(u * 5) * 0.1, shift: [0, 0] }; } },
-      { k: 73, join: { how: "move", pre: 0.3, post: 0.4 }, view: (u, s, tall) => { const r = out(u, 2.1); return { pos: lerp3([0.4, 0.8, 5], [-3.2, tall ? 4.6 : 3.2, tall ? 23 : 17], r), look: lerp3([0, 3.4, -9], [0, tall ? 3.8 : 3.2, -6], r), fov: mix(54, tall ? 42 : 38, r), roll: mix(-0.06, 0, r) }; } },
-      { k: 77, view: (u, s, tall) => { const r = smooth(u) * 0.8 + u * 0.2; return { pos: lerp3([-3.2, tall ? 4.6 : 3.2, tall ? 23 : 17], [3.6, tall ? 5.4 : 4.4, tall ? 22 : 15.8], r), look: [0, tall ? 3.8 : 3.2, -6], fov: tall ? 42 : 38, roll: 0 }; } },
+      { k: 69, view: (u, s, tall) => drop(69 + 4 * u, tall) },
+      { k: 73, view: (u) => { const r = mix(u, into(u, 1.8), 0.75); return { pos: lerp3([0, 0.62, 6.5], [0.05, 0.85, -7], r), look: lerp3([0.1, 1.7, -5], [0, 2.5, -20], r), fov: 0, half: 0.6, roll: Math.sin(u * 5) * 0.1, shift: [0, 0.1] }; } },
+      { k: 77, join: { how: "move", pre: 0.3, post: 0.4 }, view: (u, s, tall) => { const k = 77 + 8 * u, r = out(ramp(k, 77, 80), 2.1), w = wide(k, tall); return { pos: lerp3([0.4, 0.8, 5], w.pos, r), look: lerp3([0, 3.4, -9], w.look, r), fov: mix(54, w.fov, r), roll: mix(-0.06, 0, r) }; } },
+      /* Higher, to watch a search reach everyone. */
+      { k: 85, join: { how: "move", pre: 0.6, post: 1.6 }, view: (u, s, tall) => ({ pos: lerp3([tall ? 1.5 : 3.8, tall ? 9.5 : 8.6, tall ? 24 : 17.5], [tall ? -1 : -2.6, tall ? 8 : 6.6, tall ? 23 : 16.6], smooth(u) * 0.7 + u * 0.3), look: [0, tall ? 2.6 : 2.2, -5], fov: tall ? 42 : 38, roll: 0 }) },
+      /* All the way back out. The dot on the i closes around it. */
+      { k: 96, join: { how: "move", pre: 0.9, post: 1.2 }, view: (u, s, tall) => { const r = Math.max(0, s); return { pos: [0, 4.2 + r * 1.6, (tall ? 23 : 17) + r * 9 + r * r * 15], look: [0, 3.4, -4], fov: 0, half: tall ? 0.62 : 0.4, shift: [0, 0.3 * (1 - smooth(ramp(r, 0, 0.9)))] }; } },
     ],
     at(t, fx, now, tall) {
-      const lit = 0.44 * ramp(t, beat(69), beat(72.7)) + 0.56 * Math.pow(ramp(t, beat(73) - 0.05, beat(76.2)), 0.85);
+      const k = beatOf(t), grow = smooth(ramp(k, 70.7, 73.2)), night = smooth(ramp(k, 69.5, 72.5));
+      time.uBoard.value = ramp(k, 68.95, 70.6);
+      time.uUp.value = grow;
+      const sink = into(ramp(k, 71.2, 72.4), 1.6);
+      approve.position.set(0, REST - sink * 1.5, HOME.z);
+      approve.visible = k < 72.5;
+      ink.emissiveIntensity = LIT * (1 - sink) + hit(t, 71, 5) * 1.5;
+      time.uKeyAt.value.set(0, 1.5, HOME.z);
+      time.uKeyLit.value = (1 - sink) * (1 + hit(t, 71, 4) * 2.5);
+      const lit = 0.44 * ramp(t, beat(72.3), beat(76.7)) + 0.56 * Math.pow(ramp(t, beat(77) - 0.05, beat(80.2)), 0.85);
       time.uLit.value = lit;
       time.uNow.value = now;
+      /* The old wait, then the new one. */
+      const slow = ramp(k, 85.4, 85.4 + SLOW), fast = ramp(k, 89, 89 + FAST);
+      time.uDim.value = k < 88.9 ? mix(1, 0.2, smooth(ramp(k, 84.8, 85.3))) : k < 90.4 ? 0.2 : 1;
+      time.uWave.value = k < 88.9 ? slow * 34 - 1 : fast * 34 - 1;
+      poles.visible = k > 72.6;
+      poles.position.y = -1.5 * (1 - out(ramp(k, 72.6, 73.4)));
+      bulbs.visible = stems.visible = k > 72.4;
+      bulbs.position.y = stems.position.y = -0.8 * (1 - out(ramp(k, 72.4, 73.2)));
       for (let i = 0; i < posts; i++) {
-        const a = t - beat(69) - 0.1 - Math.floor(i / 2) * 0.12;
+        const a = t - beat(72.4) - Math.floor(i / 2) * 0.13;
         bulbs.setColorAt(i, bulb.setRGB(6, 3, 0.95).multiplyScalar(a < 0 ? 0 : 0.8 + 2 * Math.exp(-a * 5)));
       }
       bulbs.instanceColor!.needsUpdate = true;
       time.uSky.value = 0.5 + lit * 0.9;
-      count.stand([tall ? 0 : -0.2, 0, tall ? 10 : 7.6], tall ? [5, 5.4, 6.2] : [3.5, 7], tall);
-      count.show(t - beat(74.2), 1e9, 0.035);
+      time.uClear.value = 1 - smooth(ramp(k, 95.6, 97)) * 0.7;
+      /* High enough on screen to clear the words along the bottom. */
+      count.stand([tall ? 0 : -0.2, 0, tall ? 10 : 5.4], tall ? [5.8, 6.2, 7.2] : [3.9, 7.8], tall);
+      count.show(t - beat(78.2), beat(84.4) - beat(78.2), 0.035);
+      answers.stand([0, 0, tall ? 10 : 4.4], tall ? [5, 8.4] : [4.2, 8], tall);
+      rise(ask, t - beat(85.3), 99, 0.03, ask.userData.deep);
+      rise(answer, t - beat(89), 99, 0.02, answer.userData.deep);
       red.color.setRGB(2.5 + 2.5 * Math.sin(now * 2.2), 0.4, 0.15);
-      fx.rain = 0.8;
-      fx.sky = 0.16;
-      fx.env = 0.8;
-      fx.swell = 0.7;
-      fx.bloom = 0.75;
-      fx.flash = hit(t, 73, 13) * 0.5;
-      fx.dark = (1 - ramp(t, beat(69), beat(69.6))) * 0.8 ;
-      fx.split = hit(t, 73, 4) * 1.3;
-      fx.zoom = hit(t, 73, 6) * 0.18;
-      fx.rays = hit(t, 74.8, 1.2) * 0.45;
+      fx.rain = mix(1.1, 0.8, night);
+      fx.sky = mix(0.72, 0.16, night);
+      fx.env = mix(1.1, 0.8, night);
+      fx.swell = mix(1, 0.7, night);
+      fx.bloom = mix(0.36, 0.75, night);
+      fx.flash = hit(t, 77, 13) * 0.5 + hit(t, 89, 13) * 0.25;
+      fx.split = hit(t, 71, 5) * 0.6 + hit(t, 77, 4) * 1.3 + hit(t, 89, 5) * 0.7;
+      fx.zoom = hit(t, 77, 6) * 0.18 + hit(t, 89, 7) * 0.08;
+      fx.rays = hit(t, 78.8, 1.2) * 0.45 + hit(t, 89.2, 1.4) * 0.35;
       fx.raysAt.set(0, 1.4, 6);
-      fx.turn = 0.4;
-      fx.rings.push({ x: 0, z: 4, age: t - beat(73), power: 1.5 });
+      fx.turn = mix(1.76, 0.4, night);
+      fx.rings.push({ x: 0, z: HOME.z, age: t - beat(71), power: 2 }, { x: 0, z: 4, age: t - beat(77), power: 1.5 }, { x: 0, z: 4, age: t - beat(89), power: 1.6 });
       glow.material.uniforms.uP.value = 0.02 + 0.1 * lit;
     },
   };

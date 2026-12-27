@@ -35,6 +35,9 @@
 
 .night[data-live] section { height: calc(var(--len) * 100lvh); }
 .night[data-live] .pin { position: sticky; top: 0; height: 100svh; min-height: 0; }
+/* Pinned for good, because a sticky one lets go a screen before the reel is over and takes the words up with it. */
+.night[data-live] :global(#reel) .pin { position: fixed; inset: 0 0 auto; pointer-events: none; }
+.night[data-live] :global(#reel) .part[data-on="1"] .words { pointer-events: auto; }
 
 .name { position: absolute; z-index: 2; left: var(--edge); top: 24svh; font-family: "Instrument Serif", serif; font-style: italic; font-size: clamp(84px, 13vw, 220px); line-height: .9; animation: name-on .5s 2.6s backwards; }
 @keyframes name-on { from { opacity: 0; } }
@@ -55,8 +58,11 @@
 
 .part { position: relative; padding-bottom: 72px; }
 .frame { display: block; width: 100%; height: auto; }
-.words { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px clamp(28px, 4vw, 72px); align-items: start; padding: 22px var(--edge) 0; }
+.words { position: relative; display: grid; grid: "title text" auto "links text" 1fr / minmax(0, 5fr) minmax(0, 7fr); gap: 4px clamp(28px, 4vw, 72px); align-items: start; padding: 22px var(--edge) 0; }
 .words h2, .end h2 { font-family: "Instrument Serif", serif; font-style: italic; font-weight: 400; font-size: clamp(42px, 4.5vw, 78px); line-height: .94; letter-spacing: -.02em; text-wrap: balance; text-shadow: 0 0 30px rgba(7,7,7,.9); }
+.words h2 { grid-area: title; }
+.words p { grid-area: text; }
+.words .links { grid-area: links; }
 .words .quick { display: none; }
 .words p { max-width: 58ch; font-size: clamp(16px, 1.22vw, 20px); line-height: 1.45; color: #f1ede6; text-shadow: 0 0 14px #070707, 0 0 4px #070707; }
 .links { display: flex; flex-wrap: wrap; gap: 0 26px; margin-top: 4px; }
@@ -78,15 +84,19 @@
 }
 @keyframes say { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } }
 
-/* Nobody can read a paragraph and watch at the same time, so there is one line while it plays. */
+/* While it plays the words come in a line at a time, on the beat they talk about. The name gets out of the way of the picture. */
 .night[data-live][data-playing="1"] .quick { display: block; }
 .night[data-live][data-playing="1"] .whole { display: none; }
+.night[data-live][data-playing="1"] .words h2 { font-size: clamp(28px, 2.5vw, 44px); line-height: 1.05; }
+.quick span { transition: opacity .35s, color .6s; }
+.quick [data-line="0"] { opacity: 0; }
+.quick [data-line="2"] { color: #b9b1a4; }
 
 /* Dark behind the words, so they read over anything. */
 .shade { display: none; }
 .night[data-live] .shade { display: block; position: fixed; inset: auto 0 0; height: 42svh; pointer-events: none; background: linear-gradient(transparent, rgba(5,4,3,.66) 42%, rgba(5,4,3,.95) 80%); opacity: 0; transition: opacity .3s; }
 .night[data-place="reel"] .shade { opacity: 1; }
-.night[data-place="reel"][data-playing="1"] .shade { height: 30svh; }
+.night[data-place="reel"][data-playing="1"] .shade { height: 34svh; }
 
 /* ── The end ──────────────────────────────────────────────────────── */
 .night[data-ready] .end h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -152,10 +162,16 @@
 /* ── Phones and tall windows ──────────────────────────────────────── */
 @media (max-width: 860px), (max-aspect-ratio: 9/10) {
   .night { --dock: 44px; }
+  .still { object-position: 0 50%; }
   .intro { right: var(--edge); max-width: none; }
   .night[data-live] :is(.intro)::before { content: ""; position: absolute; z-index: -1; inset: -70px calc(var(--edge) * -1) -80px; background: linear-gradient(transparent, rgba(7,7,7,.82) 34%, rgba(7,7,7,.95)); }
-  .words { grid-template-columns: minmax(0, 1fr); }
+  .words { grid: "title" "text" "links" / minmax(0, 1fr); gap: 8px; }
   .words h2 { font-size: clamp(36px, 10vw, 58px); }
+  /* Room for one line at a time. */
+  .night[data-live][data-playing="1"] .words h2 { font-size: 30px; }
+  .night[data-live][data-playing="1"] .quick { display: grid; min-height: 6.6em; }
+  .quick span { grid-area: 1 / 1; }
+  .quick [data-line="2"] { opacity: 0; }
   .night[data-live] .shade { height: 72svh; background: linear-gradient(transparent, rgba(5,4,3,.72) 42%, rgba(5,4,3,.95) 70%); }
   .night[data-place="reel"][data-playing="1"] .shade { height: 46svh; }
   .wide { display: none !important; }
