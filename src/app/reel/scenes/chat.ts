@@ -3,9 +3,6 @@ import { CanvasTexture, Color, ExtrudeGeometry, Mesh, MeshStandardMaterial, Plan
 export const MINT = "#3ee6c2", AMBER = "#f2b155";
 /** Clawtrate's own screenshot and the message in it, in its pixels. x and y are the middle of the message. */
 export const CHAT = { w: 1100, h: 720 }, BUBBLE = { x: 770, y: 221.2, w: 560, h: 63 };
-/** How much shows on the cut into Clawtrate, in widths of the message, and how bright the message is there. */
-export const SEEN = [1.06, 0.92, 0.92];
-
 /** Draws a texture in the site's own font. */
 export function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D, font: (weight: number, size: number) => string) => void) {
   const c = document.createElement("canvas");

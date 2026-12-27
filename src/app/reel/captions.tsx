@@ -54,7 +54,7 @@ export const captions: Caption[] = [
     lines: [
       [47.8, "It turns an iPad into a second screen for a Windows PC."],
       [50.4, "I co-founded it and own the display driver setup and AMD encoding."],
-      [53.9, "Each of these is one of its 10,000+ installs. 1,000+ people use it every week."],
+      [53.9, "It has 10,000+ installs, and 1,000+ people use it every week."],
     ],
     body: "It turns an iPad into a second screen for a Windows PC. I co-founded it and own the display driver setup and AMD encoding. It has 10,000+ installs, and 1,000+ people use it every week.",
     links: <><Out href={monitor.demo!}>eternalmonitor.dev</Out><Code href={monitor.repo!} /></>,

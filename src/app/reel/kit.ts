@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Quaternion, ShapePath, Vector3,
+  BufferGeometry, Color, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Quaternion, ShapePath, Vector3, Vector4,
   type Material, type Object3D, type Texture,
 } from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
@@ -59,6 +59,10 @@ export function facing(o: Object3D, w: number, h: number, half: number, va: numb
 export type Fx = {
   flash: number; zoom: number; split: number; rays: number; raysAt: Vector3; bloom: number; dark: number;
   rain: number; sky: number; env: number; turn: number; swell: number; fog: number;
+  /** The black water. 1 is the river, and 0 is a place that has none. `gloss` is how much it shows of what is above it, and `wood` makes it a desk. */
+  water: number; gloss: number; wood: number;
+  /** A hole in it: its middle, and half its width and depth. */
+  hole: Vector4;
   /** How long the shutter stays open. 1 is a long smear, and less keeps a big move sharp. */
   blur: number;
   rings: { x: number; z: number; age: number; power: number }[];
@@ -70,6 +74,13 @@ export type Kit = {
   models: Record<string, Group | undefined>;
   textures: Record<string, Texture>;
   letters: (text: string, size: number, look?: Material[]) => Word;
+  /** Things two chapters both need, so the second one can carry on with them. */
+  shared: Map<string, unknown>;
+};
+/** Makes something the first time a chapter asks for it. */
+export const once = <T,>(kit: Kit, name: string, make: () => T): T => {
+  if (!kit.shared.has(name)) kit.shared.set(name, make());
+  return kit.shared.get(name) as T;
 };
 
 export type Scene = {

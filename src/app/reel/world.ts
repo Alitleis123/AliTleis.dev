@@ -60,13 +60,13 @@ export class River {
     this.mesh = new Mesh(new PlaneGeometry(2400, 2400), new ShaderMaterial({
       uniforms: {
         uMirror: { value: this.rt.texture }, uMat: { value: this.matrix }, uT: { value: 0 }, uRain: { value: 1 }, uSwell: { value: 1 },
-        uRings: { value: this.rings }, uPx: { value: new Vector2(1 / 512, 1 / 512) }, uTint: { value: new Color("#070504") }, uFar: { value: 1 },
+        uRings: { value: this.rings }, uPx: { value: new Vector2(1 / 512, 1 / 512) }, uTint: { value: new Color("#070504") }, uFar: { value: 1 }, uGloss: { value: 1 }, uWood: { value: 0 }, uHole: { value: new Vector4() },
       },
       vertexShader: /* glsl */ `
         uniform mat4 uMat; varying vec4 vM; varying vec3 vW;
         void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vM = uMat * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uMirror; uniform float uT, uRain, uSwell; uniform vec4 uRings[4]; uniform vec2 uPx; uniform vec3 uTint;
+        uniform sampler2D uMirror; uniform float uT, uRain, uSwell; uniform vec4 uRings[4]; uniform vec2 uPx; uniform vec3 uTint; uniform float uGloss, uWood; uniform vec4 uHole;
         varying vec4 vM; varying vec3 vW;
         ${NOISE}
         /* One drop per cell, each on its own clock, spreading as a ring. */
@@ -82,6 +82,7 @@ export class River {
           return sum;
         }
         void main(){
+          if (uHole.z > 0. && abs(vW.x - uHole.x) < uHole.z && abs(vW.z - uHole.y) < uHole.w) discard;
           vec2 p = vW.xz; float dist = length(cameraPosition - vW); float nearby = exp(-dist * .07);
           float t = uT;
           vec2 q = p * vec2(.55, .8);
@@ -110,7 +111,14 @@ export class River {
           c /= s;
           float f = .26 + .66 * pow(1. - clamp(v.y, 0., 1.), 3.2);
           float glint = pow(max(0., n.x + n.y), 2.) * 3. * nearby;
-          vec3 col = uTint + c * f * (1. + glint);
+          vec3 col = uTint + c * f * (1. + glint) * uGloss;
+          if (uWood > 0.) {
+            /* Dark oiled walnut. The boards run away from you, and the grain runs along them. */
+            float board = floor(p.x * .32 + .5), g = vn(vec2(p.x * 9. + board * 31., p.y * .55 + board * 7.)), h = vn(vec2(p.x * 42. + board * 3., p.y * 1.7));
+            float seam = smoothstep(.0, .012, abs(fract(p.x * .32 + .5) - .5) * -1. + .5);
+            vec3 wood = mix(vec3(.020, .012, .009), vec3(.052, .030, .021), g * .75 + h * .25) * (.8 + .4 * h21(vec2(board, 3.))) * mix(.35, 1., seam);
+            col = mix(col, wood + c * (.07 + .5 * pow(1. - clamp(v.y, 0., 1.), 4.)) * (.75 + .5 * h) * uGloss, uWood);
+          }
           gl_FragColor = vec4(col, 1.);
         }`,
     }));

@@ -1,10 +1,10 @@
 import {
-  Color, Euler, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene as World, TextureLoader, Vector3, VideoTexture, WebGLRenderer,
+  Color, Euler, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene as World, TextureLoader, Vector3, Vector4, VideoTexture, WebGLRenderer,
   type Group, type MeshStandardMaterial, type Texture,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { BEAT, END, beat, chapterAt } from "./cuts";
+import { BEAT, END, beat } from "./cuts";
 import { Rain, River, lights, skyline } from "./world";
 import { Post } from "./post";
 import { clamp, letterLook, mix, typeSetter, type Fx, type Join, type Kit, type Scene, type Shot } from "./kit";
@@ -13,6 +13,7 @@ import { FOOTAGE } from "./scenes/footage";
 
 const SHUTTER = 1 / 30;
 const UP = new Vector3(0, 1, 0);
+const NIGHT = new Color("#030202"), BLACK = new Color(0, 0, 0);
 /** A camera, boiled down to what two of them need to be mixed. */
 type Pose = { pos: Vector3; turn: Quaternion; half: number; sx: number; sy: number; near: number };
 
@@ -61,7 +62,7 @@ export class Reel {
   private rain: Rain;
   private sky?: Mesh;
   private scenes: (Scene | undefined)[] = [];
-  private kit: Kit = { small: false, models: {}, textures: {}, letters: () => { throw new Error("letters are not ready"); } };
+  private kit: Kit = { small: false, models: {}, textures: {}, letters: () => { throw new Error("letters are not ready"); }, shared: new Map() };
   private clips: Record<string, Clip> = {};
   private before = new Matrix4();
   private view = new Matrix4();
@@ -71,11 +72,11 @@ export class Reel {
   private dead = false;
   private built = false;
   private small: boolean;
-  private cuts: { shot: Shot; from: number; to: number }[] = [];
+  private cuts: { shot: Shot; scene: Scene; from: number; to: number }[] = [];
   private jolts: [number, number][] = [];
   private rig = new PerspectiveCamera();
   private shake = new Quaternion();
-  private fx: Fx = { flash: 0, zoom: 0, split: 0, rays: 0, raysAt: new Vector3(), bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1, rings: [] };
+  private fx: Fx = { flash: 0, zoom: 0, split: 0, rays: 0, raysAt: new Vector3(), bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1, water: 1, gloss: 1, wood: 0, hole: new Vector4(), rings: [] };
   /** Pixels drawn for each one on the page. Drops when a machine can't keep up. */
   scale = 1;
   progress = 0;
@@ -96,7 +97,7 @@ export class Reel {
   /** Fetches everything the reel needs, then builds each chapter and warms up its shaders. */
   async load() {
     const { base } = this;
-    const steps = 14;
+    const steps = 16;
     let done = 0;
     const tick = <T,>(p: Promise<T>) => p.then((v) => { this.progress = ++done / steps; return v; });
     const pictures = new TextureLoader();
@@ -118,6 +119,8 @@ export class Reel {
       picture("drawing", "/reel/drawing.webp"),
       picture("making-stills", "/reel/making.webp"),
       picture("cuts", "/reel/cuts.webp"),
+      picture("song", "/reel/song.webp"),
+      picture("ink", "/reel/ink.webp"),
       picture("desk", "/reel/desk.webp"),
       picture("host", "/projects/em-host.webp"),
       picture("tasks", "/reel/clawtrate.webp"),
@@ -145,7 +148,7 @@ export class Reel {
       this.scenes[i]!.group.visible = false;
     }
     Object.values(this.kit.textures).forEach((t) => { if (!(t instanceof VideoTexture)) this.renderer.initTexture(t); });
-    this.cuts = this.scenes.flatMap((scene) => scene!.shots.map((shot) => ({ shot, from: beat(shot.k), to: 0 })));
+    this.cuts = this.scenes.flatMap((scene) => scene!.shots.map((shot) => ({ shot, scene: scene!, from: beat(shot.k), to: 0 })));
     this.cuts.forEach((c, i) => { c.to = this.cuts[i + 1]?.from ?? END; });
     this.jolts = this.scenes.flatMap((scene) => scene!.jolts ?? []);
     this.progress = 1;
@@ -238,7 +241,7 @@ export class Reel {
     cam.fov = (Math.atan(p.half) * 360) / Math.PI;
     cam.near = p.near;
     cam.position.copy(p.pos);
-    cam.position.y = Math.max(cam.position.y, 0.1);
+    if (this.fx.water > 0) cam.position.y = Math.max(cam.position.y, 0.1);
     cam.quaternion.copy(p.turn);
     cam.updateProjectionMatrix();
     cam.projectionMatrix.elements[8] = -p.sx - (door?.at[0] ?? 0);
@@ -250,11 +253,12 @@ export class Reel {
   /** Draws one frame of the reel. Everything but the rain and the footage depends on `t` alone. */
   render({ t, rate, now, dt, lean, beat: thump, door }: Tick) {
     if (!this.ready || this.dead) return;
-    const n = chapterAt(t), scene = this.scenes[n]!;
+    const { scene } = this.cuts[this.cutAt(t)];
     const tall = this.w / this.h < 0.95;
     this.scenes.forEach((s) => { s!.group.visible = s === scene; });
     const fx = this.fx;
-    Object.assign(fx, { flash: 0, zoom: 0, split: 0, rays: 0, bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1 });
+    Object.assign(fx, { flash: 0, zoom: 0, split: 0, rays: 0, bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1, water: 1, gloss: 1, wood: 0 });
+    fx.hole.set(0, 0, 0, 0);
     fx.rings.length = 0;
     fx.raysAt.set(0, 2, 0);
     scene.at(t, fx, now, tall, this.w / this.h);
@@ -283,8 +287,14 @@ export class Reel {
     this.river.mesh.position.set(this.camera.position.x, 0, this.camera.position.z);
     this.river.mesh.updateMatrixWorld();
 
+    water.uGloss.value = fx.gloss;
+    water.uWood.value = fx.wood;
+    (water.uHole.value as Vector4).copy(fx.hole);
+    sky.visible = fx.sky > 0;
+    this.renderer.setClearColor(fx.water > 0 ? NIGHT : BLACK, 1);
     this.rain.mesh.visible = false;
-    this.river.reflect(this.renderer, this.world, this.camera);
+    if (fx.water > 0) this.river.reflect(this.renderer, this.world, this.camera);
+    this.river.mesh.visible = fx.water > 0;
     this.rain.mesh.visible = fx.rain > 0;
     this.post.render(this.world, this.camera, this.before, fx, now, door && this.hole(door));
   }

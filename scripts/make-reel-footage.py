@@ -4,7 +4,7 @@ usage: python make-reel-footage.py <cut.mp4>
 Needs ffmpeg, numpy and pillow. Reads public/studio/eyes.mp4 (the finished edit) and source.mp4 (what it was cut from).
 <cut.mp4> is the edit already cut to this song: git show ba784aa:public/reel/cut.mp4
 Writes public/reel/making.mp4 and making-s.mp4, with the edit on top and its raw footage underneath, and making.webp
-and cuts.webp with the last frame of each shot. scenes/edits.ts holds the same beats.
+and cuts.webp with the last frame of each shot. scenes/dive.ts and scenes/crowd.ts hold the same beats.
 """
 import pathlib, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
