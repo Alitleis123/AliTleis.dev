@@ -10,8 +10,13 @@ const PC = { w: 1, h: 0.5627 }, PAD = { w: 0.539, h: 0.4042 };
 const BAR = 0.024;
 const HOST = new Vector4(0.31, 0.29, 0.5, 0.32);
 
-/** The wall of iPads. There are 10,044 of them, and together they are the shape of the Clawtrate window. */
-const COLS = 108, ROWS = 93, WALL = { w: 30, h: (30 * CHAT.h) / CHAT.w, y: 0.7, z: -13 };
+/** How big the iPad is here, and how far apart they are when there are more of them. */
+const SCALE = 10.2, BODY = { w: 0.282 * SCALE, h: 0.2158 * SCALE }, APART = { x: BODY.w * 1.045, y: BODY.h * 1.05 };
+/** There are 10,137 of them, and together they are the shape of the Clawtrate window. The first is in the middle of the bottom row. */
+const COLS = 109, ROWS = 93, WALL = { w: COLS * APART.x, h: ROWS * APART.y };
+/** The camera goes back from `CLOSE` to far enough to see them all, each moment as many times further as the last. */
+const CLOSE = 6.4, BACK = [53.35, 55.15];
+const grown = (k: number, end: number) => CLOSE * Math.pow(end / CLOSE, smooth(ramp(k, BACK[0], BACK[1])));
 
 /** A screen that shows its own part of the desktop, so a window dragged between two of them is cut by the edges like a real one. */
 const screen = (kit: Kit, clip: ReturnType<typeof clipUniforms>, shared: Record<string, { value: unknown }>, w: number, h: number) => new ShaderMaterial({
@@ -60,106 +65,132 @@ const screen = (kit: Kit, clip: ReturnType<typeof clipUniforms>, shared: Record<
 });
 
 /**
- * The clip's pixels, from in between them. Each is three lights, and each light
- * is a tower, taller the brighter it is. The ones along `LANE` stay low, so
- * there is an avenue to fly down. The field follows the camera. One unit is one pixel.
+ * The clip's pixels, from just over them. Each is a dark tower with its three
+ * lights on the roof, and its windows are lit in the colour it has in the
+ * picture. The ones along `LANE` stay low, so there is a street to follow. The
+ * field moves with the camera. One unit is one pixel.
  */
 const LANE = Math.round(SPOT[0] * 1920);
 function lamps(clip: ReturnType<typeof clipUniforms>, small: boolean) {
-  const nx = small ? 40 : 64, ny = small ? 46 : 76, n = nx * ny * 3, box = new BoxGeometry(1, 1, 1), g = new InstancedBufferGeometry();
+  const nx = small ? 54 : 92, ny = small ? 84 : 128, n = nx * ny, box = new BoxGeometry(1, 1, 1), g = new InstancedBufferGeometry();
   g.index = box.index;
   for (const k of ["position", "normal"]) g.setAttribute(k, box.getAttribute(k));
-  g.setAttribute("aAt", new InstancedBufferAttribute(new Float32Array(Array.from({ length: n }, (_, i) => { const p = Math.floor(i / 3); return [(p % nx) - nx / 2, Math.floor(p / nx) - ny * 0.3, i % 3]; }).flat()), 3));
+  g.setAttribute("aAt", new InstancedBufferAttribute(new Float32Array(Array.from({ length: n }, (_, i) => [(i % nx) - nx / 2, Math.floor(i / nx) - ny * 0.16]).flat()), 2));
   g.instanceCount = n;
   const m = new Mesh(g, new ShaderMaterial({
-    uniforms: { ...clip, uFoot: { value: new Vector2() }, uUp: { value: 0 }, uFar: { value: nx * 0.5 } },
+    uniforms: { ...clip, uFoot: { value: new Vector2() }, uUp: { value: 0 }, uFar: { value: new Vector2(nx * 0.5, ny * 0.82) } },
     vertexShader: /* glsl */ `
-      ${FRAME} attribute vec3 aAt; uniform vec2 uFoot; uniform float uUp, uFar; varying vec3 vC, vN; varying float vH, vZ, vR;
+      ${FRAME} attribute vec2 aAt; uniform vec2 uFoot, uFar; uniform float uUp; varying vec3 vC, vN, vL; varying float vH, vFar, vFade; varying vec2 vR;
       void main(){
-        vec2 px = floor(uFoot) + aAt.xy, q = (px + .5) / vec2(1920., 1080.);
-        vec3 c = clip(q); float on = aAt.z < .5 ? c.r : aAt.z < 1.5 ? c.g : c.b;
-        vec2 d = (px - uFoot) / vec2(uFar, uFar * 1.6);
+        vec2 px = floor(uFoot) + aAt, q = (px + .5) / vec2(1920., 1080.);
+        vec2 d = (px - uFoot) / uFar;
         float inside = step(0., q.x) * step(q.x, 1.) * step(0., q.y) * step(q.y, 1.);
-        float r = fract(sin(dot(vec3(px, aAt.z), vec3(12.9898, 78.233, 37.719))) * 43758.5453), lane = smoothstep(.9, 2.6, abs(px.x + .5 - ${LANE}.));
-        float fade = smoothstep(1., .35, length(d)), h = max(.001, uUp * (.3 + on * (.5 + 1.6 * r + 11. * pow(r, 5.) + 2.4 * lane * r) * mix(.12, 1., lane)) * smoothstep(1., .75, length(d)) * inside);
-        vC = (aAt.z < .5 ? vec3(1., .04, .015) : aAt.z < 1.5 ? vec3(.03, 1., .1) : vec3(.03, .12, 1.)) * (on + .015) * mix(1., fade, uUp);
-        vN = normal; vH = h; vZ = position.z + .5; vR = r;
-        vec3 p = vec3(px.x + .2 + aAt.z * .3 + position.x * .21, px.y + .5 + position.y * .84, vZ * h);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+        float r = fract(sin(dot(px, vec2(12.9898, 78.233))) * 43758.5453), s = fract(sin(dot(px, vec2(39.346, 11.135))) * 24634.6345), off = abs(px.x - ${LANE}.);
+        float side = smoothstep(.5, 5., off), h = max(.002, uUp * (.14 + .22 * s * step(.5, off) + (1.2 + 2.2 * s + 6.5 * r * r * r) * side) * inside);
+        vC = clip(q); vH = h; vR = vec2(r, s); vL = vec3(position.xy, (position.z + .5) * h); vN = normal; vFar = length(px - uFoot);
+        vFade = mix(1., smoothstep(1., .25, length(d)), uUp);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(px + .5 + position.xy * .84, vL.z, 1.);
         if (inside < .5) gl_Position = vec4(2., 2., 2., 1.);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vC, vN; varying float vH, vZ, vR;
+      uniform float uUp; varying vec3 vC, vN, vL; varying float vH, vFar, vFade; varying vec2 vR;
+      float rnd(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
-        /* Brightest at the top, and lit in floors down the sides, some of them dark. */
-        float side = 1. - step(.5, vN.z), y = vZ * vH * 3.2, px = fwidth(y), f = abs(fract(y) - .5) * 2.;
-        float floors = mix(smoothstep(1., .82, f) * (.25 + 1.1 * step(.35, fract(sin(floor(y) * 7.13 + vR * 91.) * 437.5))), .75, smoothstep(.3, .9, px));
-        gl_FragColor = vec4(vC * mix(3.1, (.3 + 1.6 * pow(vZ, 4.)) * mix(1., floors, smoothstep(.4, 1.2, vH)), side), 1.);
+        float lum = dot(vC, vec3(.3, .55, .15)), haze = exp(-vFar * .045);
+        /* The picture's own light, turned down to a cold night. */
+        vec3 lit = mix(vC, lum * vec3(.42, .86, 1.3), .7), c;
+        if (vN.z > .5) {
+          /* Three lights on the roof. Flat they are the whole pixel, and up here they are lamps on black. */
+          vec2 e = vL.xy * .84; vec3 x = abs(e.x - vec3(-.3, 0., .3)); float wide = mix(.12, .035, uUp), tall = mix(.42, .2, uUp), aa = fwidth(e.x) + .012;
+          vec3 on = smoothstep(wide + aa, wide - aa, x) * smoothstep(tall + aa, tall - aa, abs(e.y)) * vC;
+          c = (on.r * vec3(1., .13, .05) + on.g * vec3(.12, 1., .3) + on.b * vec3(.12, .3, 1.)) * mix(1.5, .7, uUp);
+          c = mix(c, lit * .06, uUp * smoothstep(4., 12., vFar)) + lit * .02 * uUp;
+        } else {
+          float along = (abs(vN.x) > .5 ? vL.y : vL.x) + .5; vec2 at = vec2(along * 5., vL.z * 5.5), id = floor(at), f = abs(fract(at) - .5), aa = fwidth(at);
+          float lamp = step(.42, rnd(id + floor(vR * 97.) + vN.xy * 7.)) * (.25 + .75 * rnd(id.yx + vR * 31.));
+          float glass = smoothstep(.3 + aa.x, .3 - aa.x, f.x) * smoothstep(.27 + aa.y, .27 - aa.y, f.y) * step(.6, at.x + .6) * step(at.y, vH * 5.5 - .35);
+          /* Too small to see one by one, they are a glow on the wall. */
+          c = lit * mix(glass * lamp * 1.15, .15, smoothstep(.35, 1.1, max(aa.x, aa.y))) + lit * .035 * exp(-vL.z * 1.4);
+        }
+        gl_FragColor = vec4(c * vFade * mix(1., haze, uUp), 1.);
       }`,
   }));
   m.frustumCulled = false;
+  m.layers.set(1);
   return m;
 }
 
 /**
- * Every install, as an iPad. They pour out of the one on the right and make a
- * wall, and then each turns over and shows its own piece of one big window.
- * `uFrom` is where that iPad is, with its width.
+ * Every install, as an iPad. Each one slides out from behind the one nearer the
+ * first, ring after ring, as fast as the camera can see them. Then each turns
+ * over and shows its own piece of one big window.
  */
-function crowd(kit: Kit) {
-  const n = COLS * ROWS, g = new InstancedBufferGeometry(), q = new PlaneGeometry(1, 1), at = new Float32Array(n * 2), rnd = new Float32Array(n * 4);
+function crowd(kit: Kit, clip: ReturnType<typeof clipUniforms>) {
+  const n = COLS * ROWS, g = new InstancedBufferGeometry(), q = new PlaneGeometry(1, 1), at = new Float32Array(n * 3), rnd = new Float32Array(n * 4);
   g.index = q.index;
   for (const k of ["position", "uv"]) g.setAttribute(k, q.getAttribute(k));
-  for (let i = 0; i < n; i++) { at[i * 2] = i % COLS; at[i * 2 + 1] = Math.floor(i / COLS); }
+  /* The beat the camera is far enough back for each ring to be most of the way to the edge of the screen. */
+  const when = (r: number) => { let a = BACK[0], b = BACK[1]; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (grown(m, 430) < CLOSE + (r - 0.6) * 6.6) a = m; else b = m; } return a; };
+  const rings = Array.from({ length: 60 }, (_, r) => when(r));
+  for (let i = 0; i < n; i++) {
+    const x = (i % COLS) - (COLS - 1) / 2, y = Math.floor(i / COLS), r = Math.max(Math.abs(x), y * 0.585);
+    at.set([x, y, x || y ? mix(rings[Math.floor(r)], rings[Math.min(59, Math.floor(r) + 1)], r % 1) : BACK[1] - 0.6], i * 3);
+  }
   for (let i = 0; i < rnd.length; i++) rnd[i] = Math.random();
-  g.setAttribute("aAt", new InstancedBufferAttribute(at, 2));
+  g.setAttribute("aAt", new InstancedBufferAttribute(at, 3));
   g.setAttribute("aR", new InstancedBufferAttribute(rnd, 4));
   g.instanceCount = n;
+  const f = (x: number) => x.toFixed(4);
   const m = new Mesh(g, new ShaderMaterial({
     side: 2,
-    uniforms: { uDesk: { value: kit.textures.desk }, uTasks: { value: kit.textures.tasks }, uSay: { value: message() }, uFrom: { value: new Vector4() }, uGo: { value: 0 }, uTurn: { value: 0 }, uShut: { value: 0 }, uNow: { value: 0 } },
+    uniforms: { uClip: clip.uTex, uDesk: { value: kit.textures.desk }, uHost: { value: kit.textures.host }, uTasks: { value: kit.textures.tasks }, uSay: { value: message() }, uK: { value: 0 }, uTurn: { value: 0 }, uShut: { value: 0 }, uPhase: { value: 0 }, uRest: { value: 1 } },
     vertexShader: /* glsl */ `
-      attribute vec2 aAt; attribute vec4 aR; uniform vec4 uFrom; uniform float uGo, uTurn, uNow; varying vec2 vQ, vU; varying float vOn, vR, vEdge, vE;
+      attribute vec3 aAt; attribute vec4 aR; uniform float uK, uTurn, uShut; varying vec2 vQ, vU, vB; varying float vOn, vEdge, vE; varying vec4 vR;
       void main(){
-        vec2 grid = vec2(${COLS}., ${ROWS}.), u = (aAt + .5) / grid, size = vec2(${WALL.w}., ${WALL.h.toFixed(4)}) / grid;
-        vec3 home = vec3((u.x - .5) * ${WALL.w}., ${WALL.y} + u.y * ${WALL.h.toFixed(4)}, ${WALL.z}.);
-        /* The nearest places fill first. */
-        float far = length((home.xy - uFrom.xy) / vec2(22., 21.)), e = clamp((uGo * 1.9 - far * .95 - aR.x * .25) / .7, 0., 1.);
-        e = e * e * (3. - 2. * e); vE = e;
-        vec3 p = mix(uFrom.xyz, home, e);
-        /* Out towards you first, then round and back into the wall. */
-        float arc = sin(e * 3.1416);
-        p += vec3((aR.y - .5) * 5., (aR.z - .3) * 4.5, 5. + aR.w * 6.) * arc;
-        float turn = clamp((uTurn * 1.7 - length((u - vec2(${(BUBBLE.x / CHAT.w).toFixed(3)}, ${(1 - BUBBLE.y / CHAT.h).toFixed(3)})) * vec2(1.2, 1.)) * 1.05 - aR.x * .06) / .3, 0., 1.);
+        vec2 grid = vec2(${COLS}., ${ROWS}.), cell = vec2(${f(APART.x)}, ${f(APART.y)}), u = (aAt.xy + vec2(${(COLS - 1) / 2}., 0.) + .5) / grid;
+        float e = clamp((uK - aAt.z - aR.x * .05) / .3, 0., 1.); e = 1. - pow(1. - e, 3.); vE = e;
+        /* It comes from whichever side the first one is on. */
+        vec2 from = abs(aAt.x) >= aAt.y * .585 ? vec2(sign(aAt.x), 0.) : vec2(0., 1.);
+        vec3 p = vec3(aAt.xy * cell - from * cell * (1. - e), -(1. - e) * .2);
+        float turn = clamp((uTurn * 1.75 - length((u - vec2(${f(BUBBLE.x / CHAT.w)}, ${f(1 - BUBBLE.y / CHAT.h)})) * vec2(1.25, .9)) * 1.1 - aR.y * .05) / .34, 0., 1.);
         turn = turn * turn * (3. - 2. * turn);
         vOn = turn; vEdge = sin(turn * 3.1416);
-        float a = turn * 3.1416 + (1. - e) * (3. + aR.y * 6.), b = (1. - e) * (aR.z - .5) * 9.;
-        vec2 s = mix(vec2(uFrom.w, uFrom.w * .75) * .5, size, smoothstep(0., .55, e));
-        vec3 l = vec3(position.x * s.x, position.y * s.y, 0.);
-        l = vec3(l.x * cos(a), l.y, -l.x * sin(a)); l = vec3(l.x, l.y * cos(b) - l.z * sin(b), l.y * sin(b) + l.z * cos(b));
-        p.z += vEdge * .25;
+        /* As they close up into one screen the gaps between them go. */
+        vec2 size = mix(vec2(${f(BODY.w)}, ${f(BODY.h)}), cell * 1.002, uShut);
+        float a = turn * 3.1416; vec3 l = vec3(position.x * size.x * cos(a), position.y * size.y, -position.x * size.x * sin(a));
         /* Its picture is the right way round on both sides. */
-        vQ = vec2(turn > .5 ? 1. - uv.x : uv.x, uv.y); vU = (aAt + vQ) / grid; vR = aR.w;
+        vQ = vec2(turn > .5 ? 1. - uv.x : uv.x, uv.y); vU = (aAt.xy + vec2(${(COLS - 1) / 2}., 0.) + vQ) / grid; vR = aR; vB = (vQ - .5) * vec2(${f(BODY.w / BODY.h)}, 1.);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p + l, 1.);
         if (e <= 0.) gl_Position = vec4(2., 2., 2., 1.);
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uDesk, uTasks, uSay; uniform float uShut, uNow; varying vec2 vQ, vU; varying float vOn, vR, vEdge, vE;
+      uniform sampler2D uClip, uDesk, uHost, uTasks, uSay; uniform float uShut, uPhase, uRest; varying vec2 vQ, vU, vB; varying float vOn, vEdge, vE; varying vec4 vR;
+      float box(vec2 p, vec2 h, float r){ vec2 d = abs(p) - h + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
       void main(){
-        vec2 b = abs(vQ - .5) * 2., px = fwidth(vQ) * 2.; float open = 1. - uShut;
-        float frame = max(smoothstep(1. - .07 * open - px.x, 1. - .07 * open + px.x * .2, b.x), smoothstep(1. - .09 * open - px.y, 1. - .09 * open + px.y * .2, b.y)) * smoothstep(0., .3, open) * smoothstep(.3, .1, max(px.x, px.y));
-        vec3 own = texture2D(uDesk, vec2(.2 + vQ.x * .6, vQ.y)).rgb * (.6 + .8 * fract(vR * 7.));
-        /* The window that landed on the first one is on all of them. */
-        vec2 w = abs(vQ - vec2(.5, .52)) - vec2(.34, .26);
-        float kind = fract(vR * 13.);
-        vec3 lit = kind < .4 ? vec3(.2, .34, .5) : kind < .7 ? vec3(.75, .42, .14) : kind < .86 ? vec3(.1, .5, .42) : vec3(.62, .58, .52);
-        own = mix(own, lit * (.35 + .9 * fract(vR * 29.)) * (.85 + .15 * sin(uNow * 2. + vR * 40.)), step(max(w.x, w.y), 0.));
+        float px = fwidth(vB.y), open = 1. - uShut; vec2 half2 = vec2(${f(BODY.w / BODY.h / 2)}, .5);
+        float body = box(vB, half2, .075 * open);
+        if (body > px * .5 && uShut < .99) discard;
+        float glass = box(vB, half2 * vec2(.936, .918), .03);
+        /* What somebody has open on it: his clip, the app itself or nothing. */
+        vec2 s = (vQ - .5) / vec2(.936, .918) + .5; float kind = fract(vR.w * 13.);
+        vec3 own = texture2D(uDesk, vec2(.14 + s.x * .72, s.y)).rgb * .62;
+        vec2 w = (s - vec2(.5 + (vR.z - .5) * .1, .53)) / vec2(.84, .63) + .5, in1 = step(0., w) * step(w, vec2(1.));
+        if (in1.x * in1.y > 0.) {
+          float n = mod(floor(uPhase + vR.y * 24.), 24.); vec2 at = vec2(mod(n, 4.) * .25, 1. - (floor(n / 4.) + 1.) / 6.);
+          if (kind < .5) own = texture2D(uClip, at + clamp(w, .01, .99) * vec2(.25, 1. / 6.)).rgb;
+          else if (kind < .75) own = texture2D(uHost, w).rgb * .95;
+        }
+        own *= .55 + .6 * fract(vR.w * 29.);
         vec3 c = texture2D(uTasks, vU).rgb;
         vec2 p = vec2(vU.x * ${CHAT.w}., (1. - vU.y) * ${CHAT.h}.), m = (p - vec2(${BUBBLE.x}., ${BUBBLE.y})) / vec2(${BUBBLE.w}., ${BUBBLE.h}.) + .5;
+        c *= uRest;
         /* The message in it, drawn sharp enough to go right up to. */
-        if (m.x > 0. && m.x < 1. && m.y > 0. && m.y < 1.) { vec4 s = texture2D(uSay, vec2(m.x, 1. - m.y)); c = mix(c, s.rgb * ${SEEN[2]}, s.a); }
+        if (m.x > 0. && m.x < 1. && m.y > 0. && m.y < 1.) { vec4 t = texture2D(uSay, vec2(m.x, 1. - m.y)); c = mix(c, t.rgb * ${SEEN[2]}, t.a); }
         c = mix(own, c, step(.5, vOn));
-        c = mix(c, vec3(.004), frame) + vec3(1., .72, .4) * vEdge * .35;
+        /* Black round the screen, and light along its metal edge. */
+        float bezel = smoothstep(-px, px, glass) * open, metal = smoothstep(-.022 - px, -.022, body) * open * smoothstep(.12, .04, px);
+        c = mix(c, vec3(.003), bezel) + vec3(1., .74, .46) * metal * (.10 + .5 * max(0., dot(vB, vec2(-.5, .86)) / (length(vB) + .001)));
+        c += vec3(1., .72, .42) * vEdge * .16;
         gl_FragColor = vec4(c, 1.);
       }`,
   }));
@@ -167,12 +198,12 @@ function crowd(kit: Kit) {
   return m;
 }
 
-/** Out from between a screen's own lights to the PC it belongs to. The iPad beside it wakes up as the second screen, and a window is dragged across the gap. Then there are 10,000 of them, and they are all one screen. */
+/** Over a screen's own lights and straight back out to the PC it belongs to. The iPad beside it wakes up as the second screen, and a window is dragged across the gap. Then there are 10,000 of them, and they are all one screen. */
 export function monitor(kit: Kit): Scene {
   const group = new Group();
   const pc = kit.models.monitor!, pad = kit.models.ipad!;
   pc.scale.setScalar(8.4);
-  pad.scale.setScalar(10.2);
+  pad.scale.setScalar(SCALE);
   group.add(pc, pad);
   const clip = clipUniforms(kit);
   const win = new Vector4(), app = new Vector4(), cur = new Vector2(), grab = { value: 0 };
@@ -189,23 +220,21 @@ export function monitor(kit: Kit): Scene {
     face.add(o);
     return { o, w: b.max.x - b.min.x, h: b.max.y - b.min.y, x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2, z: b.max.z + z };
   };
-  const from = spot(pcFace, 0.002), tablet = spot(padFace, 0.002);
-  const field = lamps(clip, kit.small), wall = crowd(kit), say = new Object3D();
-  /* The message in the big window. The next chapter starts on it. */
-  const wide = (WALL.w * BUBBLE.w) / CHAT.w;
-  say.position.set(((BUBBLE.x - CHAT.w / 2) / CHAT.w) * WALL.w, WALL.y + (0.5 - (BUBBLE.y - CHAT.h / 2) / CHAT.h) * WALL.h, WALL.z);
-  say.updateMatrixWorld();
-  group.add(field, wall);
-  const one = kit.letters("One screen", 1), count = sign(kit, ["10,000+ installs"], ["10,000+", "installs"]), plus = kit.letters("Plus an iPad", 1);
+  const from = spot(pcFace, 0.002);
+  const field = lamps(clip, kit.small), wall = crowd(kit, clip), say = new Object3D();
+  group.add(field, wall, say);
+  const count = sign(kit, ["10,000+ installs"], ["10,000+", "installs"]), plus = kit.letters("Plus an iPad", 1);
   const glow = haze("#ffab52", 15);
   glow.position.set(0, 2.4, -6);
-  group.add(one, count, plus, glow);
+  group.add(count, plus, glow);
+  /* The message in the big window. The next chapter starts on it. */
+  const wide = (WALL.w * BUBBLE.w) / CHAT.w;
   const v0 = new Vector3(), q0 = new Quaternion(), ahead = new Vector3(), over = new Vector3(), away = new Vector3();
 
   /** Where the camera is over the pixels, in pixels, and how far it has tipped up from straight at them. */
   const flight = (k: number) => {
-    const go = ramp(k, 45.1, 47.4), high = mix(24, 1.9, smooth(ramp(k, 45, 45.65)));
-    return { x: LANE - 960 + Math.sin(go * 6) * 0.25, y: (SPOT[1] - 0.5) * 1080 + 25 * go, z: high * Math.pow(29, into(ramp(k, 46.85, 47.35), 2)), tip: 1.5 * smooth(ramp(k, 45.02, 45.6)) * (1 - smooth(ramp(k, 46.85, 47.33))), lean: Math.sin(ramp(k, 45.3, 47) * Math.PI * 2) * 0.16 };
+    const down = smooth(ramp(k, 45, 45.95)), up = into(ramp(k, 47.05, 47.95), 1.8);
+    return { x: LANE + 0.5 - 960, y: (SPOT[1] - 0.5) * 1080 + 34 * mix(ramp(k, 45.3, 47.7), smooth(ramp(k, 45.3, 47.7)), 0.6), z: mix(24, 1.9, down) * Math.pow(18, up), tip: 1.46 * smooth(ramp(k, 45.1, 45.95)) * (1 - smooth(ramp(k, 47, 47.8))), lean: Math.sin(ramp(k, 45.6, 47.6) * Math.PI * 2) * 0.05 };
   };
   const between = (k: number, half: number, up: number): View => {
     from.o.matrixWorld.decompose(over, q0, v0);
@@ -213,48 +242,51 @@ export function monitor(kit: Kit): Scene {
     over.add(ahead.set(f.x * px, f.y * px, f.z * px).applyQuaternion(q0));
     ahead.set(0, Math.sin(f.tip), -Math.cos(f.tip)).applyQuaternion(q0);
     away.set(Math.sin(f.lean) * 0.6, Math.cos(f.tip), Math.sin(f.tip)).applyQuaternion(q0);
-    return { pos: over.toArray(), look: over.clone().addScaledVector(ahead, 40 * px).toArray(), up: away.toArray(), fov: 0, half, near: f.z * px * 0.06, shift: [0, up] };
+    return { pos: over.toArray(), look: over.clone().addScaledVector(ahead, 40 * px).toArray(), up: away.toArray(), fov: 0, half, near: f.z * px * 0.1, shift: [0, up] };
   };
-  const desk = (u: number, tall: boolean): [number, number, number] => orbit([0.5, 0, 0], mix(9, 2, u), tall ? 8.8 : 9.3, 1.9);
+  /** The middle of the two of them, and of the wall. */
+  const MID = 0, first = (tall: boolean): [number, number, number] => (tall ? [0, 1.72, 1.1] : [2.48, 2.42, 0.42]);
+  const all = (tall: boolean, va: number) => Math.max(WALL.h / 0.62, (WALL.w * (tall ? 1.04 : 1.1)) / va) / 0.84;
 
   return {
     group,
-    jolts: [[49, 0.9], [51, 0.4], [53, 1.1]],
+    jolts: [[49, 0.6], [51, 0.3], [53, 0.8]],
     shots: [
-      /* Down between the lights, along the street of them, and up and out until it is a window on a PC. */
+      /* Down to the lights, low over them, and straight back out until they are a window on a PC. */
       { k: 45, view: (u, s, tall, va) => {
-        const k = beatOf(beat(45) + s), r = smooth(ramp(k, 45, 45.5)) * (1 - smooth(ramp(k, 46.8, 47.3))), low = between(Math.min(k, 47.3), mix(FIT, 0.62, r), 0);
-        const e = out(ramp(k, 47.25, 48.2), 2), w = from.o.getWorldScale(v0).x * from.w * 0.4;
-        const first = closeUp(from.o, w, (w * 9) / 16, va, 1, [0, 0], tall ? 1.04 : 1.12);
-        if (k < 45.2) { const a = smooth(ramp(k, 45, 45.2)); return { ...low, pos: lerp3(first.pos, low.pos, a), look: lerp3(first.look, low.look, a), near: Math.min(first.near!, low.near!) }; }
+        const k = beatOf(beat(45) + s), r = smooth(ramp(k, 45, 45.8)) * (1 - smooth(ramp(k, 47, 47.8))), low = between(Math.min(k, 47.95), mix(FIT, 0.52, r), 0.16 * r);
+        if (k < 45.25) { const w = from.o.getWorldScale(v0).x * from.w * 0.4, a = smooth(ramp(k, 45, 45.25)), f = closeUp(from.o, w, (w * 9) / 16, va, 1, [0, 0], tall ? 1.04 : 1.32); return { ...low, pos: lerp3(f.pos, low.pos, a), look: lerp3(f.look, low.look, a), near: Math.min(f.near!, low.near!) }; }
+        const e = smooth(ramp(k, 47.6, 49.05));
         if (e <= 0) return low;
-        const far = orbit([0, 0, 0], mix(-20, -9, u), tall ? 11 : 9.6, mix(1.9, 2.1, u)), look: [number, number, number] = tall ? [0, 2.6, 0] : [0.35, 2.22, 0];
+        const far = orbit([MID, 0, 0], mix(-11, -5, u), tall ? 11 : 8.9, mix(2.1, 2.25, u)), look: [number, number, number] = tall ? [0, 2.75, 0] : [MID, 2.42, 0];
         /* Each moment as many times further out as the last, which is what makes it feel like one long way. */
         const start = new Vector3(...low.look).distanceTo(new Vector3(...low.pos)), end = new Vector3(...far).distanceTo(new Vector3(...look)), d = start * Math.pow(end / start, e), g = (d - start) / (end - start);
-        return { pos: lerp3(low.pos, far, g), look: lerp3(low.look, look, g), fov: 0, near: Math.min(0.05, d * 0.06), half: mix(low.half!, tall ? 0.62 : 0.36, g), shift: [0, 0.36 * g] };
+        return { pos: lerp3(low.pos, far, g), look: lerp3(low.look, look, g), up: lerp3(low.up!, [0, 1, 0], g), fov: 0, near: Math.min(0.05, d * 0.06), half: mix(low.half!, tall ? 0.62 : 0.4, g), shift: [0, 0.2 * g] };
       } },
-      { k: 49, join: { how: "move", pre: 0.3, post: 0.7 }, view: (u, s, tall) => ({ pos: orbit([0.5, 0, 0], mix(6, 12, u), tall ? mix(9, 8.4, u) : mix(9.3, 9, u), 2.1), look: tall ? [0, 2.5, 0] : [0.45, 2.22, 0], fov: tall ? 27 : 34, roll: 0 }) },
+      { k: 49.1, join: { how: "move", pre: 0.05, post: 0.9 }, view: (u, s, tall) => ({ pos: orbit([MID, 0, 0], mix(-5, 5, smooth(u)), tall ? mix(11, 10.4, u) : mix(8.9, 8.4, u), 2.25), look: tall ? [0, 2.75, 0] : [MID, 2.42, 0], fov: 0, half: tall ? 0.62 : 0.4, shift: [0, 0.2] }) },
       /* In close where the two screens meet, for the window that is on both. */
-      { k: 51, join: { how: "move", pre: 0.6, post: 0.7 }, view: (u, s, tall) => (tall
-        ? { pos: [mix(-0.5, 0.4, u), 3.1, 8.2], look: [0, 2.6, 0.3], fov: 22, roll: 0 }
-        : { pos: [mix(0.4, 1.7, u), 2.5, 5.9], look: [mix(0.6, 1.4, u), 2.62, 0], fov: 33, roll: mix(0.02, -0.01, u) }) },
-      { k: 53, join: { how: "move", pre: 0.25, post: 0.5 }, view: (u, s, tall, va) => {
-        const k = beatOf(beat(53) + s), r = smooth(ramp(k, 53.3, 55.1)), near = desk(ramp(k, 53, 55), tall), see = Math.max(WALL.h / 0.6, (WALL.w * (tall ? 0.8 : 1)) / va), a = mix(-0.32, 0.12, smooth(ramp(k, 53.4, 56)));
-        const far = see / 0.84, wideAt: [number, number, number] = [Math.sin(a) * far, mix(3.4, 6, ramp(k, 53.6, 56)), WALL.z + Math.cos(a) * far];
-        /* Back until all of them are in it, then in on the message, which is the size of the first wall of a house. */
-        const f = facing(say, wide * SEEN[0], wide * SEEN[1], FIT, va, 1), close = smooth(into(ramp(k, 55.55, 57), 1.25));
-        return {
-          pos: lerp3(lerp3(near, wideAt, r), f.pos, close), look: lerp3(lerp3(tall ? [0, 2.5, 0] : [0.45, 2.22, 0], [0, WALL.y + WALL.h * 0.42, WALL.z], r), f.look, close),
-          fov: 0, half: mix(mix(tall ? 0.6 : 0.37, 0.42, r), FIT, close), shift: [0, mix(0.36, 0.46, r) * (1 - close)], roll: Math.sin(r * Math.PI) * 0.05 * (1 - close),
-        };
+      { k: 51, join: { how: "move", pre: 0.6, post: 0.9 }, view: (u, s, tall) => {
+        if (tall) return { pos: [mix(-0.3, 0.3, u), 3.1, 8.2], look: [0, 2.6, 0.3], fov: 22 };
+        const k = beatOf(beat(51) + s), x = mix(mix(0.85, 0.95, u), 2.3, smooth(ramp(k, 52.1, 53.1)));
+        return { pos: [x - 0.1, 2.5, 6.5], look: [x, 2.5, 0], fov: 33 };
+      } },
+      /* Square on to the iPad and straight back, for as long as there are more of them. Then in on the message in the window they make. */
+      { k: 53, join: { how: "move", pre: 0.45, post: 0.6 }, view: (u, s, tall, va) => {
+        const k = beatOf(beat(53) + s), [x, y, z] = first(tall), end = all(tall, va), d = grown(k, end) * (1 + 0.03 * ramp(k, 55.2, 56.4)), g = (d - CLOSE) / (end - CLOSE);
+        const f = facing(say, wide * SEEN[0], wide * SEEN[1], FIT, va, 1), close = smooth(ramp(k, 55.95, 57)), mid = y + (Math.min(ROWS, 1 + Math.max(0, (d - CLOSE) / 6.6) / 0.585) - 1) * APART.y / 2;
+        const pos: [number, number, number] = [x, mid, z + d], near = f.pos[2] - z, back = d * Math.pow(near / d, close), w = (d - back) / (d - near);
+        return { pos: [mix(pos[0], f.pos[0], w), mix(pos[1], f.pos[1], w), z + back], look: [mix(pos[0], f.pos[0], w), mix(pos[1], f.pos[1], w), z], fov: 0, near: Math.max(0.05, back * 0.02), half: mix(mix(tall ? 0.52 : 0.4, 0.42, Math.min(1, g * 8)), FIT, close), shift: [0, 0.2 * (1 - close)] };
       } },
     ],
-    at(t, fx, now, tall) {
-      const land = hit(t, 53, 6);
-      pc.position.set(tall ? 0 : -1.55, tall ? 1.75 : 0.05, 0);
+    at(t, fx, now, tall, va) {
+      const land = hit(t, 53, 6), k = beatOf(t), level = 1 - smooth(ramp(k, 52.6, 53.4)), home = first(tall);
+      /* It goes under when there is only the iPad to look at. */
+      pc.position.set(tall ? 0 : -1.55, (tall ? 1.75 : 0.05) - 7 * into(ramp(k, 53.1, 53.75), 2), 0);
       pc.rotation.y = tall ? 0 : 0.07;
-      pad.position.set(tall ? 0 : 2.48, (tall ? 1.72 : 2.42) + Math.sin(now * 0.9) * 0.025 - land * 0.07, tall ? 1.1 : 0.42);
-      pad.rotation.set(tall ? -0.05 : -0.02, tall ? 0 : -0.13, 0);
+      pad.position.set(home[0], home[1] + (Math.sin(now * 0.9) * 0.025 - land * 0.05) * level, home[2]);
+      pad.rotation.set((tall ? -0.05 : -0.02) * level, (tall ? 0 : -0.13) * level, 0);
+      wall.position.set(home[0], home[1], home[2] - 0.05);
+      say.position.set(home[0] + (BUBBLE.x / CHAT.w - 0.5) * WALL.w, home[1] - APART.y / 2 + (1 - BUBBLE.y / CHAT.h) * WALL.h, home[2]);
       group.updateMatrixWorld(true);
       (padLook.uniforms.uFrom.value as Vector2).set(...(tall ? [(PC.w - PAD.w) / 2, -PAD.h] as const : [PC.w, 0.045] as const));
 
@@ -269,14 +301,14 @@ export function monitor(kit: Kit): Scene {
       app.copy(HOST);
       grab.value = smooth(ramp(t, beat(50.25), beat(50.5))) * (1 - smooth(ramp(t, beat(53), beat(53.3))));
       /* The pointer comes for the title bar, carries the window over and goes home. */
-      const hold: [number, number] = [x + 0.03, y + win.w / 2 + BAR * 0.45], come = smooth(ramp(t, beat(49.2), beat(50.2))), home = smooth(ramp(t, beat(53.5), beat(54.6)));
-      cur.set(mix(mix(0.42, hold[0], come), 0.34, home), mix(mix(0.12, hold[1], come), 0.2, home));
+      const hold: [number, number] = [x + 0.03, y + win.w / 2 + BAR * 0.45], come = smooth(ramp(t, beat(49.2), beat(50.2))), away1 = smooth(ramp(t, beat(53.2), beat(53.9)));
+      cur.set(mix(mix(0.42, hold[0], come), PC.w + PAD.w * 0.8, away1), mix(mix(0.12, hold[1], come), 0.1, away1));
       runClip(clip, t);
       from.o.position.set(from.x + (a[0] - 0.5) * from.w, from.y + (a[1] / PC.h - 0.5) * from.h, from.z);
       from.o.updateMatrixWorld();
 
-      const k = beatOf(t), f = flight(k), up = smooth(ramp(k, 45.02, 45.6)) * (1 - smooth(ramp(k, 46.85, 47.33)));
-      field.visible = k < 47.35;
+      const f = flight(k), up = smooth(ramp(k, 45.05, 45.8)) * (1 - smooth(ramp(k, 47.1, 47.85)));
+      field.visible = k < 47.95;
       from.o.matrixWorld.decompose(field.position, field.quaternion, v0);
       const px = (v0.x * from.w * 0.4) / 1920;
       /* It counts pixels from the corner of the clip. */
@@ -284,34 +316,31 @@ export function monitor(kit: Kit): Scene {
       field.scale.setScalar(px);
       field.material.uniforms.uFoot.value.set(f.x + 960, f.y + 540);
       field.material.uniforms.uUp.value = up;
+      /* The screen itself is the ground between them. */
+      pcLook.uniforms.uOn.value = 1 - 0.985 * smooth(ramp(up, 0, 0.35));
 
       const w1 = wall.material.uniforms;
-      tablet.o.getWorldPosition(v0);
-      tablet.o.position.set(tablet.x, tablet.y, tablet.z);
-      wall.visible = k > 53.2;
-      w1.uFrom.value.set(v0.x, v0.y, v0.z + 0.05, tablet.o.getWorldScale(ahead).x * tablet.w);
-      w1.uGo.value = ramp(k, 53.25, 55);
-      w1.uTurn.value = ramp(k, 54.8, 56.1);
-      w1.uShut.value = smooth(ramp(k, 55.6, 56.4));
-      w1.uNow.value = now;
-      /* They are in the way of the last look at it. */
-      pc.visible = pad.visible = k < 56.3;
-      padLook.uniforms.uOn.value = t < beat(49) ? 0.012 : out(ramp(t, beat(49), beat(49) + 0.3)) * (1 + hit(t, 49, 5) * 2.2);
-      const width = tall ? 3.4 : 4.4;
-      fit(one, width);
-      one.position.set(tall ? 0 : -0.8, 0.05, tall ? 2 : 1.05);
-      count.stand([0, 0, tall ? 6 : 5], tall ? [8.6, 6.6] : [12], tall);
-      rise(one, t - beat(47.75), beat(48.95) - beat(47.75), 0.02);
-      fit(plus, tall ? 3.4 : 4.2);
-      plus.position.set(tall ? 0 : 1.5, 0.05, tall ? 2 : 1.3);
-      rise(plus, t - beat(49), beat(50.75) - beat(49), 0.03);
-      count.show(t - beat(54), beat(55.75) - beat(54), 0.02);
-      fx.flash = hit(t, 49, 14) * 0.3 + hit(t, 53, 16) * 0.2;
-      fx.split = hit(t, 49, 6) * 0.8 + land * 0.8;
-      fx.zoom = land * 0.07;
+      wall.visible = k > BACK[0] - 0.1;
+      w1.uK.value = k;
+      w1.uTurn.value = ramp(k, 54.95, 56.4);
+      w1.uShut.value = smooth(ramp(k, 55.9, 56.6));
+      w1.uRest.value = mix(1, 0.75, smooth(ramp(k, 56.2, 57)));
+      w1.uPhase.value = (k - 53) * 16;
+      pc.visible = k < 53.8;
+      pad.visible = k < 55.2;
+      padLook.uniforms.uOn.value = t < beat(49) ? 0.012 : out(ramp(t, beat(49), beat(49) + 0.3)) * (1 + hit(t, 49, 5) * 1.4);
+      fit(plus, tall ? 3.4 : 4.4);
+      plus.position.set(tall ? 0 : MID, tall ? 0.05 : 0.36, tall ? 2 : 1.1);
+      rise(plus, t - beat(49.1), beat(50.45) - beat(49.1), 0.03);
+      const deep = all(tall, va) * (tall ? 0.24 : 0.1), size = WALL.w * (tall ? 0.5 : 0.66);
+      count.stand([home[0], 0, deep], tall ? [size, size * 0.78] : [size], tall);
+      count.show(t - beat(54.8), beat(tall ? 55.8 : 55.95) - beat(54.8), 0.02);
+      fx.flash = hit(t, 49, 14) * 0.16 + hit(t, 53, 16) * 0.12;
+      fx.split = hit(t, 49, 6) * 0.4 + land * 0.4;
+      fx.blur = mix(0.3, 0.14, ramp(k, 53.3, 53.6) * (1 - ramp(k, 55.2, 56)));
       fx.bloom = 0.38;
       fx.sky = 0.75;
-      fx.rain = k < 47.6 ? 0 : 1;
+      fx.rain = k < 48.2 ? 0 : 1;
       fx.turn = 1.1 + (t - beat(45)) * 0.2;
       fx.rays = hit(t, 49, 1.8) * 0.4;
       fx.raysAt.set(2.5, 2.4, 0.4);

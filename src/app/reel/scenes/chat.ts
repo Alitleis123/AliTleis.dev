@@ -1,9 +1,8 @@
-import { CanvasTexture, Color, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, type Texture } from "three";
+import { CanvasTexture, Color, ExtrudeGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, SRGBColorSpace, type Texture } from "three";
 
 export const MINT = "#3ee6c2", AMBER = "#f2b155";
-/** Clawtrate's own screenshot, the message in it and the lines where its two bots start, in its pixels. x and y are the middle of each. */
+/** Clawtrate's own screenshot and the message in it, in its pixels. x and y are the middle of the message. */
 export const CHAT = { w: 1100, h: 720 }, BUBBLE = { x: 770, y: 221.2, w: 560, h: 63 };
-export const CARDS = { otto: { x: 550, y: 330 }, marlow: { x: 690, y: 284 }, w: 440, h: 76 };
 /** How much shows on the cut into Clawtrate, in widths of the message, and how bright the message is there. */
 export const SEEN = [1.06, 0.92, 0.92];
 
@@ -77,10 +76,10 @@ export const task = (bots: Texture, pose: number, name: string, title: string, l
 /** A flat piece of Clawtrate. `uOther` is what it looks like while it waits. */
 export const plate = (w: number, h: number, map: Texture, other = map) => new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
   transparent: true, side: 2,
-  uniforms: { uTex: { value: map }, uOther: { value: other }, uWait: { value: 0 }, uRun: { value: -1 }, uGain: { value: 1 }, uMint: { value: new Color(MINT) }, uAmber: { value: new Color(AMBER) } },
+  uniforms: { uTex: { value: map }, uOther: { value: other }, uWait: { value: 0 }, uRun: { value: -1 }, uGain: { value: 1 }, uFade: { value: 1 }, uMint: { value: new Color(MINT) }, uAmber: { value: new Color(AMBER) } },
   vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
   fragmentShader: /* glsl */ `
-    uniform sampler2D uTex, uOther; uniform float uWait, uRun, uGain; uniform vec3 uMint, uAmber; varying vec2 v;
+    uniform sampler2D uTex, uOther; uniform float uWait, uRun, uGain, uFade; uniform vec3 uMint, uAmber; varying vec2 v;
     void main(){
       vec4 c = mix(texture2D(uTex, v), texture2D(uOther, v), uWait);
       if (uRun >= 0.) {
@@ -90,7 +89,18 @@ export const plate = (w: number, h: number, map: Texture, other = map) => new Me
         float lit = tail >= 0. ? exp(-tail * 3.2) : exp(-(tail + 1.) * 3.2) * .6;
         c.rgb = mix(c.rgb, mix(vec3(.05), mix(uMint, uAmber, uWait) * 1.5, mix(lit, .85, uWait)), on);
       }
+      c.a *= uFade;
       if (c.a < .02) discard;
       gl_FragColor = vec4(c.rgb * uGain, c.a);
     }`,
 }));
+
+/** What a card or a message is made of, with round corners. Its pictures go on the front and the back. */
+export function block(w: number, h: number, r: number, d: number, color: string) {
+  const s = new Shape(), x = w / 2, y = h / 2;
+  s.moveTo(-x + r, -y).lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0, false).lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2, false)
+    .lineTo(-x + r, y).absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false).lineTo(-x, -y + r).absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+  const g = new ExtrudeGeometry(s, { depth: d, curveSegments: 10, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelOffset: -0.012, bevelSegments: 2 });
+  g.translate(0, 0, -d / 2);
+  return new Mesh(g, new MeshStandardMaterial({ color, metalness: 0.85, roughness: 0.3, envMapIntensity: 1.4 }));
+}

@@ -1,14 +1,19 @@
-import { Color, Group, Mesh, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, Euler, Vector4 } from "three";
+import { Color, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, Euler, Vector4 } from "three";
 import { beat, beatOf } from "../cuts";
-import { back, fit, hit, into, lerp3, mix, out, ramp, rise, sign, smooth, type Kit, type Scene, type View } from "../kit";
+import { back, fit, hit, into, lerp3, mix, ramp, rise, sign, smooth, type Kit, type Scene, type View } from "../kit";
 import { haze } from "../world";
 import { BIG, crane, flip } from "./edits";
 import { CLIP, N, cellOf, clipUniforms, closeUp, runClip, stride } from "./gallop";
 
 /** The last domino is cut five ways each way. One piece is left over, and the other 24 are the frames of one gallop. */
 const ACROSS = 5, CW = BIG.w / ACROSS, CH = BIG.h / ACROSS, W = CW * 0.97, H = CH * 0.97;
-const R = (N * CW * 1.045) / (Math.PI * 2), UP = CH / 2 + 0.42;
-const TURN = Math.PI * 2;
+const R = (N * CW * 1.045) / (Math.PI * 2), UP = CH / 2 + 0.75;
+const TURN = Math.PI * 2, STEP = TURN / N;
+/** The ring turns past you four frames, one for each beat or so, from one of the show's drawings to the next. */
+const past = (k: number) => 4 * mix(ramp(k, 37.4, 40.9), smooth(ramp(k, 37.4, 40.9)), 0.5);
+/** How far a frame is on its way from the water to its place, the outside ones first. */
+const flight = (k: number, far: number) => smooth(ramp(k, 33.1 + (1 - far) * 0.4, 34.2 + (1 - far) * 0.4));
+const passes = (j: number) => 37.55 + (j % 4) * 0.85;
 
 const PLAIN = "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }";
 
@@ -54,7 +59,7 @@ const card = (kit: Kit, cut: Vector4) => new Mesh(new PlaneGeometry(CW, CH), new
     }`,
 }));
 
-/** The last domino splits into frames, and they stand up in a ring. Every drawing is held for four of them. The plugin draws the other 18, and the horse runs all the way round. Then it doubles in size. */
+/** The last domino splits into frames, and they stand up in a ring as you fall into the middle of it. Every drawing is held for four of them. The plugin draws the other 18, they stack up into one like a flip book, and the horse runs. Then it doubles in size. */
 export function upflow(kit: Kit): Scene {
   const group = new Group();
   const clip = clipUniforms(kit);
@@ -71,7 +76,11 @@ export function upflow(kit: Kit): Scene {
         gl_FragColor = vec4(c, 1.);
       }`,
   }));
-  flat.position.set(0, UP, -R + 0.012);
+  flat.position.set(0, UP, -R + 0.03);
+  /* An edge for it, so it stands apart from the ones that go in behind it. */
+  const rim = new Mesh(new PlaneGeometry(W + 0.16, H + 0.16), new MeshBasicMaterial({ color: "#050505" }));
+  rim.position.z = -0.015;
+  flat.add(rim);
 
   /* The pieces in order round the middle, so none has to cross another to get to its place. Place 0 is straight ahead. */
   const pieces = Array.from({ length: ACROSS * ACROSS }, (_, i) => ({ c: i % ACROSS, r: Math.floor(i / ACROSS) })).map((p) => ({ ...p, x: (p.c - 2) * CW, z: (2 - p.r) * CH }));
@@ -80,103 +89,105 @@ export function upflow(kit: Kit): Scene {
   const cards = [...round, spare].map((p, j) => {
     const m = card(kit, new Vector4((2 + p.c / ACROSS) / 3, (p.r / ACROSS) * 0.5, 1 / ACROSS / 3, 0.5 / ACROSS));
     group.add(m);
-    return { m, p, j, a: (j / N) * TURN, far: Math.hypot(p.x, p.z) / 7 };
+    return { m, p, j, a: (j / N) * TURN, far: Math.min(1, Math.hypot(p.x, p.z) / Math.hypot(CW * 2, CH * 2)) };
   });
   const choppy = kit.letters("Choppy", 1), smoothly = kit.letters("Smooth", 1), slow = kit.letters("93 seconds", 1), fast = kit.letters("33 seconds", 1);
   const fills = sign(kit, ["Fills the gaps"], ["Fills", "the gaps"]);
-  const at = new Object3D(), glow = haze("#ff9a3a", 26);
+  const at = new Object3D(), glow = haze("#ff9a3a", 60);
   at.position.set(0, UP, -R);
   at.updateMatrixWorld();
-  glow.position.set(0, 2.4, -R - 9);
+  glow.position.set(0, 4, -R - 12);
   group.add(flat, choppy, smoothly, slow, fast, fills, glow);
   const spin = new Quaternion(), face = new Quaternion(), euler = new Euler(0, 0, 0, "YXZ"), AXIS = new Vector3(1, 0, 0);
 
-  /* Up as they fly out, and down to the edge of the ring to look in at it. */
-  const over = (k: number, tall: boolean): View => {
-    const c = crane(k, tall), r = smooth(ramp(k, 33.5, 35.5)), rise = Math.sin(ramp(k, 33, 35.3) * Math.PI) * (tall ? 9 : 11), a = mix(0, 0.62, r) + ramp(k, 35, 37) * 0.22;
-    const low: [number, number, number] = [Math.sin(a) * (R + (tall ? 15 : 8.6)), tall ? 8.6 : 5.2, Math.cos(a) * (R + (tall ? 15 : 8.6))];
-    const pos = lerp3(c.pos, low, r);
-    return { pos: [pos[0], pos[1] + rise, pos[2]], look: [0, mix(0, 0.9, r), mix(0, -1, r)], fov: 0, half: mix(c.half!, tall ? 0.5 : 0.4, r), shift: [0, mix(0.16, 0.3, r)], roll: Math.sin(r * Math.PI) * 0.1 };
+  /* How far from the frames to stand, so one of them is what you look at. */
+  const near = (tall: boolean, va: number) => Math.max(CH / 0.5, (CW * (tall ? 0.9 : 1.9)) / va) / 0.84;
+  const inside = (tall: boolean, va: number, by: number): View => {
+    const d = near(tall, va) * by;
+    return { pos: [0, UP + 0.2, -R + d], look: [0, UP, -R], up: [0, 1, 0], fov: 0, half: 0.42, shift: [0, 0.2] };
   };
-  /* In the middle of it. `yaw` is where it looks, from straight ahead. */
-  const inside = (yaw: number, z: number, y: number, tall: boolean): View => ({
-    pos: [0, y, z], look: [Math.sin(yaw) * 9, mix(y, UP, 0.8), z - Math.cos(yaw) * 9], fov: 0, half: tall ? 0.5 : 0.42, shift: [0, tall ? 0.24 : 0.27],
-  });
+  /* Up and back from the picture until the whole ring is in sight, standing up out of the water. Then down over its near side to the middle of it. */
+  const fall = (k: number, tall: boolean, va: number): View => {
+    const c = crane(va, tall), i = inside(tall, va, 1.12), back = smooth(ramp(k, 33.1, 34.25)), dive = smooth(ramp(k, 34.2, 35.7)), half = tall ? 0.54 : 0.42;
+    const far = Math.max(68, (R * 2.5) / (2 * half * va)), over: [number, number, number] = [0, far * 0.72, far * 0.8], y = mix(c.pos[1], over[1], back);
+    return { pos: [0, y * Math.pow(i.pos[1] / y, dive), mix(over[2] * back, i.pos[2], dive)], look: lerp3([0, 0, 0], i.look, dive), up: [0, back + 0.001, -(1 - back)], fov: 0, half: mix(mix(c.half!, half, back), i.half!, dive), shift: [0, 0.2] };
+  };
 
   return {
     group,
-    jolts: [[33, 0.6], [37, 0.5], [41, 1.6]],
+    jolts: [[33, 0.6], [35.4, 0.5], [37, 0.5], [41, 1]],
     shots: [
-      { k: 33, view: (u, s, tall) => over(beatOf(beat(33) + s), tall) },
-      /* Over the near side and down into the middle, to watch the missing ones get drawn. */
-      { k: 37, join: { how: "move", pre: 0.5, post: 1.1, arc: [0, 1.6, 0] }, view: (u, s, tall) => inside(mix(-0.34, 0.2, smooth(u)), mix(-2.6, -4.2, smooth(u)) + (tall ? 2.6 : 0), 1.7, tall) },
-      /* Then all the way round, once. */
-      { k: 41, join: { how: "move", pre: 0.1, post: 0.25 }, view: (u, s, tall) => { const k = beatOf(beat(41) + s); return { ...inside(TURN * (out(ramp(k, 40.95, 41.95), 2.4) - 1) + 0.2 * (1 - ramp(k, 41, 41.6)), mix(-1.6, -4.4, smooth(ramp(k, 41, 42.4))) + (tall ? 2.6 : 0), 1.6, tall), roll: Math.sin(ramp(k, 41, 41.9) * Math.PI) * 0.07 }; } },
-      /* In on the frame ahead until it is all there is, then into its pixels. The next chapter comes back out of them. */
-      { k: 42.65, join: { how: "move", pre: 0.35, post: 0.5 }, view: (u, s, tall, va) => {
-        const k = beatOf(beat(42.65) + s), e = into(ramp(k, 44.05, 45), 2.4);
-        return { ...closeUp(at, W, H, va, e, [0, tall ? -0.17 : -0.09], tall ? 1.04 : 1.12), shift: [0, 0] };
+      { k: 33, view: (u, s, tall, va) => fall(beatOf(beat(33) + s), tall, va) },
+      { k: 35.7, view: (u, s, tall, va) => inside(tall, va, mix(1.12, 1, smooth(u))) },
+      /* In on the one that is left until it is all there is, then into its pixels. The next chapter comes back out of them. */
+      { k: 42.6, join: { how: "move", pre: 0.3, post: 0.6 }, view: (u, s, tall, va) => {
+        const k = beatOf(beat(42.6) + s), e = into(ramp(k, 43.95, 45), 2.1);
+        return { ...closeUp(at, W, H, va, e, [0, 0], tall ? 1.04 : 1.32), shift: [0, (tall ? 0.24 : 0.17) * (1 - smooth(ramp(k, 43.95, 44.6)))] };
       } },
     ],
     at(t, fx, now, tall) {
       const k = beatOf(t), phase = Math.floor(stride(k) * N + 1e-3), part = Math.min(1, Math.max(0, stride(k) * N - phase));
       runClip(clip, t);
-      flat.visible = k >= 42.4;
-      cards.forEach(({ m, p, j, a, far }) => {
+      flat.visible = k >= 40.95;
+      /* Once they are all drawn they slide round into one place, faster and faster, and that one plays. */
+      const slid = Math.PI * into(ramp(k, 40.95, 42.2), 1.6);
+      cards.forEach(({ m, p, j, far }) => {
         const u = m.material.uniforms, last = j === N;
         /* Off the water from the outside in, over once in the air, and up on its edge in the ring. */
-        const e = smooth(ramp(k, 33.05 + (1 - far) * 0.5, 34.35 + (1 - far) * 0.5)), lift = Math.sin(e * Math.PI) * (3.4 + (j % 3) * 1.1);
+        const e = flight(k, far), lift = Math.sin(e * Math.PI) * (5 + (j % 3) * 2);
+        let a = ((((j - past(k)) * STEP + Math.PI) % TURN) + TURN) % TURN - Math.PI;
         if (last) {
-          m.position.set(p.x, 0.05 - into(ramp(k, 33.3, 34.6), 2) * 1.5, p.z);
+          m.position.set(p.x, 0.08 - into(ramp(k, 33.3, 34.2), 2) * 3, p.z);
           m.rotation.set(-Math.PI / 2, 0, 0);
-          m.visible = k < 34.6;
+          m.visible = k < 34.2;
         } else {
-          const settle = back(ramp(k, 34.1 + (1 - far) * 0.5, 34.7 + (1 - far) * 0.5), 1.6);
-          m.position.set(mix(p.x, Math.sin(a) * R, e), mix(0.05, UP, e) + lift + (e === 1 ? (settle - 1) * 0.1 : 0), mix(p.z, -Math.cos(a) * R, e));
-          euler.set(-Math.PI / 2 * (1 - e), -a * e + (a > Math.PI ? TURN * e : 0), 0);
+          const come = Math.abs(a) - slid, settle = back(ramp(k, 34.2 + (1 - far) * 0.6, 34.9 + (1 - far) * 0.6), 1.6);
+          if (slid) a = Math.sign(a) * Math.max(0, come);
+          /* The ones on their way in go behind the one that plays. */
+          const r = R + (slid ? 0.25 : 0);
+          m.position.set(mix(p.x, Math.sin(a) * r, e), mix(0.08, UP, e) + lift + (e === 1 ? (settle - 1) * 0.3 : 0), mix(p.z, -Math.cos(a) * r, e));
+          euler.set(-Math.PI / 2 * (1 - e), -a * e, 0);
           face.setFromEuler(euler);
           m.quaternion.copy(face).multiply(spin.setFromAxisAngle(AXIS, TURN * e));
-          m.visible = !(flat.visible && j === 0);
+          m.visible = !flat.visible || (j !== 4 && come > 0);
         }
         u.uGap.value = ramp(k, 33, 33.12);
         u.uTurned.value = e > 0.36 && !last ? 1 : 0;
-        const own = (j + phase) % N, held = Math.floor(own / 4) * 4, fresh = k < 41 && j % 4 !== 0;
+        const own = (j + phase + (k < 40.95 ? 0 : N - 4)) % N, held = Math.floor(own / 4) * 4, fresh = k < 41 && j % 4 !== 0;
         u.uOld.value.set(...cellOf(held));
         u.uA.value.set(...cellOf(fresh || k >= 37 ? own : held));
         u.uB.value.set(...cellOf((own + 1) % N));
-        u.uMix.value = k >= 40.8 ? part : 0;
-        /* The held ones empty out, and get drawn from straight ahead round to the far side. */
-        const away = Math.min(j, N - j) / (N / 2);
-        u.uHeld.value = fresh ? 1 - ramp(k, 37 + away * 0.3, 37.35 + away * 0.3) : 0;
-        u.uP.value = fresh ? 0.999 * ramp(k, 37.7 + away * 1.5, 39.1 + away * 1.5) : 1;
+        u.uMix.value = k >= 40.95 ? part : 0;
+        /* The held ones empty out, and each is drawn as it comes round to you. */
+        const c = passes(j);
+        u.uHeld.value = fresh ? 1 - ramp(k, 37, 37.35) : 0;
+        u.uP.value = fresh ? 0.999 * ramp(k, c - 0.7, c + 0.12) : 1;
         if (fresh && u.uP.value >= 0.999) u.uP.value = 1;
-        u.uGain.value = 1 + hit(t, 41, 4) * 0.9 + (fresh ? hit(t, 39.1 + away * 1.5, 6) * 0.8 : 0) - (k > 42.5 ? 0.45 * ramp(k, 42.5, 42.9) : 0);
+        u.uGain.value = 1 + (fresh ? hit(t, c + 0.12, 6) * 0.6 : 0);
       });
       const u = flat.material.uniforms, s = W / 5.2;
       u.uLow.value = k < 44 ? smooth(ramp(t, beat(42.7), beat(43))) : 0;
       u.uWipe.value = smooth(ramp(t, beat(43.25), beat(44)));
-      fit(choppy, tall ? 7.4 : 7.6);
-      choppy.position.set(tall ? 0 : 0.6, 0.05, 1.5);
-      choppy.rotation.y = 0.7;
-      rise(choppy, t - beat(34.9), beat(36.7) - beat(34.9));
-      fit(smoothly, tall ? 2.9 : 4.2);
-      smoothly.position.set(0, 0.05, -R + 1.9);
-      rise(smoothly, t - beat(41.2), beat(42.5) - beat(41.2), 0.02);
-      fills.stand([0, 0, -R + 2.7], tall ? [1.6, 2.5] : [3.9], tall);
-      fills.show(t - beat(38), beat(40.2) - beat(38));
+      /* Under the frame you are looking at, and in the middle. */
+      const front = -R + near(tall, 1.8) * (tall ? 0.2 : 0.14), wide = CW * (tall ? 0.62 : 0.52);
+      [choppy, smoothly].forEach((w) => { fit(w, wide * 0.74); w.position.set(0, 0.05, front); });
+      rise(choppy, t - beat(35.3), beat(36.8) - beat(35.3));
+      rise(smoothly, t - beat(41.1), beat(42.25) - beat(41.1), 0.02);
+      fills.stand([0, 0, front], tall ? [wide * 0.6, wide * 0.95] : [wide], tall);
+      fills.show(t - beat(38), beat(40.5) - beat(38));
       /* How long the render took before and after. The line does the work in between. */
-      [slow, fast].forEach((w) => { fit(w, (tall ? 1.15 : 2.1) * s); w.position.set(tall ? 0 : -1.25 * s, UP + (tall ? 0.53 : 0.58) * s, -R + 0.3 * s); });
+      [slow, fast].forEach((w) => { fit(w, (tall ? 1.15 : 2.5) * s); w.position.set(0, UP - 1.22 * s, -R + 0.3 * s); });
       flip(slow, t - beat(42.8), beat(43.4) - beat(42.8));
-      flip(fast, t - beat(43.65), beat(44.35) - beat(43.65));
-      fx.flash = hit(t, 41, 14) * 0.45;
-      fx.split = hit(t, 33, 6) * 0.8 + hit(t, 37, 5) * 0.5 + hit(t, 41, 4) * 1.4;
-      fx.zoom = hit(t, 41, 8) * 0.16;
+      flip(fast, t - beat(43.65), beat(44.1) - beat(43.65));
+      fx.flash = hit(t, 41, 14) * 0.2;
+      fx.split = hit(t, 33, 6) * 0.5 + hit(t, 41, 4) * 0.6;
+      fx.blur = 0.4;
       fx.rain = k > 42.7 ? 0 : 1;
       fx.sky = 0.75;
       fx.bloom = 0.4;
       fx.turn = t * 0.2;
-      fx.rings.push({ x: 0, z: 0, age: t - beat(33.05), power: 3 }, { x: 0, z: 0, age: t - beat(34.6), power: 3 }, { x: 0, z: -4, age: t - beat(41), power: 3 });
-      glow.material.uniforms.uP.value = 0.1;
+      fx.rings.push({ x: 0, z: 0, age: t - beat(33.05), power: 3 }, { x: 0, z: 0, age: t - beat(33.3), power: 3 }, { x: 0, z: -R + 5, age: t - beat(41), power: 1.6 });
+      glow.material.uniforms.uP.value = 0.045;
     },
   };
 }

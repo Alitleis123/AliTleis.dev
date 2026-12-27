@@ -14,14 +14,17 @@ export const cellOf = (i: number): [number, number] => [(i % 4) / 4, 1 - (Math.f
 export const STEP = 1 / 4;
 const RATE = 2 / 3;
 
-/** Where the gallop is, in strides. It steps from drawing to drawing, waits for the missing ones, runs, holds still for the upscale, and runs on in the next chapter. */
+/** When it runs again after the upscale, on the screen of a PC. */
+const AWAY = 47.4;
+
+/** Where the gallop is, in strides. It steps from drawing to drawing, waits for the missing ones, runs from the fourth one on, holds still for the upscale, and runs on in the next chapter. */
 export function stride(k: number) {
   if (k < 37) return ((3 + Math.floor((k - 33) / STEP + 1e-4)) % 6) / 6;
-  if (k < 40.8) return 0;
+  if (k < 40.95) return 0;
   /* Fast enough to be on the full size drawing when it stops. */
   const slow = clamp((k - 42.4) / 0.5);
-  if (k < 45.2) return ((Math.min(k, 42.4) - 40.8 + (slow - (slow * slow) / 2) * 0.5) * 1.5) / 1.85;
-  return 0.5 + (k - 45.2) * RATE;
+  if (k < AWAY) return 1 / 6 + ((Math.min(k, 42.4) - 40.95 + (slow - (slow * slow) / 2) * 0.5) * (4 / 3)) / 1.7;
+  return 0.5 + (k - AWAY) * RATE;
 }
 
 /** The lens every chapter uses where one hands its picture to the next, as the tangent of half its height. */
@@ -62,6 +65,6 @@ export function runClip(u: ReturnType<typeof clipUniforms>, t: number) {
   const k = beatOf(t), at = (((stride(k) % 1) + 1) % 1) * N, i = Math.floor(at + 1e-4);
   u.uA.value.set(...cellOf(i % N));
   u.uB.value.set(...cellOf((i + 1) % N));
-  u.uMix.value = k < 40.8 ? 0 : clamp(at - i);
-  u.uHold.value = t >= beat(42.9) && t < beat(45.25) ? 1 : 0;
+  u.uMix.value = k < 40.95 ? 0 : clamp(at - i);
+  u.uHold.value = t >= beat(42.9) && t < beat(AWAY) ? 1 : 0;
 }
