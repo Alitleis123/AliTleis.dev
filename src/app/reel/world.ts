@@ -57,7 +57,7 @@ export class River {
   rings = [0, 1, 2, 3].map(() => new Vector4());
   constructor() {
     this.rt = new WebGLRenderTarget(512, 512, { type: HalfFloatType, samples: 0 });
-    this.mesh = new Mesh(new PlaneGeometry(400, 400), new ShaderMaterial({
+    this.mesh = new Mesh(new PlaneGeometry(2400, 2400), new ShaderMaterial({
       uniforms: {
         uMirror: { value: this.rt.texture }, uMat: { value: this.matrix }, uT: { value: 0 }, uRain: { value: 1 }, uSwell: { value: 1 },
         uRings: { value: this.rings }, uPx: { value: new Vector2(1 / 512, 1 / 512) }, uTint: { value: new Color("#070504") }, uFar: { value: 1 },

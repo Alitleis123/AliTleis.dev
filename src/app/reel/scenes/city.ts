@@ -1,6 +1,6 @@
 import { AdditiveBlending, BoxGeometry, CanvasTexture, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3 } from "three";
 import { beat, beatOf } from "../cuts";
-import { back, find, fit, hit, into, lerp3, mix, out, ramp, rise, sign, smooth, tally, type Kit, type Scene, type View, type Word } from "../kit";
+import { back, centre, find, fit, hit, into, lerp3, mix, out, ramp, rise, sign, smooth, tally, type Kit, type Scene, type View, type Word } from "../kit";
 import { haze } from "../world";
 import { LIT, REST, SIZE, above } from "./approve";
 import { paint } from "./chat";
@@ -269,8 +269,10 @@ export function city(kit: Kit): Scene {
   };
   const wide = (k: number, tall: boolean): View => {
     const r = smooth(ramp(k, 79, 85)) * 0.8 + ramp(k, 79, 85) * 0.2;
-    return { pos: lerp3([-3.2, tall ? 4.6 : 3.2, tall ? 23 : 17], [3.4, tall ? 5.4 : 4.4, tall ? 22 : 15.8], r), look: [0, tall ? 3.8 : 3.2, -6], fov: tall ? 42 : 38, roll: 0 };
+    return { pos: lerp3([-3.2, tall ? 4.6 : 3.2, tall ? 23 : 17], [3.4, tall ? 5.4 : 4.4, tall ? 22 : 15.8], r), look: [0, tall ? 3.8 : 3.2, -6], fov: tall ? 42 : 38, roll: 0, shift: [0, tall ? 0.29 : 0.37] };
   };
+  const rush = (k: number, tall: boolean): View => { const r = out(ramp(k, 77, 80), 2.1), w = wide(k, tall); return { pos: lerp3([0.4, 0.8, 5], w.pos, r), look: lerp3([0, 3.4, -9], w.look, r), fov: mix(54, w.fov, r), roll: mix(-0.06, 0, r), shift: w.shift }; };
+  const high = (k: number, tall: boolean): View => { const u = ramp(k, 85, 96); return { pos: lerp3([tall ? 1.5 : 3.8, tall ? 9.5 : 8.6, tall ? 24 : 17.5], [tall ? -1 : -2.6, tall ? 8 : 6.6, tall ? 23 : 16.6], smooth(u) * 0.7 + u * 0.3), look: [0, tall ? 2.6 : 2.2, -5], fov: tall ? 42 : 38, roll: 0, shift: [0, tall ? 0.32 : 0.39] }; };
   /** Along the avenue, `u` from one end to the other. */
   const along = (u: number) => mix(u, into(u, 1.8), 0.75);
   return {
@@ -279,9 +281,9 @@ export function city(kit: Kit): Scene {
     shots: [
       { k: 69, view: (u, s, tall) => drop(69 + 4 * u, tall) },
       { k: 73, view: (u) => { const r = along(u); return { pos: lerp3([0, 0.62, 6.5], [0.05, 0.85, -7], r), look: lerp3([0.1, 1.7, -5], [0, 2.5, -20], r), fov: 0, half: 0.6, roll: Math.sin(u * 5) * 0.1, shift: [0, 0.1] }; } },
-      { k: 77, join: { how: "move", pre: 0.3, post: 0.4 }, view: (u, s, tall) => { const k = 77 + 8 * u, r = out(ramp(k, 77, 80), 2.1), w = wide(k, tall); return { pos: lerp3([0.4, 0.8, 5], w.pos, r), look: lerp3([0, 3.4, -9], w.look, r), fov: mix(54, w.fov, r), roll: mix(-0.06, 0, r) }; } },
+      { k: 77, join: { how: "move", pre: 0.3, post: 0.4 }, view: (u, s, tall) => rush(77 + 8 * u, tall) },
       /* Higher, to watch a search reach everyone. */
-      { k: 85, join: { how: "move", pre: 0.6, post: 1.6 }, view: (u, s, tall) => ({ pos: lerp3([tall ? 1.5 : 3.8, tall ? 9.5 : 8.6, tall ? 24 : 17.5], [tall ? -1 : -2.6, tall ? 8 : 6.6, tall ? 23 : 16.6], smooth(u) * 0.7 + u * 0.3), look: [0, tall ? 2.6 : 2.2, -5], fov: tall ? 42 : 38, roll: 0 }) },
+      { k: 85, join: { how: "move", pre: 0.6, post: 1.6 }, view: (u, s, tall) => high(85 + 11 * u, tall) },
       /* All the way back out. The dot on the i closes around it. */
       { k: 96, join: { how: "move", pre: 0.9, post: 1.2 }, view: (u, s, tall) => { const r = Math.max(0, s); return { pos: [0, 4.2 + r * 1.6, (tall ? 23 : 17) + r * 9 + r * r * 15], look: [0, 3.4, -4], fov: 0, half: tall ? 0.62 : 0.4, shift: [0, 0.3 * (1 - smooth(ramp(r, 0, 0.9)))] }; } },
     ],
@@ -327,21 +329,22 @@ export function city(kit: Kit): Scene {
         who.children.forEach((m) => { m.position.y = 0; m.rotation.set(0, 0, 0); });
         number.visible = who.visible = k > 73.15 && k < 76.9;
       } else {
-        const s = t - beat(77.5), end = beat(84.4) - beat(77.5), z = tall ? 10 : 5.4, size = (tall ? 5.4 : 4.7) / number.width, foot = tall ? 1.62 : 1.3;
+        const from = tall ? 78.1 : 77.5, s = t - beat(from), end = beat(84.4) - beat(from), z = tall ? 10 : 4.7, size = (tall ? 5.4 : 4.8) / number.width, foot = tall ? 1.62 : 1.3;
         const up = back(s / 0.55, 1.1) * (1 - into((s - end) / 0.28, 2)), pop = 1 + 0.09 * hit(t, FULL, 5);
+        const x = centre(rush(k, tall), z);
         number.visible = s > 0 && s < end + 0.3;
         number.scale.setScalar(size * pop);
-        number.position.set(0, foot - (1 - up) * 3.4, z);
+        number.position.set(x, foot - (1 - up) * 3.4, z);
         fit(who, tall ? 4.8 : 4);
-        who.position.set(0, 0.05, z);
+        who.position.set(x, 0.05, z);
         rise(who, s - 0.1, end, 0.03);
-        built.stand([0, foot + size * 0.8, z], [tall ? 4.6 : 3.4], tall);
+        built.stand([x, foot + size * 0.8, z], [tall ? 4.6 : 3.4], tall);
         built.show(s - 0.25, end, 0.03);
       }
-      sparks.material.uniforms.uTo.value.set(0, wide ? (tall ? 2.4 : 1.8) : 1.15, wide ? (tall ? 10 : 5.4) : number.position.z);
+      sparks.material.uniforms.uTo.value.set(wide ? number.position.x : 0, wide ? (tall ? 2.4 : 1.8) : 1.15, wide ? (tall ? 10 : 4.7) : number.position.z);
       sparks.material.uniforms.uWide.value = wide ? (tall ? 5 : 4.4) : 1.5;
       sparks.visible = k > 72.3 && k < FULL + 0.8;
-      answers.stand([0, 0, tall ? 10 : 4.4], tall ? [5, 8.4] : [4.2, 8], tall);
+      answers.stand([centre(high(k, tall), tall ? 10 : 3.8) * (1 - smooth(ramp(k, 95.1, 97.2))), 0, tall ? 10 : 3.8], tall ? [5, 8.4] : [4.2, 8], tall);
       rise(ask, t - beat(85.3), 99, 0.03, ask.userData.deep);
       rise(answer, t - beat(89), 99, 0.02, answer.userData.deep);
       red.color.setRGB(2.5 + 2.5 * Math.sin(now * 2.2), 0.4, 0.15);

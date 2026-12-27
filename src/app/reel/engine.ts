@@ -55,7 +55,7 @@ export type Tick = { t: number; rate: number; now: number; dt: number; lean: [nu
 export class Reel {
   private renderer: WebGLRenderer;
   private world = new World();
-  private camera = new PerspectiveCamera(30, 1, 0.05, 140);
+  private camera = new PerspectiveCamera(30, 1, 0.05, 1200);
   private post: Post;
   private river = new River();
   private rain: Rain;
@@ -65,7 +65,7 @@ export class Reel {
   private clips: Record<string, Clip> = {};
   private before = new Matrix4();
   private view = new Matrix4();
-  private eye = new PerspectiveCamera(30, 1, 0.05, 140);
+  private eye = new PerspectiveCamera(30, 1, 0.05, 1200);
   private w = 1;
   private h = 1;
   private dead = false;
@@ -75,7 +75,7 @@ export class Reel {
   private jolts: [number, number][] = [];
   private rig = new PerspectiveCamera();
   private shake = new Quaternion();
-  private fx: Fx = { flash: 0, zoom: 0, split: 0, rays: 0, raysAt: new Vector3(), bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, rings: [] };
+  private fx: Fx = { flash: 0, zoom: 0, split: 0, rays: 0, raysAt: new Vector3(), bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1, rings: [] };
   /** Pixels drawn for each one on the page. Drops when a machine can't keep up. */
   scale = 1;
   progress = 0;
@@ -89,6 +89,8 @@ export class Reel {
     this.post = new Post(this.renderer, 4);
     this.rain = new Rain(small ? 1300 : 3000);
     this.world.add(this.river.mesh, this.rain.mesh);
+    /* Things on layer 1 are never near the water, so its mirror leaves them out. */
+    this.camera.layers.enable(1);
   }
 
   /** Fetches everything the reel needs, then builds each chapter and warms up its shaders. */
@@ -170,8 +172,8 @@ export class Reel {
     const { shot, from, to } = this.cuts[i];
     const va = this.w / this.h, tall = va < 0.95;
     const v = shot.view(clamp((t - from) / (to - from)), t - from, tall, va);
-    /* The bottom quarter belongs to the words, so most shots are framed a little wide and pushed up. */
-    const [sx, sy] = v.shift ?? [0, 0.36];
+    /* The bottom quarter belongs to the words, so the middle of a shot sits a little above the middle of the screen. */
+    const [sx, sy] = v.shift ?? [0, 0.2];
     /* Written for a wide screen. Narrower ones widen the lens so the same things stay in frame. */
     const half = v.half ?? Math.tan((v.fov * Math.PI) / 360) * (v.shift ? 1 : 1.16) * Math.max(1, Math.pow(1.72 / va, tall ? 0.72 : 0.9));
     const o = this.rig;
@@ -252,14 +254,14 @@ export class Reel {
     const tall = this.w / this.h < 0.95;
     this.scenes.forEach((s) => { s!.group.visible = s === scene; });
     const fx = this.fx;
-    Object.assign(fx, { flash: 0, zoom: 0, split: 0, rays: 0, bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0 });
+    Object.assign(fx, { flash: 0, zoom: 0, split: 0, rays: 0, bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1 });
     fx.rings.length = 0;
     fx.raysAt.set(0, 2, 0);
-    scene.at(t, fx, now, tall);
+    scene.at(t, fx, now, tall, this.w / this.h);
 
     this.aim(this.camera, this.pose(t, lean), door);
     /* Blur needs to know where the camera just was. Right after a change of place that was somewhere else, so it looks ahead instead. */
-    const open = SHUTTER * Math.min(rate, 5), here = this.cuts[this.cutAt(t)];
+    const open = SHUTTER * fx.blur * Math.min(rate, 5), here = this.cuts[this.cutAt(t)];
     const other = t - open < here.from && here.shot.join?.how !== "move" ? t + open : t - open;
     this.aim(this.eye, this.pose(other, lean), door);
     this.before.copy(this.eye.projectionMatrix).multiply(this.eye.matrixWorldInverse);

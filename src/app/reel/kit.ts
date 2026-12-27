@@ -36,6 +36,9 @@ export const lerp3 = (a: [number, number, number], b: [number, number, number], 
 /** A place on a circle around `c`, `deg` from straight in front. */
 export const orbit = (c: [number, number, number], deg: number, r: number, y: number): [number, number, number] => [c[0] + Math.sin((deg * Math.PI) / 180) * r, y, c[2] + Math.cos((deg * Math.PI) / 180) * r];
 
+/** Where a sign `z` deep has to be to stay in the middle of the screen while the camera goes past. */
+export const centre = ({ pos, look }: View, z: number) => mix(look[0], pos[0], (z - look[2]) / (pos[2] - look[2]));
+
 /**
  * How far to stand from a flat picture so it covers the whole screen, and the
  * place to stand. `keep` is how much of it to show.
@@ -56,6 +59,8 @@ export function facing(o: Object3D, w: number, h: number, half: number, va: numb
 export type Fx = {
   flash: number; zoom: number; split: number; rays: number; raysAt: Vector3; bloom: number; dark: number;
   rain: number; sky: number; env: number; turn: number; swell: number; fog: number;
+  /** How long the shutter stays open. 1 is a long smear, and less keeps a big move sharp. */
+  blur: number;
   rings: { x: number; z: number; age: number; power: number }[];
 };
 
@@ -72,7 +77,7 @@ export type Scene = {
   shots: Shot[];
   /** Beats that hit hard enough to shake the camera, with how hard. */
   jolts?: [number, number][];
-  at: (t: number, fx: Fx, now: number, tall: boolean) => void;
+  at: (t: number, fx: Fx, now: number, tall: boolean, va: number) => void;
 };
 
 /* ── Letters ──────────────────────────────────────────────────────── */
@@ -198,7 +203,8 @@ export function tally(kit: Kit): Tally {
   group.set = (n, done) => {
     const text = String(Math.floor(n));
     const long = text.length > 3 ? group.width : wide * text.length;
-    let x = -long / 2 - wide * Math.max(0, 4 - text.length);
+    /* The + takes its own room, so the whole thing stays in the middle. */
+    let x = -long / 2 - wide * Math.max(0, 4 - text.length) - (plus.width / 2) * smooth(done);
     places.forEach((place, i) => {
       const at = text.length - 4 + i, digit = at >= 0 ? Number(text[at]) : -1;
       if (i === 1) { comma.position.x = x + comma.width / 2; if (text.length > 3) x += comma.width; }
