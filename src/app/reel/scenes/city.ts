@@ -1,6 +1,6 @@
-import { BoxGeometry, CanvasTexture, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3 } from "three";
+import { AdditiveBlending, BoxGeometry, CanvasTexture, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3 } from "three";
 import { beat, beatOf } from "../cuts";
-import { find, hit, into, lerp3, mix, out, ramp, rise, sign, smooth, type Kit, type Scene, type View, type Word } from "../kit";
+import { back, find, fit, hit, into, lerp3, mix, out, ramp, rise, sign, smooth, tally, type Kit, type Scene, type View, type Word } from "../kit";
 import { haze } from "../world";
 import { LIT, REST, SIZE, above } from "./approve";
 import { paint } from "./chat";
@@ -159,13 +159,18 @@ export function city(kit: Kit): Scene {
   const order = (s: number[]) => Math.abs(s[0]) < 2.2 && s[3]
     ? 0.02 + 0.4 * ramp(-s[2], -2, 20) + rnd() * 0.03
     : 0.46 + 0.5 * Math.min(1, Math.hypot(s[0], (s[2] + 9) * 0.7, s[1] * 0.5) / 17) + rnd() * 0.04;
+  const when = used.map((s) => [order(s), rnd()]), turns = when.map((o) => o[0]).sort((a, b) => a - b);
+  /** How many windows are on. The counter shows this, so it only moves when one lights. */
+  const awake = (lit: number) => { let lo = 0, hi = turns.length; while (lo < hi) { const m = (lo + hi) >> 1; if (turns[m] < lit * 1.12) lo = m + 1; else hi = m; } return lo; };
+  /* The beat the last one comes on. */
+  const FULL = 77 + 3.4 * Math.pow((turns[turns.length - 1] / 1.12 - 0.44) / 0.56, 1 / 0.85);
   const lamp = new InstancedBufferGeometry();
   const pane = new PlaneGeometry(COL * 0.7, ROW * 0.72);
   lamp.index = pane.index;
   lamp.setAttribute("position", pane.getAttribute("position"));
   lamp.setAttribute("aAt", new InstancedBufferAttribute(new Float32Array(used.flatMap((s) => [s[0] + s[3] * 0.006, s[1], s[2] + s[4] * 0.006])), 3));
   lamp.setAttribute("aN", new InstancedBufferAttribute(new Float32Array(used.flatMap((s) => [s[3], s[4]])), 2));
-  lamp.setAttribute("aO", new InstancedBufferAttribute(new Float32Array(used.flatMap((s) => [order(s), rnd()])), 2));
+  lamp.setAttribute("aO", new InstancedBufferAttribute(new Float32Array(when.flat()), 2));
   lamp.instanceCount = used.length;
   const windows = new Mesh(lamp, new ShaderMaterial({
     uniforms: time,
@@ -198,6 +203,30 @@ export function city(kit: Kit): Scene {
       }`,
   }));
   windows.frustumCulled = false;
+  /* Each window that lights sends a spark to the number. */
+  const sparks = new Mesh(lamp, new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
+    uniforms: { ...time, uTo: { value: new Vector3() }, uWide: { value: 1 } },
+    vertexShader: /* glsl */ `
+      attribute vec3 aAt; attribute vec2 aO; uniform float uLit, uWide; uniform vec3 uTo; varying float vA; varying vec2 vQ;
+      vec3 way(float p){
+        p = clamp(p, 0., 1.); float e = p * p * (3. - 2. * p);
+        vec3 to = uTo + vec3((fract(aO.y * 7.) - .5) * uWide, (fract(aO.y * 31.) - .5) * uWide * .24, 0.);
+        return mix(aAt, to, e) + vec3(0., sin(p * 3.1416) * (.25 + .5 * fract(aO.y * 53.)), 0.);
+      }
+      void main(){
+        float p = (uLit * 1.12 - aO.x) / .085;
+        vec4 a = projectionMatrix * modelViewMatrix * vec4(way(p), 1.), b = projectionMatrix * modelViewMatrix * vec4(way(p - .16), 1.);
+        vec2 q = vec2(position.x / ${(COL * 0.7).toFixed(4)}, position.y / ${(ROW * 0.72).toFixed(4)}) + .5, d = a.xy / a.w - b.xy / b.w;
+        float aspect = projectionMatrix[1][1] / projectionMatrix[0][0]; d.x *= aspect;
+        vec2 n = normalize(vec2(-d.y, d.x) + 1e-5); n.x /= aspect;
+        gl_Position = mix(b, a, q.x); gl_Position.xy += n * (q.y - .5) * .0085 * clamp(aspect * .7, .4, 1.) * gl_Position.w;
+        vQ = q; vA = smoothstep(0., .15, p) * smoothstep(1., .85, p) * clamp(aspect * .7, .5, 1.);
+        if (p <= 0. || p >= 1. || a.w < .3 || b.w < .3) gl_Position = vec4(2., 2., 2., 1.);
+      }`,
+    fragmentShader: "varying float vA; varying vec2 vQ; void main(){ float y = abs(vQ.y - .5) * 2.; gl_FragColor = vec4(vec3(1., .66, .3) * 1.7 * vA * pow(vQ.x, 2.) * (1. - y * y), 1.); }",
+  }));
+  sparks.frustumCulled = false;
   /* Red lamps on the masts, for the planes. */
   const poles = new Group();
   const red = new MeshBasicMaterial({ color: new Color(5, 0.45, 0.2) }), iron = new MeshBasicMaterial({ color: "#070505" });
@@ -226,12 +255,12 @@ export function city(kit: Kit): Scene {
   approve.scale.setScalar(SIZE);
   approve.rotation.set(0, 0, 0);
   approve.visible = true;
-  const count = sign(kit, ["AI search for", "4,500+ engineers"], ["AI search for", "4,500+", "engineers"]);
+  const built = sign(kit, ["AI search for"]), who = kit.letters("engineers", 1), number = tally(kit);
   const answers = sign(kit, ["Answers in", "70% less time"]);
   const [ask, answer] = answers.children as Word[];
   const glow = haze("#ff8f2c", 46);
   glow.position.set(0, 3, -27);
-  group.add(towers, windows, approve, count, answers, glow);
+  group.add(towers, windows, sparks, approve, built, who, number, answers, glow);
 
   /* Down between the towers while they are still going up, and along the avenue. */
   const drop = (k: number, tall: boolean): View => {
@@ -242,12 +271,14 @@ export function city(kit: Kit): Scene {
     const r = smooth(ramp(k, 79, 85)) * 0.8 + ramp(k, 79, 85) * 0.2;
     return { pos: lerp3([-3.2, tall ? 4.6 : 3.2, tall ? 23 : 17], [3.4, tall ? 5.4 : 4.4, tall ? 22 : 15.8], r), look: [0, tall ? 3.8 : 3.2, -6], fov: tall ? 42 : 38, roll: 0 };
   };
+  /** Along the avenue, `u` from one end to the other. */
+  const along = (u: number) => mix(u, into(u, 1.8), 0.75);
   return {
     group,
-    jolts: [[71, 0.8], [73, 0.7], [77, 1], [89, 0.9]],
+    jolts: [[71, 0.8], [73, 0.7], [77, 1], [FULL, 0.7], [89, 0.9]],
     shots: [
       { k: 69, view: (u, s, tall) => drop(69 + 4 * u, tall) },
-      { k: 73, view: (u) => { const r = mix(u, into(u, 1.8), 0.75); return { pos: lerp3([0, 0.62, 6.5], [0.05, 0.85, -7], r), look: lerp3([0.1, 1.7, -5], [0, 2.5, -20], r), fov: 0, half: 0.6, roll: Math.sin(u * 5) * 0.1, shift: [0, 0.1] }; } },
+      { k: 73, view: (u) => { const r = along(u); return { pos: lerp3([0, 0.62, 6.5], [0.05, 0.85, -7], r), look: lerp3([0.1, 1.7, -5], [0, 2.5, -20], r), fov: 0, half: 0.6, roll: Math.sin(u * 5) * 0.1, shift: [0, 0.1] }; } },
       { k: 77, join: { how: "move", pre: 0.3, post: 0.4 }, view: (u, s, tall) => { const k = 77 + 8 * u, r = out(ramp(k, 77, 80), 2.1), w = wide(k, tall); return { pos: lerp3([0.4, 0.8, 5], w.pos, r), look: lerp3([0, 3.4, -9], w.look, r), fov: mix(54, w.fov, r), roll: mix(-0.06, 0, r) }; } },
       /* Higher, to watch a search reach everyone. */
       { k: 85, join: { how: "move", pre: 0.6, post: 1.6 }, view: (u, s, tall) => ({ pos: lerp3([tall ? 1.5 : 3.8, tall ? 9.5 : 8.6, tall ? 24 : 17.5], [tall ? -1 : -2.6, tall ? 8 : 6.6, tall ? 23 : 16.6], smooth(u) * 0.7 + u * 0.3), look: [0, tall ? 2.6 : 2.2, -5], fov: tall ? 42 : 38, roll: 0 }) },
@@ -264,7 +295,7 @@ export function city(kit: Kit): Scene {
       ink.emissiveIntensity = LIT * (1 - sink) + hit(t, 71, 5) * 1.5;
       time.uKeyAt.value.set(0, 1.5, HOME.z);
       time.uKeyLit.value = (1 - sink) * (1 + hit(t, 71, 4) * 2.5);
-      const lit = 0.44 * ramp(t, beat(72.3), beat(76.7)) + 0.56 * Math.pow(ramp(t, beat(77) - 0.05, beat(80.2)), 0.85);
+      const lit = 0.44 * ramp(t, beat(72.3), beat(76.7)) + 0.56 * Math.pow(ramp(k, 77, 80.4), 0.85);
       time.uLit.value = lit;
       time.uNow.value = now;
       /* The old wait, then the new one. */
@@ -282,9 +313,34 @@ export function city(kit: Kit): Scene {
       bulbs.instanceColor!.needsUpdate = true;
       time.uSky.value = 0.5 + lit * 0.9;
       time.uClear.value = 1 - smooth(ramp(k, 95.6, 97)) * 0.7;
-      /* High enough on screen to clear the words along the bottom. */
-      count.stand([tall ? 0 : -0.2, 0, tall ? 10 : 5.4], tall ? [5.8, 6.2, 7.2] : [3.9, 7.8], tall);
-      count.show(t - beat(78.2), beat(84.4) - beat(78.2), 0.035);
+      /* The number goes up as the windows come on. It rides down the avenue ahead of you, then stands in front of all of them. */
+      const n = awake(lit), done = ramp(k, FULL, FULL + 0.45), wide = k > 76.95;
+      number.visible = who.visible = false;
+      built.show(-1);
+      number.set(n, done);
+      if (!wide) {
+        const come = back(ramp(k, 73.15, 73.95), 1.1) * (1 - into(ramp(k, 76.4, 76.9), 2)), size = (tall ? 1.35 : 1.75) / number.width;
+        number.position.set(0.03, -1.4 + 2.35 * come, mix(6.5, -7, along(ramp(k, 73, 77))) - (tall ? 3.6 : 3.4));
+        number.scale.setScalar(size * (1 + 0.04 * Math.exp(-((k * 4) % 1) * 5)));
+        who.scale.setScalar((tall ? 0.8 : 0.95) / who.width);
+        who.position.set(0.03, number.position.y - 0.36, number.position.z);
+        who.children.forEach((m) => { m.position.y = 0; m.rotation.set(0, 0, 0); });
+        number.visible = who.visible = k > 73.15 && k < 76.9;
+      } else {
+        const s = t - beat(77.5), end = beat(84.4) - beat(77.5), z = tall ? 10 : 5.4, size = (tall ? 5.4 : 4.7) / number.width, foot = tall ? 1.62 : 1.3;
+        const up = back(s / 0.55, 1.1) * (1 - into((s - end) / 0.28, 2)), pop = 1 + 0.09 * hit(t, FULL, 5);
+        number.visible = s > 0 && s < end + 0.3;
+        number.scale.setScalar(size * pop);
+        number.position.set(0, foot - (1 - up) * 3.4, z);
+        fit(who, tall ? 4.8 : 4);
+        who.position.set(0, 0.05, z);
+        rise(who, s - 0.1, end, 0.03);
+        built.stand([0, foot + size * 0.8, z], [tall ? 4.6 : 3.4], tall);
+        built.show(s - 0.25, end, 0.03);
+      }
+      sparks.material.uniforms.uTo.value.set(0, wide ? (tall ? 2.4 : 1.8) : 1.15, wide ? (tall ? 10 : 5.4) : number.position.z);
+      sparks.material.uniforms.uWide.value = wide ? (tall ? 5 : 4.4) : 1.5;
+      sparks.visible = k > 72.3 && k < FULL + 0.8;
       answers.stand([0, 0, tall ? 10 : 4.4], tall ? [5, 8.4] : [4.2, 8], tall);
       rise(ask, t - beat(85.3), 99, 0.03, ask.userData.deep);
       rise(answer, t - beat(89), 99, 0.02, answer.userData.deep);
@@ -294,13 +350,13 @@ export function city(kit: Kit): Scene {
       fx.env = mix(1.1, 0.8, night);
       fx.swell = mix(1, 0.7, night);
       fx.bloom = mix(0.36, 0.75, night);
-      fx.flash = hit(t, 77, 13) * 0.5 + hit(t, 89, 13) * 0.25;
+      fx.flash = hit(t, 77, 13) * 0.5 + hit(t, FULL, 12) * 0.3 + hit(t, 89, 13) * 0.25;
       fx.split = hit(t, 71, 5) * 0.6 + hit(t, 77, 4) * 1.3 + hit(t, 89, 5) * 0.7;
       fx.zoom = hit(t, 77, 6) * 0.18 + hit(t, 89, 7) * 0.08;
-      fx.rays = hit(t, 78.8, 1.2) * 0.45 + hit(t, 89.2, 1.4) * 0.35;
+      fx.rays = hit(t, FULL, 1.4) * 0.5 + hit(t, 89.2, 1.4) * 0.35;
       fx.raysAt.set(0, 1.4, 6);
       fx.turn = mix(1.76, 0.4, night);
-      fx.rings.push({ x: 0, z: HOME.z, age: t - beat(71), power: 2 }, { x: 0, z: 4, age: t - beat(77), power: 1.5 }, { x: 0, z: 4, age: t - beat(89), power: 1.6 });
+      fx.rings.push({ x: 0, z: HOME.z, age: t - beat(71), power: 2 }, { x: 0, z: 4, age: t - beat(77), power: 1.5 }, { x: 0, z: 5.4, age: t - beat(FULL), power: 1.8 }, { x: 0, z: 4, age: t - beat(89), power: 1.6 });
       glow.material.uniforms.uP.value = 0.02 + 0.1 * lit;
     },
   };
