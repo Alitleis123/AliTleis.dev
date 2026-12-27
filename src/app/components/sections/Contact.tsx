@@ -1,65 +1,20 @@
-"use client";
-
-import { motion } from "framer-motion";
-import { FaGithub, FaLinkedin, FaEnvelope } from "react-icons/fa";
-import { HiOutlineLocationMarker } from "react-icons/hi";
-import { fadeUp } from "../../lib/animations";
-import { aboutLanguages, LOCATION, socials } from "../../data";
+import { aboutLanguages, LOCATION, RESUME_HREF, socials } from "../../data";
 
 export default function Contact() {
   return (
-    <motion.section
-      id="contact"
-      className="relative z-10 mx-auto max-w-3xl px-6 py-20"
-      variants={fadeUp}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.2 }}
-    >
-      <div className="text-center">
-        <h2 className="text-[2.6rem] font-medium leading-[1.15] tracking-[-0.05em] text-white md:text-[3.75rem]">
-          Get in touch<span className="text-[var(--accent-electric)]">.</span>
-        </h2>
-        <p className="mx-auto mt-5 max-w-xl text-[15px] leading-[1.7] text-[var(--text-muted)]">
-          Email reaches me fastest.
-        </p>
-
-        <div className="mt-6 flex justify-center">
-          <a
-            href={`mailto:${socials.email}`}
-            className="group inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 text-[14px] font-medium text-black transition-[transform,box-shadow] duration-200 hover:shadow-[0_0_40px_rgba(255,255,255,0.18)]"
-          >
-            <FaEnvelope className="text-[15px]" />
-            <span>{socials.email}</span>
-          </a>
-        </div>
-
-        <div className="mt-6 flex justify-center gap-3">
-          <a
-            href={socials.github}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="GitHub"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-soft)] text-white/75 transition-[border-color,background-color,color] duration-200 hover:border-white/25 hover:bg-white/[0.05] hover:text-white"
-          >
-            <FaGithub className="text-[17px]" />
-          </a>
-          <a
-            href={socials.linkedin}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="LinkedIn"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-soft)] text-white/75 transition-[border-color,background-color,color] duration-200 hover:border-white/25 hover:bg-white/[0.05] hover:text-white"
-          >
-            <FaLinkedin className="text-[17px]" />
-          </a>
-        </div>
-
-        <p className="mt-8 inline-flex items-center justify-center gap-1.5 text-[12px] tracking-tight text-[var(--text-dim)]">
-          <HiOutlineLocationMarker className="text-[13px]" />
-          {LOCATION} · {aboutLanguages.map((l) => l.name).join(" & ")}
-        </p>
+    <section id="contact" className="pt-16 pb-6 sm:pt-20">
+      <h2 className="serif text-[clamp(4rem,9vw,7.5rem)] leading-[.9]">Say hi</h2>
+      <a href={`mailto:${socials.email}`}
+        className="mt-6 inline-block py-1.5 text-[clamp(1.2rem,2.6vw,2.2rem)] font-medium tracking-[-.02em] text-[#ffc36b] underline decoration-2 underline-offset-8 wrap-anywhere hover:text-white">
+        {socials.email}
+      </a>
+      <div className="mt-3 flex flex-wrap gap-x-6 text-base">
+        {[["GitHub", socials.github], ["LinkedIn", socials.linkedin], ["TikTok", socials.tiktok], ["Resume", RESUME_HREF]].map(([name, href]) => (
+          <a key={name} href={href} target="_blank" rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center underline decoration-white/40 underline-offset-[6px] hover:text-[#ffc36b]">{name}</a>
+        ))}
       </div>
-    </motion.section>
+      <p className="mt-4 text-sm text-white/75">{LOCATION} · {aboutLanguages.map((l) => l.name).join(" & ")}</p>
+    </section>
   );
 }

@@ -3,8 +3,8 @@
 import { MotionConfig } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { BUILD_YEAR } from "../data";
-import BackgroundRings from "./BackgroundRings";
+import { BUILD_YEAR, withBasePath } from "../data";
+import Backdrop from "./Backdrop";
 import NavBar from "./NavBar";
 import CommandPalette from "./CommandPalette";
 import { askEndpoint } from "../lib/askApi";
@@ -68,15 +68,16 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
   // through Framer Motion, and none of it checked the preference before.
   return (
     <MotionConfig reducedMotion="user">
-      <BackgroundRings />
+      <Backdrop />
       <NavBar />
 
       <main className="relative z-10 overflow-x-clip pt-16">
         {children}
       </main>
 
-      <footer className="relative z-10 border-t border-[var(--border-hairline)]">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-8 text-sm text-white/65">
+      <footer className="river">
+        <img src={withBasePath("/night/river.webp")} alt="" width={1600} height={675} loading="lazy" />
+        <div className="relative mx-auto flex max-w-[1120px] items-center justify-between gap-4 px-5 py-6 text-sm text-white/80 sm:px-8">
           <span>&copy; {BUILD_YEAR} Ali Tleis</span>
           <a className="py-2 hover:text-white" href="#about">Back to top &uarr;</a>
         </div>

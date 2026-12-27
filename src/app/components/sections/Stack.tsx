@@ -13,7 +13,7 @@ function Chip({ item }: { item: StackItem }) {
   const Icon = item.iconKey ? ICON_MAP[item.iconKey] : null;
   const color = techColor(item.name);
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-white/[0.025] px-3 py-1.5 text-[12px] tracking-tight text-white/85 transition-[border-color,background-color,color] duration-200 hover:border-[var(--border-soft)] hover:bg-white/[0.05] hover:text-white">
+    <span className="inline-flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-white/[0.025] px-3 py-1.5 text-[12px] tracking-tight text-white/85 transition-[border-color,background-color,color] duration-200 hover:border-[var(--border-soft)] hover:bg-white/[0.05] hover:text-white">
       {Icon ? <Icon className="text-[13px]" style={{ color }} /> : null}
       {item.name}
     </span>
@@ -25,7 +25,7 @@ function CoreTile({ item }: { item: StackItem }) {
   const color = techColor(item.name);
   return (
     <div
-      className="group relative flex flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-1)] py-4 transition-[border-color,background-color,translate] duration-300 motion-safe:hover:-translate-y-1 hover:border-[var(--border-soft)] hover:bg-[var(--surface-2)]"
+      className="group relative flex flex-col items-center justify-center gap-2.5 overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-1)] py-4 transition-[border-color,background-color,translate] duration-300 motion-safe:hover:-translate-y-1 hover:border-[var(--border-soft)] hover:bg-[var(--surface-2)]"
     >
       <div
         aria-hidden
@@ -63,7 +63,7 @@ export default function Stack() {
       </motion.div>
 
       {/* Categorical breakdown, labeled rows */}
-      <div className="mt-5 rounded-xl border border-white/10 bg-[var(--surface-1)]">
+      <div className="mt-5 rounded-lg border border-white/10 bg-[var(--surface-1)]">
         <Disclosure
           className="flex w-full items-center justify-between px-5 py-4 text-[15px] font-medium text-white/85 hover:text-white"
           label={<>Full stack by category <LuChevronDown aria-hidden /></>}>

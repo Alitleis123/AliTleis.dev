@@ -38,19 +38,19 @@ export default function Timeline() {
                   className="size-10 shrink-0 rounded-lg object-contain sm:size-11" />}
                 <div>
                   <h3 className="text-lg font-medium leading-tight tracking-[-.03em] sm:text-[22px]">{entry.title}</h3>
-                  <p className="mt-1 text-[13px] text-[#eac7a5] sm:text-[15px]">{entry.subtitle}</p>
+                  <p className="mt-1 text-[13px] text-[#e0c9a6] sm:text-[15px]">{entry.subtitle}</p>
                 </div>
               </div>
               <p className="mt-3 max-w-[68ch] text-[15px] leading-relaxed text-white/80 sm:text-base">{highlights[entry.id]}</p>
               <Disclosure
-                className="inline-flex min-h-11 items-center gap-2 text-sm text-white/75 hover:text-[#ffca90]"
+                className="inline-flex min-h-11 items-center gap-2 text-sm text-white/75 hover:text-[#ffc36b]"
                 label={<>
                   {entry.education ? "Coursework" : "Role details"}
                   <span className="sr-only">at {entry.title}</span>
                   <LuChevronDown aria-hidden />
                 </>}>
                 <div className="max-w-[72ch] py-3 text-[15px] leading-[1.65] text-white/75">
-                  <p className="mb-4 text-sm text-[#e7bb8f]">
+                  <p className="mb-4 text-sm text-[#e0c9a6]">
                     {[entry.meta, !entry.education && !isCurrentEntry(entry) && entryDuration(entry), isCurrentEntry(entry) && entry.endKey && entry.range,
                       entry.education && "Expected " + entry.education.stats.find((s) => s.label === "Expected")?.value, entry.note].filter(Boolean).join(" · ")}
                   </p>
