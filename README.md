@@ -6,7 +6,7 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 
 ## Pages
 
-- `/` is the portfolio as a 75-second reel. It opens on Ali's fogged window in Boston, where moving the pointer wipes the glass. "Play the reel" runs a real-time 3D edit cut to the beat of the song, with a chapter each for Ali, the edits, the four projects, Lincoln Lab and the other jobs. Scrolling moves through the same reel by hand, and the timeline along the bottom jumps to a chapter or scrubs when dragged. Without WebGL or JavaScript, or with reduced motion on, each chapter is a still picture with the same words.
+- `/` is the portfolio as a 75-second reel. It opens on Ali's fogged window in Boston, where moving the pointer wipes the glass. "Play the reel" runs a real-time 3D edit cut to the beat of the song, with a chapter each for Ali, the edits, Upflow2x, EternalMonitor, Clawtrate and Lincoln Lab. Scrolling moves through the same reel by hand, and the timeline along the bottom jumps to a chapter or scrubs when dragged. Without WebGL or JavaScript, or with reduced motion on, each chapter is a still picture with the same words.
 - `/galaxy/` is the recruiter view, one scrolling page with Intro, Experience and education, Projects, Skills, Video editing, Resume and Contact. Its command palette searches the site and holds the Ask panel.
 - `/studio/` sends old links to the matching chapter, so `/studio/?c=projects` opens the projects.
 - `/mediapool/` is the owner's way into Media Pool, his own app, where the log of visits and Ask questions is read. It sends a browser that can reach the app on to it, shows anyone else a lock, and asks search engines not to index it.
