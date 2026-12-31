@@ -63,6 +63,18 @@ function pincer() {
   return g;
 }
 
+/** A smile, 2 wide. It still curves up when it is nearly shut. */
+function smile() {
+  const s = new Shape();
+  s.moveTo(-1, 0.3);
+  s.quadraticCurveTo(0, -0.02, 1, 0.3);
+  s.bezierCurveTo(0.94, -0.62, 0.5, -1, 0, -1);
+  s.bezierCurveTo(-0.5, -1, -0.94, -0.62, -1, 0.3);
+  const g = new ExtrudeGeometry(s, { depth: 0.6, curveSegments: 10, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.06, bevelOffset: 0, bevelSegments: 2 });
+  g.translate(0, 0, -0.5);
+  return g;
+}
+
 /** Clawtrate's mark, for the back of a laptop. */
 const mark = () => paint(512, 340, (x) => {
   x.translate(256, 170);
@@ -105,7 +117,8 @@ export const office = (kit: Kit) => once(kit, "office", () => {
   };
   const skin = clay("#ffffff"), body = part(new SphereGeometry(1, 32, 20), skin, 1, true), stalk = part(new CapsuleGeometry(0.085, 0.62, 3, 9), skin, 2, true), arm = part(new CapsuleGeometry(0.11, 0.42, 3, 9), skin, 2, true);
   const claw = part(pincer(), skin, 2, true), lid = part(new SphereGeometry(0.325, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), skin, 2, true);
-  const eye = part(new SphereGeometry(0.3, 20, 13), clay("#f4f7f5", { gloss: 1.2 }), 2), pupil = part(new SphereGeometry(0.135, 14, 9), clay("#050708", { gloss: 2 }), 2), mouth = part(new SphereGeometry(1, 14, 9), clay("#062028", { gloss: 0 }));
+  const eye = part(new SphereGeometry(0.3, 20, 13), clay("#f4f7f5", { gloss: 1.2 }), 2), pupil = part(new SphereGeometry(0.165, 16, 11), clay("#050708", { gloss: 2 }), 2), mouth = part(smile(), clay("#04161c", { gloss: 0 }));
+  const cheek = part(new SphereGeometry(1, 12, 8), clay("#ff7f92", { glow: 0.12, gloss: 0 }), 2), glint = part(new SphereGeometry(0.043, 8, 6), clay("#ffffff", { glow: 1.1 }), 2);
   const wood = clay("#1c3a37", { gloss: 0.12 }), top = part(new RoundedBoxGeometry(3, 0.14, 1.7, 1, 0.06), wood), leg = part(new BoxGeometry(0.12, 0.92, 1.4), wood, 2);
   const mint = clay("#45e6c0", { glow: 0.2, gloss: 0.5 }), base = part(new RoundedBoxGeometry(1.7, 0.07, 1.0, 1, 0.03), mint), cover = part(new RoundedBoxGeometry(1.7, 1.08, 0.07, 1, 0.03), mint);
   const badge = part(new PlaneGeometry(0.92, 0.61), clay("#45e6c0", { map: mark(), glow: 0.2 })), screen = part(new PlaneGeometry(1.56, 0.94), clay("#2fffd0", { glow: 1.5 }));
@@ -142,34 +155,41 @@ export const office = (kit: Kit) => once(kit, "office", () => {
     m.setMatrixAt(i, one);
   };
   group.run = (k, t, now) => {
+    /* They look up while you come down through the glass. */
+    const above = 1 - smooth(ramp(k, 56.1, 57));
     bots.forEach((b, i) => {
       const otto = !b.x && !b.z;
       /* He looks up at you first, and only then do his claws stop. */
       const looks = otto ? smooth(ramp(k, 60.9, 61.12)) * (1 - smooth(ramp(k, 65.5, 65.9))) : 0, stops = otto ? smooth(ramp(k, 61.3, 61.6)) * (1 - smooth(ramp(k, 65.5, 65.9))) : 0;
-      const beat = now * 9 * b.speed + b.off, busy = 1 - stops, joy = otto ? Math.max(0, Math.sin(ramp(k, 65.05, 65.75) * Math.PI)) : 0, bob = Math.sin(beat * 0.5) * 0.025 * busy + joy * 0.55;
+      const beat = now * 9 * b.speed + b.off, busy = 1 - stops, joy = otto ? Math.max(0, Math.sin(ramp(k, 65.05, 65.75) * Math.PI)) : 0, hop = Math.abs(Math.sin(beat * 0.25)), bob = (hop * 0.11 - 0.03) * busy + joy * 0.4;
       root.makeTranslation(b.x, 0, b.z);
       put(top, i, [0, 0.95, 0], [0, 0, 0], 1);
       put(leg, i * 2, [-1.3, 0.46, 0], [0, 0, 0], 1);
       put(leg, i * 2 + 1, [1.3, 0.46, 0], [0, 0, 0], 1);
       const shut = otto ? smooth(ramp(k, 61.5, 62.3)) : 0, tip = mix(-0.32, 1.52, shut);
       put(base, i, [0, 1.06, 0.12], [0, 0, 0], 1);
-      const lift = 0.54, hz = 0.6, hy = 1.08;
-      put(cover, i, [0, hy + Math.cos(tip) * lift, hz - Math.sin(tip) * lift], [-tip, 0, 0], 1);
-      put(badge, i, [0, hy + Math.cos(tip) * lift + Math.sin(tip) * 0.04, hz - Math.sin(tip) * lift + Math.cos(tip) * 0.04], [-tip, 0, 0], 1);
-      put(screen, i, [0, hy + Math.cos(tip) * lift - Math.sin(tip) * 0.045, hz - Math.sin(tip) * lift - Math.cos(tip) * 0.045], [tip, Math.PI, 0], shut > 0.9 ? 0 : 1);
-      const y = 1.5 + bob, z = -1.02, breathe = Math.sin(now * 1.6 + b.off) * 0.012;
-      put(body, i, [0, y, z], [0, 0, 0], [1.02 + breathe, 0.86 - breathe + looks * 0.03, 0.74]);
-      put(mouth, i, [0, y - 0.1, z + 0.71], [0.1, 0, 0], [0.17 + 0.05 * joy, mix(0.018, 0.13, Math.max(joy, looks * 0.5)), 0.04]);
+      /* The lid is low enough to see who is behind it. */
+      const tall = 0.62, lift = 0.54 * tall, hz = 0.6, hy = 1.08;
+      put(cover, i, [0, hy + Math.cos(tip) * lift, hz - Math.sin(tip) * lift], [-tip, 0, 0], [0.92, tall, 1]);
+      put(badge, i, [0, hy + Math.cos(tip) * lift + Math.sin(tip) * 0.04, hz - Math.sin(tip) * lift + Math.cos(tip) * 0.04], [-tip, 0, 0], tall);
+      put(screen, i, [0, hy + Math.cos(tip) * lift - Math.sin(tip) * 0.045, hz - Math.sin(tip) * lift - Math.cos(tip) * 0.045], [tip, Math.PI, 0], shut > 0.9 ? 0 : [0.92, tall, 1]);
+      const y = 1.66 + bob, z = -1.02, breathe = Math.sin(now * 1.6 + b.off) * 0.012;
+      put(body, i, [0, y, z], [0, 0, 0], [1.02 + breathe + (0.5 - hop) * 0.05 * busy, 0.86 - breathe + looks * 0.03 - (0.5 - hop) * 0.05 * busy, 0.74]);
+      /* Every so often one of them grins at what it is doing. */
+      const grin = Math.max(joy, looks * 0.55, smooth(ramp(Math.sin(now * 0.8 * b.speed + b.off * 5), -0.2, 0.6)));
+      put(mouth, i, [0, y + 0.29, z + 0.68], [-0.32, 0, 0], [mix(0.2, 0.27, grin), mix(0.13, 0.24, grin), 0.05]);
       for (const side of [-1, 1]) {
         const j = i * 2 + (side + 1) / 2, sway = Math.sin(now * 1.3 + b.off + side) * 0.03;
         const ex = side * (0.47 + sway * 0.4), ey = y + 1.32 + looks * 0.1 + Math.sin(beat * 0.5 + side) * 0.012 * busy, ez = z + 0.22;
         put(stalk, j, [side * 0.38, y + 0.92, z + 0.1], [0.14, 0, side * -0.17], [1, 1 + looks * 0.12, 1]);
         put(eye, j, [ex, ey, ez], [0, 0, 0], 1);
-        /* Down at the work, or at you. */
-        const px = mix(Math.sin(now * 0.7 * b.speed + b.off) * 0.05, 0, looks), py = mix(-0.11, 0.035, looks), pz = Math.sqrt(0.235 * 0.235 - px * px - py * py);
+        /* Up over the laptop, or at you. */
+        const px = mix(Math.sin(now * 0.7 * b.speed + b.off) * 0.06, 0, looks), py = mix(mix(-0.03 + Math.sin(now * 0.5 + b.off * 2) * 0.03, 0.035, looks), 0.15, above), pz = Math.sqrt(0.235 * 0.235 - px * px - py * py);
         put(pupil, j, [ex + px, ey + py, ez + pz], [0, 0, 0], [1, 1, 0.72]);
+        put(glint, j, [ex + px - 0.055, ey + py + 0.065, ez + pz + 0.095], [0, 0, 0], 1);
+        put(cheek, j, [side * 0.48, y + 0.34, z + 0.57], [0, side * 0.45, 0], [0.13, 0.08, 0.04]);
         const blink = Math.pow(Math.max(0, Math.sin(now * 0.9 * b.speed + b.off * 3)), 60);
-        put(lid, j, [ex, ey, ez], [mix(mix(0.16, -0.6, looks), 1.1, blink * (1 - looks)), 0, side * -0.06], 1);
+        put(lid, j, [ex, ey, ez], [mix(mix(mix(-0.82, -0.7, looks), -1.5, above), 1.1, blink * (1 - looks)), 0, side * -0.06], 1);
         const tap = Math.max(0, Math.sin(beat + (side > 0 ? Math.PI : 0))) * busy, ask = side > 0 ? smooth(ramp(k, 61.6, 62.2)) * (1 - smooth(ramp(k, 65.5, 65.9))) * (otto ? 1 : 0) : 0;
         const cy = mix(y - 0.02 + tap * 0.22 + joy * 0.6, y + 0.85, ask), cx = side * mix(1.36, 1.5, ask);
         put(arm, j, [side * 1.02, mix(y - 0.08, cy, 0.42), z + 0.32], [0.2, 0, side * mix(-1.15, -0.5, Math.max(ask, joy))], 1);

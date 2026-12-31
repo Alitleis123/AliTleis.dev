@@ -96,8 +96,8 @@ export function approve(kit: Kit): Scene {
       /* Marlow has done his, so he is out of the way. */
       left.position.y += 7 * into(ramp(k, 61, 61.9), 1.8);
       left.visible &&= k < 61.9;
-      right.position.y += 7 * into(ramp(k, 65.5, 66.3), 2);
-      right.visible &&= k < 66.3;
+      right.position.y += 7 * into(ramp(k, 65, 65.7), 1.6);
+      right.visible &&= k < 65.7;
       const run = Math.max(0, t - beat(58)) * 0.62, pause = beat(61) - beat(58), ran = w < 0 ? run : pause * 0.62 + Math.max(0, s) * 0.62, two = right.face.material.uniforms;
       left.face.material.uniforms.uRun.value = ran;
       two.uRun.value = ran + 0.4;
