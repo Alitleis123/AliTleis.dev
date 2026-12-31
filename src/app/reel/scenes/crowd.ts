@@ -4,9 +4,9 @@ import { fit, hit, lerp3, mix, out, ramp, smooth, type Kit, type Scene, type Vie
 import { haze } from "../world";
 import { block } from "./chat";
 import { VIDEO } from "./footage";
-import { FIT, HELD, RUNS } from "./gallop";
+import { FIT, HELD, LAND, RUNS } from "./gallop";
 import { flip } from "./letters";
-import { ring } from "./ring";
+import { GROW, ring } from "./ring";
 
 /** The part of the crowd the camera backs off to, in people. */
 const COLS = 144, ROWS = 81;
@@ -92,7 +92,7 @@ function people(kit: Kit) {
         vec2 h = (vL - vec2(0., -.48)) / vec2(.2, .17);
         vec3 lot = vec3(.0012, .0016, .0026) + vec3(.02, .034, .07) * exp(-dot(h, h)) * front * (.4 + vR.z);
         lot += on * held * exp(-dot(g, g)) * (.1 + .5 * group * group + 1.5 * pow(vR.y, 9.));
-        /* Their phones go off from the middle outwards when the ring comes up, and then its light is on them. */
+        /* The rest of their phones go off from the middle outwards as the screens grow, and then the light of the ring is on them. */
         float off = smoothstep(0., 14., uDark * 150. - length(vG) - vR.y * 12.), by = exp(-length(vG * vec2(.7, 1.) - vec2(0., 6.)) * .032);
         lot = mix(lot, lot * .1 + uLit * by * (.012 + .12 * exp(-dot(h, h)) * (.3 + vR.z)), off);
         c = mix(c, c * .3 + uLit * by * .05 * smoothstep(-.05, 0., who) * step(who, 0.), off);
@@ -155,8 +155,8 @@ function holder(kit: Kit) {
 }
 
 /**
- * The edit is on somebody's phone, and that is one phone in a crowd. Then 24 of
- * the phones leave the crowd and stand in a ring on the stage.
+ * The edit is on somebody's phone, and that is one phone in a crowd. Then the
+ * phones grow into a wall of screens, and that turns into the ring on the stage.
  */
 export function crowd(kit: Kit): Scene {
   const group = new Group(), all = people(kit), hand = holder(kit), show = ring(kit, UP);
@@ -185,7 +185,7 @@ export function crowd(kit: Kit): Scene {
   const see = (k: number, tall: boolean, va: number) => (k < 33 ? shot(k, tall, va) : show.view(k, tall, va, { k: 33, look: [0, 0, 0], el: (FACE * 180) / Math.PI, az: away(33), d: back(33, tall, va, 1) }));
   return {
     group,
-    jolts: [[26, 0.8], [27, 0.6], [28, 0.7], [29, 0.7], [30, 0.5], [34, 0.5], [RUNS, 1.1]],
+    jolts: [[26, 0.8], [27, 0.6], [28, 0.7], [29, 0.7], [30, 0.5], [LAND, 0.8], [RUNS, 1.1]],
     shots: [{ k: 26, view: (u, s, tall, va) => see(beatOf(beat(26) + s), tall, va) }],
     at(t, fx, now, tall, va) {
       const k = beatOf(t), here = see(k, tall, va);
@@ -202,13 +202,13 @@ export function crowd(kit: Kit): Scene {
       u.uTilt.value = k < 33 ? mix(0.02, FACE, smooth(ramp(k, 31, BACK[1]))) : level;
       u.uFirst.value = k < 32.6 ? 1 : 0;
       u.uKick.value = kickAt(t);
-      u.uDark.value = ramp(k, 32.85, 34.2);
-      u.uLit.value.copy(blue).lerp(gold, smooth(ramp(k, HELD, HELD + 0.4)) * (1 - ramp(k, 38.6, RUNS)) * 0.8).multiplyScalar(smooth(ramp(k, 33.4, 34.4)) * (1 + 1.2 * hit(t, RUNS, 4)) * (1 - 0.6 * smooth(ramp(k, 41.2, 42.4))));
+      u.uDark.value = ramp(k, GROW + 0.05, 34);
+      u.uLit.value.copy(blue).lerp(gold, smooth(ramp(k, HELD, HELD + 0.4)) * (1 - ramp(k, 38.6, RUNS)) * 0.8).multiplyScalar(smooth(ramp(k, 33.3, LAND)) * (1 + 1.2 * hit(t, RUNS, 4)) * (1 - 0.6 * smooth(ramp(k, 41.2, 42.4))));
       show.set(t, tall, va, here.pos, u.uLit.value);
 
       fit(views, COLS * 0.56);
       views.position.set(0, -ROWS * 0.5 + (tall ? 3 : 4), 12);
-      flip(views, t - beat(31.95), beat(32.9) - beat(31.95));
+      flip(views, t - beat(31.9), beat(32.75) - beat(31.9));
 
       stage.forEach((m) => { m.material.uniforms.uP.value = (m.userData.p as number) * smooth(ramp(k, 31, 32.2)) * (1 - smooth(ramp(k, 32.9, 33.9))) * (0.85 + 0.25 * kickAt(t)); });
       const cut = k < 31.5 ? hit(t, Math.floor(k + 1e-3), 9) : 0;
@@ -220,7 +220,7 @@ export function crowd(kit: Kit): Scene {
       fx.blur = mix(0.4, 0.22, ramp(k, 30, 31));
       fx.bloom = mix(0.34, 0.5, ramp(k, 31, 32)) - 0.16 * ramp(k, 33, 34);
       fx.flash = cut * 0.14 + hit(t, 26, 5) * 0.4 + hit(t, RUNS, 9) * 0.14;
-      fx.split = cut * 0.7 + hit(t, 34, 5) * 0.3 + hit(t, RUNS, 5) * 0.8;
+      fx.split = cut * 0.7 + hit(t, LAND, 5) * 0.5 + hit(t, RUNS, 5) * 0.8;
       fx.zoom = cut * 0.05;
     },
   };

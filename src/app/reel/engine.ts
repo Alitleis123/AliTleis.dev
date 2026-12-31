@@ -97,7 +97,7 @@ export class Reel {
   /** Fetches everything the reel needs, then builds each chapter and warms up its shaders. */
   async load() {
     const { base } = this;
-    const steps = 15;
+    const steps = 16;
     let done = 0;
     const tick = <T,>(p: Promise<T>) => p.then((v) => { this.progress = ++done / steps; return v; });
     const pictures = new TextureLoader();
@@ -117,6 +117,7 @@ export class Reel {
       picture("sky", "/reel/sky.webp"),
       picture("gallop", "/reel/gallop.webp"),
       picture("drawing", "/reel/drawing.webp"),
+      picture("source", "/reel/source.webp"),
       picture("cuts", "/reel/cuts.webp"),
       picture("night", "/reel/night.webp"),
       picture("ink", "/reel/ink.webp"),

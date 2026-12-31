@@ -42,11 +42,11 @@ export const captions: Caption[] = [
   {
     id: "upflow2x", ...span("upflow2x"), still: "upflow2x", title: "Upflow2x",
     lines: [
-      [34.2, "Anime holds each drawing for two or three frames, so slow motion stutters."],
-      [36.6, "My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew 18 of the 24 frames here."],
-      [43, "One 4K render went from 93 seconds to 33."],
+      [34.8, "Anime holds each drawing for two or three frames, so slow motion stutters."],
+      [36.8, "My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew 18 of the 24 frames here."],
+      [42.6, "The 2x upscale clears blocky compression and keeps thin lines crisp. This is a real frame from it."],
     ],
-    body: "Anime holds each drawing for two or three frames, so slow motion stutters. My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew 18 of the 24 frames here. One 4K render went from 93 seconds to 33.",
+    body: "Anime holds each drawing for two or three frames, so slow motion stutters. My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew 18 of the 24 frames here. The upscale clears blocky compression and keeps thin lines crisp.",
     links: <><Out href={upflow.demo!}>upflow2x.com</Out><Code href={upflow.repo!} /></>,
   },
   {
