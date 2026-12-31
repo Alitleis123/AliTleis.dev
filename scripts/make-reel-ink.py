@@ -1,8 +1,7 @@
-"""Draws the outlines of the horse and its rider for the reel, from three frames of the gallop.
+"""Draws the outlines of the horse and its rider for the reel, one for every frame of the gallop.
 
 usage: python make-reel-ink.py
-Needs numpy, scipy and pillow. Red is the drawing the show has, blue is the next one it has, and green is the one
-Upflow2x made in between. Reads public/reel/gallop.webp and writes public/reel/ink.webp.
+Needs numpy, scipy and pillow. Reads public/reel/gallop.webp and writes public/reel/ink.webp, laid out the same way.
 """
 import pathlib
 import numpy as np
@@ -28,7 +27,7 @@ def ink(n):
     sizes = nd.sum(pale, names, range(1, count + 1))
     horse = np.isin(names, 1 + np.flatnonzero(sizes > 700))
     # The rider is dark, and the sky behind him is blue.
-    rider = (b - g < 0.035) & (light < 0.5) & (xx > 322) & (xx < 500) & (yy > 8) & (yy < 212) & (yy > (xx - 440) * 1.1)
+    rider = (b - g < 0.035) & (light < 0.5) & (xx > 322) & (xx < 500) & (yy > 8) & (yy < 212 - ((xx - 392) / 60) ** 2 * 12) & (yy > (xx - 440) * 1.1)
     rider = nd.binary_opening(rider, iterations=2)
     both = nd.binary_closing(horse | rider, iterations=9)
     names, count = nd.label(both)
@@ -41,5 +40,8 @@ def ink(n):
     return np.clip(nd.gaussian_filter(np.maximum(lines * 0.8, rim), 0.8) * 1.35, 0, 1)
 
 
-three = np.stack([ink(0), ink(2), ink(4)], -1)
-Image.fromarray((three * 255).astype(np.uint8)).save(REEL / "ink.webp", quality=82, method=6)
+cw, ch = 480, 270
+out = Image.new("L", (cw * 4, ch * 6))
+for n in range(24):
+    out.paste(Image.fromarray((ink(n) * 255).astype(np.uint8)).resize((cw, ch), Image.LANCZOS), ((n % 4) * cw, (n // 4) * ch))
+out.convert("RGB").save(REEL / "ink.webp", quality=74, method=6)

@@ -188,9 +188,9 @@ export function monitor(kit: Kit): Scene {
     jolts: [[49, 0.5], [51, 0.3], [53, 0.6], [LANDS, 0.8]],
     shots: [
       /* Straight back from the picture, each moment as many times further as the last. */
-      { k: 45, view: (u, s, tall, va) => {
-        const k = beatOf(beat(45) + s), w = full.w * from.getWorldScale(big).x * 0.4, near = facing(from, w, (w * 9) / 16, FIT, va, 0.9), e = smooth(ramp(k, 45, 48.7));
-        const far = orbit([0, 0, 0], mix(-13, -6, smooth(ramp(k, 46, 49.1))), tall ? 12.5 : 9.7, tall ? 3.4 : 2.7), look: [number, number, number] = tall ? [0, 2.6, 0.6] : [0.15, 2.05, 0];
+      { k: 46, view: (u, s, tall, va) => {
+        const k = beatOf(beat(46) + s), w = full.w * from.getWorldScale(big).x * 0.4, near = facing(from, w, (w * 9) / 16, FIT, va, 0.9), e = out(ramp(k, 46, 48.4), 2.2);
+        const far = orbit([0, 0, 0], mix(-13, -6, smooth(ramp(k, 46.4, 49.1))), tall ? 12.5 : 9.7, tall ? 3.4 : 2.7), look: [number, number, number] = tall ? [0, 2.6, 0.6] : [0.15, 2.05, 0];
         const a = near.pos[2] - near.look[2], z = Math.hypot(far[0], far[2]), d = a * Math.pow(z / a, e), g = (d - a) / (z - a);
         return { pos: lerp3(near.pos, far, g), look: lerp3(near.look, look, g), fov: 0, near: 0.05, half: mix(FIT, tall ? 0.62 : 0.4, g), shift: [0, 0.2 * g] };
       } },
@@ -215,7 +215,7 @@ export function monitor(kit: Kit): Scene {
       pc.rotation.y = tall ? 0 : 0.07;
       riser.visible = tall;
       (room.material.uniforms.uAt.value as Vector2).set(pc.position.x, pc.position.y + 2.5);
-      room.material.uniforms.uP.value = smooth(ramp(k, 45.4, 47.6)) * (1 + 0.12 * land);
+      room.material.uniforms.uP.value = smooth(ramp(k, 46.2, 47.6)) * (1 + 0.12 * land);
       stuff.board.position.set(tall ? -0.2 : -1.5, 0, tall ? 4.4 : 2.35);
       stuff.board.visible = stuff.mouse.visible = !tall;
       stuff.mouse.position.set(0.95, 0.04, 2.4);

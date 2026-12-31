@@ -42,17 +42,17 @@ export const captions: Caption[] = [
   {
     id: "upflow2x", ...span("upflow2x"), still: "upflow2x", title: "Upflow2x",
     lines: [
-      [33.8, "Anime holds each drawing for two or three frames, so slow motion stutters."],
-      [37.8, "My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew the one being filled in here."],
-      [42.7, "One 4K render went from 93 seconds to 33."],
+      [34.2, "Anime holds each drawing for two or three frames, so slow motion stutters."],
+      [36.6, "My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew 18 of the 24 frames here."],
+      [43, "One 4K render went from 93 seconds to 33."],
     ],
-    body: "Anime holds each drawing for two or three frames, so slow motion stutters. My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew the ones you see being filled in here. One 4K render went from 93 seconds to 33.",
+    body: "Anime holds each drawing for two or three frames, so slow motion stutters. My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew 18 of the 24 frames here. One 4K render went from 93 seconds to 33.",
     links: <><Out href={upflow.demo!}>upflow2x.com</Out><Code href={upflow.repo!} /></>,
   },
   {
     id: "eternalmonitor", ...span("eternalmonitor"), still: "eternalmonitor", title: "EternalMonitor",
     lines: [
-      [47.8, "It turns an iPad into a second screen for a Windows PC."],
+      [47.3, "It turns an iPad into a second screen for a Windows PC."],
       [50.4, "I co-founded it and own the display driver setup and AMD encoding."],
       [53.9, "It has 10,000+ installs, and 1,000+ people use it every week."],
     ],

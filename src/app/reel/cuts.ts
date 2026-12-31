@@ -14,7 +14,7 @@ const PLAN: [string, string, number][] = [
   ["who", "Ali", 1],
   ["edits", "Edits", 9],
   ["upflow2x", "Upflow2x", 33],
-  ["eternalmonitor", "EternalMonitor", 45],
+  ["eternalmonitor", "EternalMonitor", 46],
   ["clawtrate", "Clawtrate", 57],
   ["lincoln-lab", "Lincoln Lab", 69],
 ];

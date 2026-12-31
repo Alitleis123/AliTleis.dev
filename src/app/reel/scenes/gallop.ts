@@ -14,17 +14,17 @@ export const cellOf = (i: number): [number, number] => [(i % 4) / 4, 1 - (Math.f
 const STEP = 1 / 4;
 const RATE = 2 / 3;
 /** It stutters from `CHOPPY`, holds still from `HELD` while the missing drawings are made, runs from `RUNS`, and slows to a stop on `STILL`. */
-export const CHOPPY = 33, HELD = 36, RUNS = 39.1, STILL = 42.6;
+export const CHOPPY = 33, HELD = 35.6, RUNS = 39.1, STILL = 43.6;
 
 /** When it runs again after the upscale, on the screen of a PC. */
-const AWAY = 47.4;
+const AWAY = 46.4;
 
 /** Where the gallop is, in strides. It runs just fast enough to stop on the full size drawing. */
 export function stride(k: number) {
   if (k < HELD) return (((Math.floor((k - CHOPPY) / STEP + 1e-4) % 6) + 6) % 6) / 6;
   if (k < RUNS) return 0;
   const slow = clamp((k - STILL + 0.5) / 0.5), gone = Math.min(k, STILL - 0.5) - RUNS + (slow - (slow * slow) / 2) * 0.5;
-  if (k < AWAY) return 1 / 6 + (gone / (STILL - 0.5 - RUNS + 0.25)) * (7 / 3);
+  if (k < AWAY) return (gone / (STILL - 0.5 - RUNS + 0.25)) * 3.5;
   return 0.5 + (k - AWAY) * RATE;
 }
 
