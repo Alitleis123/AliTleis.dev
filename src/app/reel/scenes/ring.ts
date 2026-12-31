@@ -18,8 +18,8 @@ const HIGH = 15, PITCH = CH * 1.07, HALF = Math.PI * R;
 const FLAT = 72, BEND = 58;
 /** The frames slide into one between these. */
 const GATHER = [40.8, 41.85];
-/** The picture is cut into this many tiles, and they turn over to their sharp side between these. */
-const TX = 32, TY = 18, TURNS = [43, 44.6];
+/** The line that sharpens the picture comes to the middle of the close look between the first two, waits there, and goes on between the last two. */
+const LINE = [42.95, 43.35, 44.05, 44.45];
 /** The rider, in the middle of the close look at the picture. */
 const RIDER = [CW * 0.095, CH * 0.24];
 
@@ -97,23 +97,28 @@ export function ring(kit: Kit, up: Vector3) {
   cards.frustumCulled = false;
   cards.renderOrder = 2;
 
-  /* The wall it starts as. Every screen shows the edit, then the frame it is going to be. */
-  const pane = new PlaneGeometry(CW, CH), shows = new InstancedBufferAttribute(new Float32Array(N * HIGH * 3), 3);
+  /* The wall it starts as. All the screens show one big picture from the edit, and then each shows the frame it is going to be. */
+  const pane = new PlaneGeometry(CW, CH), shows = new InstancedBufferAttribute(new Float32Array(N * HIGH * 4), 4);
   pane.setAttribute("aS", shows);
   const wall = new InstancedMesh(pane, new ShaderMaterial({
-    side: 2, uniforms: { ...shared, uVid: { value: kit.textures.making }, uCuts: { value: kit.textures.cuts } },
-    vertexShader: "attribute vec3 aS; varying vec2 v; varying vec3 vS; void main(){ v = uv; vS = aS; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }",
+    side: 2, uniforms: { ...shared, uVid: { value: kit.textures.making }, uCuts: { value: kit.textures.cuts }, uCut: { value: -1 } },
+    vertexShader: "attribute vec4 aS; varying vec2 v; varying vec4 vS; void main(){ v = uv; vS = aS; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }",
     fragmentShader: /* glsl */ `
-      ${VIDEO.replace(/uTex/g, "uVid")} ${FRAMES} uniform sampler2D uCuts; uniform float uGain; varying vec2 v; varying vec3 vS;
+      ${VIDEO.replace(/uTex/g, "uVid")} ${FRAMES} uniform sampler2D uCuts; uniform float uGain, uCut; varying vec2 v; varying vec4 vS;
       void main(){
         vec2 q = gl_FrontFacing ? v : vec2(1. - v.x, v.y), b = abs(q - .5) * 2., px = fwidth(q) * 2.;
-        vec3 c = vS.y < 0. ? done(q) : texture2D(uCuts, (vec2(mod(vS.y, 3.), floor(vS.y / 3.)) + clamp(q, .01, .99)) / vec2(3., 2.)).rgb;
-        c *= .62; if (vS.z > 0.) c = mix(c, frame(vS.x, q, -1., px).rgb, vS.z);
+        /* Where this is in the big picture, which carries on mirrored past its ends. */
+        vec2 big = (vS.yz + (q - .5) * vec2(${CW.toFixed(4)}, ${CH.toFixed(4)})) / vec2(${(FLAT * 2).toFixed(1)}, ${(HIGH * PITCH).toFixed(3)}) + .5, m = clamp(1. - abs(1. - mod(big, 2.)), .006, .994);
+        vec3 c = uCut < 0. ? done(m) : texture2D(uCuts, (vec2(mod(uCut, 3.), floor(uCut / 3.)) + m) / vec2(3., 2.)).rgb;
+        c *= .8 * (1. - .6 * smoothstep(.5, .62, abs(big.x - .5)));
+        if (vS.w > 0.) c = mix(c, frame(vS.x, q, -1., px).rgb, vS.w);
         float edge = max(smoothstep(.985 - px.x, .985, b.x), smoothstep(.973 - px.y, .973, b.y));
         gl_FragColor = vec4(c * uGain * (1. - edge * .92), 1.);
       }`,
   }), N * HIGH);
   wall.frustumCulled = false;
+  /* It hides most of the crowd, so it goes first. */
+  wall.renderOrder = -1;
 
   const stage = new Mesh(new CircleGeometry(STAGE, 128), new ShaderMaterial({
     transparent: true,
@@ -158,49 +163,23 @@ export function ring(kit: Kit, up: Vector3) {
   stage.position.y = FLOOR;
   stage.renderOrder = 1;
 
-  /* Frame 0, once the rest slide in behind it. It turns over to its sharp side one tile at a time. */
-  const clip = clipUniforms(kit), front = new Group(), turns = { ...clip, uSoft: { value: kit.textures.source }, uWave: { value: 0 }, uStopped: { value: 0 }, uC: shared.uC, uGain: shared.uGain };
-  const TILE = /* glsl */ `
-    uniform float uWave;
-    float turned(vec2 id){ float n = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453); return clamp((uWave * 1.3 - clamp(((id.x + .5) / ${TX.toFixed(1)} - .34) / .5, 0., 1.) - n * .1) / .2, 0., 1.); }`;
+  /* Frame 0, once the rest slide in behind it. The line leaves the plugin's own 2x picture behind it. */
+  const clip = clipUniforms(kit), front = new Group();
   const flat = new Mesh(new PlaneGeometry(CW, CH), new ShaderMaterial({
-    uniforms: turns,
+    uniforms: { ...clip, uSoft: { value: kit.textures.source }, uStopped: { value: 0 }, uLine: { value: 0 }, uC: shared.uC, uGain: shared.uGain },
     vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
     fragmentShader: /* glsl */ `
-      ${CLIP} ${TILE} uniform sampler2D uSoft; uniform float uGain, uStopped; uniform vec3 uC; varying vec2 v;
+      ${CLIP} uniform sampler2D uSoft; uniform float uGain, uStopped, uLine; uniform vec3 uC; varying vec2 v;
       void main(){
-        float p = turned(floor(v * vec2(${TX}., ${TY}.)));
-        vec3 c = p >= 1. || uStopped < .5 ? clip(v) : p <= 0. ? texture2D(uSoft, v).rgb : uC * .004;
+        vec3 c = uStopped > .5 && v.x > uLine ? texture2D(uSoft, v).rgb : clip(v);
+        float d = abs(v.x - uLine);
+        c += uC * (exp(-d * 1300.) * 2.6 + exp(-d * 160.) * .12) * step(.001, uLine) * step(uLine, .999);
         gl_FragColor = vec4(c * uGain, 1.);
       }`,
   }));
-  const tile = new PlaneGeometry(CW / TX, CH / TY);
-  tile.setAttribute("aId", new InstancedBufferAttribute(new Float32Array(Array.from({ length: TX * TY }, (_, i) => [i % TX, Math.floor(i / TX)]).flat()), 2));
-  const tiles = new InstancedMesh(tile, new ShaderMaterial({
-    side: 2, uniforms: turns,
-    vertexShader: /* glsl */ `
-      ${TILE} attribute vec2 aId; varying vec2 v, vId; varying float vP;
-      void main(){
-        float p = turned(aId), e = p * p * (3. - 2. * p), a = e * 3.14159265, up = sin(a);
-        v = uv; vId = aId; vP = p;
-        vec3 at = vec3(((aId + .5) / vec2(${TX}., ${TY}.) - .5) * vec2(${CW.toFixed(5)}, ${CH.toFixed(5)}), .02 + up * .3);
-        gl_Position = p <= 0. || p >= 1. ? vec4(2., 2., 2., 1.) : projectionMatrix * modelViewMatrix * vec4(at + vec3(position.x * cos(a), position.y, -position.x * sin(a)), 1.);
-      }`,
-    fragmentShader: /* glsl */ `
-      ${CLIP} uniform sampler2D uSoft; uniform float uGain; uniform vec3 uC; varying vec2 v, vId; varying float vP;
-      void main(){
-        bool back = vP > .5; vec2 q = (vId + vec2(back ? 1. - v.x : v.x, v.y)) / vec2(${TX}., ${TY}.), b = 1. - abs(v - .5) * 2.;
-        vec3 c = back ? clip(q) : texture2D(uSoft, q).rgb; float up = sin(vP * 3.14159265);
-        /* It catches the light as it goes over. */
-        c = c * (1. - up * .35) + uC * up * (.07 + .9 * smoothstep(.16, 0., min(b.x, b.y)));
-        gl_FragColor = vec4(c * uGain, 1.);
-      }`,
-  }), TX * TY);
-  tiles.frustumCulled = false;
-  for (let i = 0; i < TX * TY; i++) tiles.setMatrixAt(i, new Matrix4());
   const rim = new Mesh(new PlaneGeometry(CW + 0.18, CH + 0.18), new MeshBasicMaterial({ color: "#040405" }));
   rim.position.z = -0.02;
-  front.add(flat, tiles, rim);
+  front.add(flat, rim);
   const choppy = kit.letters("Choppy", 1), smoothly = kit.letters("Smooth", 1), blurry = kit.letters("Blurry", 1), sharp = kit.letters("Sharp", 1), fills = sign(kit, ["Fills the gaps"]), stand = new Group();
   stand.position.y = FLOOR;
   stand.add(choppy, smoothly, fills);
@@ -213,7 +192,7 @@ export function ring(kit: Kit, up: Vector3) {
   const far = (tall: boolean, va: number) => (2 * R + CW) / (2 * (tall ? 0.52 : 0.42) * va * (tall ? 1.08 : 0.76));
   /** The camera from the moment the phones leave. `from` is where it was over the crowd. */
   const view = (k: number, tall: boolean, va: number, from: Key): View => {
-    const wide = tall ? 0.52 : 0.42, D = far(tall, va), c = MIDDLE, over: [number, number, number] = [0, 0.2, c[2] - R], end: [number, number, number] = [0, 0, c[2] + R], n = near(tall, va), rider: [number, number, number] = [RIDER[0], RIDER[1], c[2] + R], close = (tall ? CW * 0.5 : CW * 0.46) / va / (2 * wide), full = (Math.min(CH, CW / va) * 0.9) / (2 * FIT);
+    const wide = tall ? 0.52 : 0.42, D = far(tall, va), c = MIDDLE, over: [number, number, number] = [0, 0.2, c[2] - R], end: [number, number, number] = [0, 0, c[2] + R], n = near(tall, va), rider: [number, number, number] = [RIDER[0], RIDER[1], c[2] + R], close = (tall ? CW * 0.4 : CW * 0.46) / va / (2 * wide), full = (Math.min(CH, CW / va) * 0.9) / (2 * FIT);
     const keys: Key[] = [
       from,
       { k: LAND, look: c, el: tall ? 42 : 28, az: -13, d: D * 1.1 },
@@ -250,11 +229,11 @@ export function ring(kit: Kit, up: Vector3) {
         q.setFromEuler(e3.set(0, at.turn, 0)).multiply(turn.setFromEuler(e3.set(-lean * (1 - e), 0, 0)));
         s.setScalar(mix(0.8 / CW, 1, back(g, 1.1)));
         wall.setMatrixAt(n, one.compose(p, q, s));
-        const cut = Math.floor((k - GROW - 0.35) * 3 - away * 1.2);
-        shows.setXYZ(n++, j, cut < 0 ? -1 : cut % 6, smooth(ramp(k, 33.8 + side * 0.3, 34.1 + side * 0.3)));
+        shows.setXYZW(n++, j, along, row * PITCH, smooth(ramp(k, 33.8 + side * 0.3, 34.1 + side * 0.3)));
       }
     }
     wall.count = n;
+    wall.material.uniforms.uCut.value = k < 33.5 ? -1 : 5;
     wall.instanceMatrix.needsUpdate = shows.needsUpdate = true;
   };
   const set = (t: number, tall: boolean, va: number, pos: [number, number, number], light: Color) => {
@@ -287,9 +266,9 @@ export function ring(kit: Kit, up: Vector3) {
     front.position.set(Math.sin(a) * R, 0, Math.cos(a) * R);
     front.rotation.y = a;
     runClip(clip, t);
-    turns.uStopped.value = k >= STILL ? 1 : 0;
-    turns.uWave.value = ramp(k, TURNS[0], TURNS[1]);
-    tiles.visible = k > TURNS[0] && k < TURNS[1];
+    const middle = 0.5 + RIDER[0] / CW, look = tall ? 0.5 : 0.34;
+    flat.material.uniforms.uStopped.value = k >= STILL ? 1 : 0;
+    flat.material.uniforms.uLine.value = k < LINE[0] ? 0 : k < LINE[2] ? mix(middle - look, middle, back(ramp(k, LINE[0], LINE[1]), 0.6)) : mix(middle, middle + look, into(ramp(k, LINE[2], LINE[3]), 1.6)) + (k >= LINE[3] ? 1 : 0);
     u.uOn.value = smooth(ramp(k, LAND - 0.35, LAND - 0.05));
     u.uShow.value = smooth(ramp(k, LAND - 0.15, LAND + 0.35));
     u.uGlow.value.copy(light);
@@ -305,9 +284,13 @@ export function ring(kit: Kit, up: Vector3) {
     const n = near(tall, va);
     fills.stand([0, 0, -R + n * 0.11], [CW * (tall ? 0.74 : 0.52)], tall);
     fills.show(t - beat(36.85), beat(38.1) - beat(36.85), 0.02);
-    for (const w of [blurry, sharp]) { fit(w, CW * (tall ? 0.26 : 0.11)); w.position.set(RIDER[0], RIDER[1] - CH * (tall ? 0.32 : 0.088), R + 0.4); }
-    flip(blurry, t - beat(42.35), beat(43.2) - beat(42.35));
-    flip(sharp, t - beat(44), beat(45.05) - beat(44));
+    /* One word on each side of the line, and in the middle when it is the only one. */
+    const beside = CW * (tall ? 0.098 : 0.085);
+    for (const w of [blurry, sharp]) { fit(w, CW * (tall ? 0.145 : 0.115)); w.position.set(RIDER[0], RIDER[1] - CH * (tall ? 0.25 : 0.09), R + 0.4); }
+    blurry.position.x += beside * smooth(ramp(k, LINE[0], LINE[1]));
+    sharp.position.x -= beside * (1 - smooth(ramp(k, LINE[2] + 0.1, LINE[3] + 0.1)));
+    flip(blurry, t - beat(42.35), beat(LINE[2]) - beat(42.35));
+    flip(sharp, t - beat(LINE[1] - 0.1), beat(45.1) - beat(LINE[1] - 0.1));
   };
   return { group, view, set };
 }
