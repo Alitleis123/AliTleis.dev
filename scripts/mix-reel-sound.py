@@ -43,9 +43,6 @@ bank = [sosfiltfilt(butter(2, c, "low", fs=SR, output="sos"), song, axis=0) for 
 OPEN = len(CUTS)
 stops = [(0, 0.2), (0.35, 0.5), (START - 0.02, 3.2), (START + 0.01, OPEN), (beat(61), OPEN), (beat(61) + 0.16, 1), (beat(65) - 0.35, 0.7), (beat(65) - 0.004, 0.7), (beat(65) + 0.004, OPEN),
          (END - 0.1, OPEN), (END + 0.7, 1.9), (END + 2.2, 1.4), (n / SR, 1.2)]
-# It goes dull for the moment the camera is under the water, and comes back when the finished edit does.
-for under, on, dull in [(15.33, 16, 1.4), (18.58, 19, 2.2), (21.58, 22, 2.2)]:
-    stops += [(beat(under) - 0.05, OPEN), (beat(under) + 0.05, dull), (beat(on) - 0.03, dull + 0.4), (beat(on) + 0.004, OPEN)]
 stops.sort()
 where = np.interp(t, [a for a, _ in stops], [b for _, b in stops])
 out = np.zeros_like(song)
@@ -86,12 +83,13 @@ def rush(length, a, b, shape, rng=rng):
 put(rec("tap", 2600), 0.03, 1)
 put(rush(START, 260, 2600, lambda u: u ** 2.6 * np.minimum(1, (1 - u) * 40)), START, -3, START)
 put(rec("drop", 6000), START, 1)
-# The big drop lands with the raw shot in it, and then the one with the finished shot.
+# The big drop lands, and a finger touches the two posts.
 put(rec("drop", 5000), beat(13), -1)
-put(rec("drop", 6000), beat(14), -3)
-# The phones fly in, and close up into the ring.
-CURL = beat(34.75) - beat(32.9)
-put(rush(CURL, 320, 2000, lambda u: u ** 1.7 * np.minimum(1, (1 - u) * 16), np.random.default_rng(34)), beat(34.75), -7, CURL)
+put(rec("tap", 2600), beat(16), -2)
+put(rec("tap", 2600), beat(23), -2)
+# The ribbon winds out of the crowd, and closes up into the ring.
+WIND = beat(34.75) - beat(32.4)
+put(rush(WIND, 320, 2000, lambda u: u ** 1.7 * np.minimum(1, (1 - u) * 16), np.random.default_rng(34)), beat(34.75), -7, WIND)
 put(rec("land", 1100), beat(34.75), 2)
 # The noise this used to take, so the sounds at the end stay exactly as they were.
 rng.standard_normal(int((beat(34.75) - beat(33.3)) * SR) + SR)
@@ -126,7 +124,7 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-
 
 # How loud each effect is against the song in the octave where the effect is strongest. Around 0 can be heard without taking over.
 OCT = [(60, 125), (125, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000)]
-for name, at, span in [("tap", 0.0, .12), ("rush", .8, .5), ("drop", START, .2), ("raw drop", beat(13) - .01, .2), ("done drop", beat(14) - .01, .2), ("curl", beat(34.2), .3), ("ring", beat(34.75) - .02, .12), ("click", beat(39.1) - .01, .06), ("land", beat(53) - .02, .12), ("ipad", beat(54.85) - .02, .12), ("count", beat(79.65) - .01, .06), ("press", beat(65) - .01, .09), ("out", END, .4), ("glass drop", END + .7, .2), ("write", WRITE, 1.6)]:
+for name, at, span in [("tap", 0.0, .12), ("rush", .8, .5), ("drop", START, .2), ("big drop", beat(13) - .01, .2), ("post 1", beat(16) - .01, .12), ("post 2", beat(23) - .01, .12), ("ribbon", beat(34.2), .3), ("ring", beat(34.75) - .02, .12), ("click", beat(39.1) - .01, .06), ("land", beat(53) - .02, .12), ("ipad", beat(54.85) - .02, .12), ("count", beat(79.65) - .01, .06), ("press", beat(65) - .01, .09), ("out", END, .4), ("glass drop", END + .7, .2), ("write", WRITE, 1.6)]:
     s = slice(max(0, int(at * SR)), int((at + span) * SR))
     power = lambda x: [(np.abs(np.fft.rfft(x)) ** 2)[int(a * span):int(b * span) + 1].sum() + 1e-9 for a, b in OCT]
     e, d = power(fx[s]), power((out[s] - fx[s, None]).mean(1))
