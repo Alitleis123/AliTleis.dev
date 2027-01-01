@@ -80,6 +80,8 @@ export class Reel {
   /** Pixels drawn for each one on the page. Drops when a machine can't keep up. */
   scale = 1;
   progress = 0;
+  /** Where the reel was on the frame before this one. */
+  private last = 0;
 
   constructor(canvas: HTMLCanvasElement, private base: string, small: boolean) {
     this.small = this.kit.small = small;
@@ -272,7 +274,9 @@ export class Reel {
     this.aim(this.eye, this.pose(other, lean), door);
     this.before.copy(this.eye.projectionMatrix).multiply(this.eye.matrixWorldInverse);
 
-    this.clips.making.run(t > beat(FOOTAGE.from) && t < beat(FOOTAGE.to), t - beat(FOOTAGE.from), rate);
+    /* It can't play backwards, so on the way back it is put where it should be on every frame. */
+    this.clips.making.run(t > beat(FOOTAGE.from) && t < beat(FOOTAGE.to), t - beat(FOOTAGE.from), t < this.last ? 0 : rate);
+    this.last = t;
 
     const sky = this.sky!;
     sky.position.x = this.camera.position.x;
