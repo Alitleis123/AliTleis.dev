@@ -1,5 +1,7 @@
 /** The beats the video covers. scripts/make-reel-footage.py cuts it. */
 export const FOOTAGE = { from: 8, to: 35 };
+/** From this beat on it is the second edit. */
+export const SECOND = 22.55;
 
 /** Where a picture is on a sheet: its bottom left corner and its size. All of it means the video instead. */
 export type Cell = [number, number, number, number];

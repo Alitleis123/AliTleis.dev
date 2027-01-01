@@ -1,7 +1,8 @@
 import { AdditiveBlending, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, Vector2, Vector3, Vector4, type BufferGeometry } from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Kit } from "../kit";
-import { VIDEO } from "./footage";
+import { BEAT } from "../cuts";
+import { FOOTAGE, SECOND, VIDEO } from "./footage";
 
 /** An iPhone, one unit tall, with its real proportions. */
 const W = 0.479, D = 0.058, EDGE = 0.014;
@@ -109,8 +110,9 @@ export function opened(kit: Kit) {
     const [x, y] = corner(i), u = m.material.uniforms;
     m.scale.set(w, h, 1);
     u.uShape.value = w / h;
-    /* On a slow connection it stays on its cover until there is something to play. */
-    u.uPlay.value = (kit.textures.making.image as HTMLVideoElement).readyState < 2 ? 0 : play;
+    /* While the video looks for its place the last picture stays up, as long as it is from the same edit. Until there is one, the cover does. */
+    const seen = kit.textures.making.userData.at as number | undefined;
+    u.uPlay.value = seen !== undefined && seen > (SECOND - FOOTAGE.from) * BEAT - 0.02 === i > 0 ? play : 0;
     u.uCover.value.set(x / PT.w, 1 - (y + GRID.h) / PT.h, GRID.w / PT.w, GRID.h / PT.h);
   };
   return Object.assign(m, { show });

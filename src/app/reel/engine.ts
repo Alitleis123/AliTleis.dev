@@ -44,20 +44,28 @@ export class Clip {
     this.tex.minFilter = LinearFilter;
     this.tex.generateMipmaps = false;
   }
-  /** It is the biggest download there is and nobody sees it for the first few seconds, so it waits for the rest. */
-  fetch() { this.el.src = this.src; }
+  /**
+   * It is the biggest download there is and nobody sees it for the first few seconds, so it waits for the rest. Its first
+   * picture goes to the graphics card as soon as it is there, because starting the decoder takes longer than a frame.
+   */
+  fetch(renderer: WebGLRenderer) {
+    this.el.addEventListener("loadeddata", () => { if (this.el.src) { this.tex.needsUpdate = true; renderer.initTexture(this.tex); } }, { once: true });
+    this.el.src = this.src;
+  }
   /**
    * `at` is where the clip should be. While the reel plays, so does the clip, a touch faster or slower when the two drift
    * apart, because a jump would show. Scrolling by hand goes both ways and at any speed, so there it is put in place.
    */
   run(on: boolean, at: number, playing: boolean) {
     const el = this.el, go = on && playing && !this.stuck;
-    if (go !== this.want) {
+    /* The browser can pause it too, and so does getting to the end. */
+    if (go !== this.want || (go && el.paused && !el.ended && !el.error)) {
       this.want = go;
       if (go) this.play();
       else el.pause();
     }
     if (el.readyState < 1 || el.seeking) return;
+    if (el.readyState > 1) this.tex.userData.at = el.currentTime;
     if (!on) { if (at < 0 && el.currentTime > 0.05) el.currentTime = 0; return; }
     const off = clamp(at, 0, el.duration - 0.05) - el.currentTime;
     if (Math.abs(off) > (go ? 0.3 : 0.01)) { el.currentTime += off; return; }
@@ -65,7 +73,7 @@ export class Clip {
   }
   /** Phones only let a video start from a tap, so every clip gets started on the first one. */
   wake() { this.stuck = false; this.play(); }
-  rest() { if (this.want) { this.want = false; this.el.pause(); } }
+  rest() { this.want = false; if (!this.el.paused) this.el.pause(); }
   private play() { this.el.play().then(() => { if (!this.want) this.el.pause(); }, (e: DOMException) => { if (e.name === "NotAllowedError") this.stuck = true; }); }
 }
 
@@ -111,6 +119,8 @@ export class Reel {
     this.renderer.autoClear = false;
     this.renderer.setClearColor(new Color("#030202"), 1);
     this.renderer.info.autoReset = true;
+    /* Asking a shader how it went makes the page wait for everything the graphics card still has to do. */
+    this.renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
     this.post = new Post(this.renderer, 4);
     this.rain = new Rain(small ? 1300 : 3000);
     this.world.add(this.river.mesh, this.rain.mesh);
@@ -154,7 +164,7 @@ export class Reel {
       ...["headphones", "key", "ipad", "monitor"].map(model),
     ] as [Promise<Parameters<typeof typeSetter>[0]>, Promise<Texture>, ...Promise<unknown>[]]);
     if (this.dead) return;
-    Object.values(this.clips).forEach((c) => c.fetch());
+    Object.values(this.clips).forEach((c) => c.fetch(this.renderer));
     await free;
     if (this.dead) return;
     /* Two of them are only ever drawn from, never put on anything. */
@@ -210,6 +220,9 @@ export class Reel {
       shown.push(() => { o.visible = visible; o.frustumCulled = frustumCulled; });
       if (o instanceof Mesh) things.push(o);
     });
+    /* With a small viewport alone, every batch would still clear and resolve all of both pictures. */
+    this.river.size(8, 8);
+    this.post.size(8, 8);
     renderer.setRenderTarget(this.post.rt);
     await renderer.compileAsync(world, camera).catch(() => {});
     /* One thing can hold another, so they are hidden by layer. */
@@ -217,12 +230,9 @@ export class Reel {
     things.forEach((o) => { o.layers.mask = 0; });
     for (let i = 0; i < things.length && !this.dead; i += BATCH) {
       for (let j = i; j < Math.min(i + BATCH, things.length); j++) things[j].layers.mask = layers[j];
-      for (const rt of [this.river.rt, this.post.rt]) {
-        rt.viewport.set(0, 0, 8, 8);
-        if (rt === this.river.rt) this.river.reflect(renderer, world, camera);
-        else { renderer.setRenderTarget(rt); renderer.render(world, camera); }
-        rt.viewport.set(0, 0, rt.width, rt.height);
-      }
+      this.river.reflect(renderer, world, camera);
+      renderer.setRenderTarget(this.post.rt);
+      renderer.render(world, camera);
       for (let j = i; j < Math.min(i + BATCH, things.length); j++) things[j].layers.mask = 0;
       await this.caughtUp();
     }
@@ -273,6 +283,8 @@ export class Reel {
     /* Setting it clears it, even when nothing changed. */
     const { domElement: el } = this.renderer;
     if (el.width !== W || el.height !== H) this.renderer.setSize(W, H, false);
+    /* They stay tiny while the chapters are being built. */
+    if (!this.cuts.length) return;
     this.post.size(W, H);
     const k = this.small ? 0.4 : 0.55;
     this.river.size(W * k, H * k);
