@@ -1,6 +1,6 @@
 import {
   Color, Euler, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene as World, TextureLoader, Vector3, Vector4, VideoTexture, WebGLRenderer,
-  type Group, type MeshStandardMaterial, type Texture,
+  type Group, type MeshStandardMaterial, type Object3D, type Texture,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -17,6 +17,11 @@ const SHUTTER = 1 / 30;
 const UP = new Vector3(0, 1, 0);
 /** Where something from one chapter turns up in the one before it. */
 const HANDOVERS = [7.2, 55.2];
+/** The beats that take the longest to draw, and how many milliseconds they may take before the picture gets fewer pixels. */
+const HEAVY = [3.1, 10.5, 65, 80], SLOW = 15;
+/** How many things are put on the graphics card at once. The page behind has to keep moving while it happens. */
+const BATCH = 24;
+const pause = () => new Promise((r) => setTimeout(r, 0));
 const NIGHT = new Color("#030202"), BLACK = new Color(0, 0, 0), DEEP = new Color("#070504"), air = new Color();
 /** A camera, boiled down to what two of them need to be mixed. */
 type Pose = { pos: Vector3; turn: Quaternion; half: number; sx: number; sy: number; near: number };
@@ -26,31 +31,42 @@ export class Clip {
   el: HTMLVideoElement;
   tex: VideoTexture;
   private want = false;
-  constructor(src: string) {
+  /** Some phones won't play anything by themselves, to save power. There it is moved along by hand. */
+  private stuck = false;
+  constructor(private src: string) {
     const el = document.createElement("video");
     el.muted = el.playsInline = true;
     el.preload = "auto";
     el.crossOrigin = "anonymous";
-    el.src = src;
     this.el = el;
     this.tex = new VideoTexture(el);
     this.tex.colorSpace = SRGBColorSpace;
     this.tex.minFilter = LinearFilter;
     this.tex.generateMipmaps = false;
   }
-  /** `at` is where the clip should be. While the reel waits, the clip waits with it. */
-  run(on: boolean, at: number, rate: number) {
-    const el = this.el, go = on && rate > 0.02;
+  /** It is the biggest download there is and nobody sees it for the first few seconds, so it waits for the rest. */
+  fetch() { this.el.src = this.src; }
+  /**
+   * `at` is where the clip should be. While the reel plays, so does the clip, a touch faster or slower when the two drift
+   * apart, because a jump would show. Scrolling by hand goes both ways and at any speed, so there it is put in place.
+   */
+  run(on: boolean, at: number, playing: boolean) {
+    const el = this.el, go = on && playing && !this.stuck;
     if (go !== this.want) {
       this.want = go;
-      if (go) void el.play().catch(() => {});
+      if (go) this.play();
       else el.pause();
     }
-    if (!on || el.readyState < 1 || el.seeking) return;
-    if (Math.abs(el.currentTime - at) > (go ? 0.16 : 0.02)) el.currentTime = clamp(at, 0, el.duration - 0.05);
+    if (el.readyState < 1 || el.seeking) return;
+    if (!on) { if (at < 0 && el.currentTime > 0.05) el.currentTime = 0; return; }
+    const off = clamp(at, 0, el.duration - 0.05) - el.currentTime;
+    if (Math.abs(off) > (go ? 0.3 : 0.01)) { el.currentTime += off; return; }
+    if (go) { const pace = Math.abs(off) < 0.02 ? 1 : 1 + clamp(off * 0.9, -0.12, 0.12); if (Math.abs(pace - el.playbackRate) > 0.015) el.playbackRate = pace; }
   }
   /** Phones only let a video start from a tap, so every clip gets started on the first one. */
-  wake() { void this.el.play().then(() => { if (!this.want) this.el.pause(); }).catch(() => {}); }
+  wake() { this.stuck = false; this.play(); }
+  rest() { if (this.want) { this.want = false; this.el.pause(); } }
+  private play() { this.el.play().then(() => { if (!this.want) this.el.pause(); }, (e: DOMException) => { if (e.name === "NotAllowedError") this.stuck = true; }); }
 }
 
 /** The hole the reel is seen through: where its middle is, from -1 to 1, and how wide, in screen heights. */
@@ -83,9 +99,11 @@ export class Reel {
   private fx: Fx = { flash: 0, zoom: 0, split: 0, rays: 0, raysAt: new Vector3(), bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1, water: 1, gloss: 1, wood: 0, tint: 1, wet: 1, clean: 0, hole: new Vector4(), rings: [] };
   /** Pixels drawn for each one on the page. Drops when a machine can't keep up. */
   scale = 1;
+  /** The most it can have without dropping frames, going by how long the heaviest moments took while it loaded. */
+  best = 1;
   progress = 0;
-  /** Where the reel was on the frame before this one. */
-  private last = 0;
+  /** Somebody is waiting for it, so it loads as fast as it can and the page behind may stutter. */
+  hurry = false;
 
   constructor(canvas: HTMLCanvasElement, private base: string, small: boolean) {
     this.small = this.kit.small = small;
@@ -100,8 +118,8 @@ export class Reel {
     this.camera.layers.enable(1);
   }
 
-  /** Fetches everything the reel needs, then builds each chapter and warms up its shaders. */
-  async load() {
+  /** Fetches everything the reel needs, then builds each chapter and warms up its shaders. Building is work for the page too, so it waits until `free`. */
+  async load(free?: Promise<void>) {
     const { base } = this;
     const steps = 18;
     let done = 0;
@@ -136,12 +154,22 @@ export class Reel {
       ...["headphones", "key", "ipad", "monitor"].map(model),
     ] as [Promise<Parameters<typeof typeSetter>[0]>, Promise<Texture>, ...Promise<unknown>[]]);
     if (this.dead) return;
+    Object.values(this.clips).forEach((c) => c.fetch());
+    await free;
+    if (this.dead) return;
+    /* Two of them are only ever drawn from, never put on anything. */
+    for (const [name, t] of Object.entries(this.kit.textures)) {
+      if (name === "sky" || name === "bots" || t instanceof VideoTexture) continue;
+      this.renderer.initTexture(t);
+      await this.caughtUp();
+      if (this.dead) return;
+    }
     this.kit.letters = typeSetter(face, letterLook());
     this.sky = skyline(sky);
     this.world.add(this.sky);
     this.world.environment = lights(this.renderer, sky);
     for (let i = 0; i < SCENES.length; i++) {
-      await new Promise((r) => setTimeout(r, 0));
+      await pause();
       if (this.dead) return;
       const scene = SCENES[i](this.kit);
       this.scenes[i] = scene;
@@ -149,13 +177,22 @@ export class Reel {
       await this.warm(scene);
       if (this.dead) return;
     }
-    Object.values(this.kit.textures).forEach((t) => { if (!(t instanceof VideoTexture)) this.renderer.initTexture(t); });
     this.cuts = this.scenes.flatMap((scene) => scene!.shots.map((shot) => ({ shot, scene: scene!, from: beat(shot.k), to: 0 })));
     this.cuts.forEach((c, i) => { c.to = this.cuts[i + 1]?.from ?? END; });
     this.jolts = this.scenes.flatMap((scene) => scene!.jolts ?? []);
+    /* The world itself never moves, so only the chapter that is on has to be worked out for each frame. */
+    this.world.matrixWorldAutoUpdate = false;
     await this.rehearse();
     this.progress = 1;
     this.built = !this.dead;
+  }
+
+  /** Waits for the graphics card to finish what it has been given, without holding up the page. */
+  private async caughtUp() {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext, mark = this.hurry ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    do await pause(); while (mark && !this.hurry && !this.dead && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED);
+    if (mark && !this.dead) gl.deleteSync(mark);
   }
 
   /**
@@ -163,7 +200,7 @@ export class Reel {
    * pixels wide. A shader comes out different for each kind of target, so both are done with the ones the reel draws into.
    */
   private async warm(scene: Scene) {
-    const { renderer, world, camera } = this, shown: (() => void)[] = [];
+    const { renderer, world, camera } = this, shown: (() => void)[] = [], things: Object3D[] = [];
     this.scenes.forEach((s) => { if (s) s.group.visible = s === scene; });
     this.river.mesh.visible = this.rain.mesh.visible = this.sky!.visible = true;
     scene.group.traverse((o) => {
@@ -171,15 +208,25 @@ export class Reel {
       o.visible = true;
       o.frustumCulled = false;
       shown.push(() => { o.visible = visible; o.frustumCulled = frustumCulled; });
+      if (o instanceof Mesh) things.push(o);
     });
     renderer.setRenderTarget(this.post.rt);
     await renderer.compileAsync(world, camera).catch(() => {});
-    if (!this.dead) for (const rt of [this.river.rt, this.post.rt]) {
-      rt.viewport.set(0, 0, 8, 8);
-      if (rt === this.river.rt) this.river.reflect(renderer, world, camera);
-      else { renderer.setRenderTarget(rt); renderer.render(world, camera); }
-      rt.viewport.set(0, 0, rt.width, rt.height);
+    /* One thing can hold another, so they are hidden by layer. */
+    const layers = things.map((o) => o.layers.mask);
+    things.forEach((o) => { o.layers.mask = 0; });
+    for (let i = 0; i < things.length && !this.dead; i += BATCH) {
+      for (let j = i; j < Math.min(i + BATCH, things.length); j++) things[j].layers.mask = layers[j];
+      for (const rt of [this.river.rt, this.post.rt]) {
+        rt.viewport.set(0, 0, 8, 8);
+        if (rt === this.river.rt) this.river.reflect(renderer, world, camera);
+        else { renderer.setRenderTarget(rt); renderer.render(world, camera); }
+        rt.viewport.set(0, 0, rt.width, rt.height);
+      }
+      for (let j = i; j < Math.min(i + BATCH, things.length); j++) things[j].layers.mask = 0;
+      await this.caughtUp();
     }
+    things.forEach((o, i) => { o.layers.mask = layers[i]; });
     renderer.setRenderTarget(null);
     shown.forEach((back) => back());
     scene.group.visible = false;
@@ -188,15 +235,24 @@ export class Reel {
   /** Plays the start of every shot, tiny and unseen. Some things move from one chapter into the next, so they are only all in place once it runs. */
   private async rehearse() {
     const { scale, renderer } = this, draw = (k: number) => this.draw({ t: beat(k), rate: 1, now: 0, dt: 0, lean: [0, 0], beat: 0 });
-    this.scale = 64 / Math.max(this.w, this.h);
-    this.size(this.w, this.h);
+    this.size(this.w, this.h, 64 / Math.max(this.w, this.h));
     for (const k of [...HANDOVERS, ...this.cuts.map((c) => c.shot.k + 0.1)]) {
       draw(k);
-      await new Promise((r) => setTimeout(r, 0));
+      await pause();
       if (this.dead) return;
     }
-    this.scale = scale;
-    this.size(this.w, this.h);
+    await this.caughtUp();
+    if (this.dead) return;
+    this.size(this.w, this.h, scale);
+    /* The heaviest moments, timed at full size. A machine that can't hold them starts with fewer pixels, which shows a lot less than stuttering until it gets there. */
+    const gl = renderer.getContext(), px = new Uint8Array(4), time = (k: number) => { const s = performance.now(); draw(k); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - s; };
+    let worst = 0;
+    for (const k of HEAVY) {
+      let best = time(k);
+      for (let i = 0; i < 4 && best > 9 && (!i || best < 60); i++) { await pause(); if (this.dead) return; best = Math.min(best, time(k)); }
+      worst = Math.max(worst, best);
+    }
+    if (worst > SLOW) this.size(this.w, this.h, this.best = clamp(scale * Math.sqrt(SLOW / worst), 0.45, 1));
     draw(1);
     renderer.setRenderTarget(null);
   }
@@ -206,13 +262,17 @@ export class Reel {
   /** The phone in "My edits", for anybody who wants to pick it up. */
   get grip() { return this.ready ? (this.kit.shared.get("grip") as Hold) : undefined; }
   wake() { Object.values(this.clips).forEach((c) => c.wake()); }
+  /** For when nobody can see it. */
+  rest() { Object.values(this.clips).forEach((c) => c.rest()); }
 
-  size(w: number, h: number) {
+  size(w: number, h: number, scale = this.scale) {
     this.w = w;
     this.h = h;
+    this.scale = scale;
     const W = Math.max(2, Math.round(w * this.scale)), H = Math.max(2, Math.round(h * this.scale));
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(W, H, false);
+    /* Setting it clears it, even when nothing changed. */
+    const { domElement: el } = this.renderer;
+    if (el.width !== W || el.height !== H) this.renderer.setSize(W, H, false);
     this.post.size(W, H);
     const k = this.small ? 0.4 : 0.55;
     this.river.size(W * k, H * k);
@@ -322,9 +382,7 @@ export class Reel {
     this.aim(this.eye, this.pose(other, lean), door);
     this.before.copy(this.eye.projectionMatrix).multiply(this.eye.matrixWorldInverse);
 
-    /* It can't play backwards, so on the way back it is put where it should be on every frame. */
-    if (this.built) this.clips.making.run(t > beat(FOOTAGE.from) && t < beat(FOOTAGE.to), t - beat(FOOTAGE.from), t < this.last ? 0 : rate);
-    this.last = t;
+    if (this.built) this.clips.making.run(t > beat(FOOTAGE.from) && t < beat(FOOTAGE.to), t - beat(FOOTAGE.from), rate === 1);
 
     const sky = this.sky!;
     sky.position.x = this.camera.position.x;
@@ -339,7 +397,7 @@ export class Reel {
     water.uSwell.value = fx.swell * (1 + thump * 0.5);
     this.river.rings.forEach((r, i) => { const s = fx.rings[i]; if (s && s.age >= 0) r.set(s.x, s.z, s.age, s.power); else r.set(0, 0, 0, 0); });
     this.river.mesh.position.set(this.camera.position.x, 0, this.camera.position.z);
-    this.river.mesh.updateMatrixWorld();
+    for (const o of [this.river.mesh, this.rain.mesh, sky, scene.group]) o.updateMatrixWorld();
 
     (water.uTint.value as Color).copy(DEEP).multiplyScalar(fx.tint);
     water.uGloss.value = fx.gloss;

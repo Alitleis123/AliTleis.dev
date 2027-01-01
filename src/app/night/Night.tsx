@@ -99,6 +99,11 @@ export default function NightPage() {
     let lamp = 0, beat = 0, bob = 0, average = 0.2;
     let bins: Uint8Array<ArrayBuffer> | null = null;
     let slow = 0, frames = 0;
+    /* The shortest gap this screen has between frames, over three of them. Phones saving power only draw 30 a second, and fewer pixels would not change that. */
+    let quick = 1, gap1 = 1, gap2 = 1;
+    /* Building the reel makes the page stutter a little, so it waits until the name is on the glass or somebody wants to go in. */
+    let free = () => {};
+    const written = new Promise<void>((r) => { free = r; });
 
     /* The fog has its own sheet to wipe and the words have another. */
     const wipe = document.createElement("canvas").getContext("2d")!;
@@ -195,8 +200,9 @@ export default function NightPage() {
           film.style.visibility = "hidden";
           holder.prepend(film);
           fit();
-          const tell = setInterval(() => setLoaded(next.progress), 120);
-          await next.load().finally(() => clearInterval(tell));
+          /* All of it is here before the last of it is built, and only then can it play. */
+          const tell = setInterval(() => setLoaded(Math.min(0.99, next.progress)), 120);
+          await next.load(written).finally(() => clearInterval(tell));
           if (gone) return;
           setLoaded(1);
           page.dataset.reel = "1";
@@ -217,6 +223,8 @@ export default function NightPage() {
       running = on;
       setPlaying(on);
       if (on) {
+        /* Each new watch gets a chance to be a little sharper than the last one ended up. */
+        if (reel && clock < START) { reel.scale = Math.min(reel.best, reel.scale / 0.84); fit(); }
         if (clock > LENGTH - 1.5) { clock = target = 0; scrollTo({ top: 0, behavior: "instant" }); }
         startSong(clock);
         reel?.wake();
@@ -325,7 +333,8 @@ export default function NightPage() {
       const rush = running || rate > 0.1 ? Math.min(0.12, Math.abs(far - dive(clock - 1 / 60)) * 1.8) : 0;
       const way = approach(far, vw / vh, dot, still ? 0 : rush);
       /* The player covers all of it, so what is behind it can wait. */
-      if (shows && !covered.current) reel!.render({ t: clock, rate: still ? 0 : rate, now: now / 1000, dt, lean, beat, door: pane ? { at: way.at, r: way.r } : undefined });
+      if (!shows || covered.current) reel?.rest();
+      else reel!.render({ t: clock, rate: still ? 0 : rate, now: now / 1000, dt, lean, beat, door: pane ? { at: way.at, r: way.r } : undefined });
       place3d(shows && !pane ? reel : null);
       film.style.visibility = shows ? "" : "hidden";
       glass.style.visibility = pane || !shows ? "" : "hidden";
@@ -357,11 +366,18 @@ export default function NightPage() {
         if (!covered.current) night.render({ time: still ? 4 : now / 1000, calm: still ? 0 : 1, pointer: lean, beat, bob, lamp, way, lit: shows ? lit(clock) : 0 });
       }
       indoors(clock < START - 0.15 || clock > END + 0.2);
-      page.dataset.film = shows ? "1" : "0";
+      const filmState = shows ? "1" : "0";
+      if (page.dataset.film !== filmState) page.dataset.film = filmState;
 
-      /* Fewer pixels when frames run late. */
+      if (wanted && reel) reel.hurry = true;
+      if (wanted || clock > 0.05 || (born && now - born > 1000 * WRITING.name.time + 900)) free();
+
+      /* Fewer pixels when it drops under about 50 a second, or well under what the screen can do if that is less. */
       frames++;
-      if (frames > 30 && past < 0.2) slow += past > 0.024 ? 1 : -0.35;
+      quick = Math.min(quick, (past + gap1 + gap2) / 3);
+      gap2 = gap1;
+      gap1 = past;
+      if (frames > 30 && past < 0.2) slow += past > Math.max(0.021, quick * 1.35) ? 1 : -0.35;
       slow = Math.max(0, slow);
       /* Both pictures are being drawn while the dot is open, which says nothing about either one alone. */
       if (shows && pane) slow = 0;
@@ -466,7 +482,12 @@ export default function NightPage() {
         run(false);
       }, { signal });
     }
-    addEventListener("visibilitychange", () => { if (document.hidden) run(false); }, { signal });
+    addEventListener("visibilitychange", () => {
+      if (!document.hidden) return;
+      run(false);
+      if (wanted) want(false);
+      reel?.rest();
+    }, { signal });
     /* Tabbing to something in another part of the reel takes you to it. */
     page.addEventListener("focusin", (e) => {
       const el = e.target as HTMLElement;
@@ -510,6 +531,7 @@ export default function NightPage() {
     return () => {
       leave();
       gone = true;
+      free();
       cancelAnimationFrame(raf);
       abort.abort();
       sized.disconnect();
