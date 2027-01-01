@@ -58,7 +58,7 @@ void main(){
   vec2 q0=vec2(pic.x,(pic.y-.12)/.81)+bend*vec2(uSky.x,1.);
   float side=smoothstep(uText-60.,uText+150.,abs(px.x-view.x*.5));
   float l=mix(4.2,3.,down);
-  vec3 far=below<1.?mix(soft(q0,l),soft(q,l),below):soft(q,l),near=below<1.?mix(see(q0,side),see(q,side),below):see(q,side);
+  vec3 far=below<1.?mix(soft(q0,l),soft(q,l),below):soft(q,l),near=clear<=0.?vec3(0.):below<1.?mix(see(q0,side),see(q,side),below):see(q,side);
   vec3 fog=vec3(.092,.056,.030)*(.45+.8*fbm(g*vec2(3.2,2.2)+2.))*mix(1.,.6,down);
   /* The real skyline takes over just before the river. */
   float lit=1.-smoothstep(uEnd-820.,uEnd-240.,page);far*=vec3(1.5,1.1,.7)*lit;near*=1.7*lit;
@@ -117,7 +117,7 @@ export default function Glass() {
     b.fillStyle = ink;
     b.fillRect(0, 0, WIDE * 2, WIDE * 2);
     let w = 0, h = 0, top = 0, end = 0, page = 0, y = -1, drawn = 0, wet = 0, frame = 0;
-    let last: { x: number; y: number } | null = null;
+    let stale = true, last: { x: number; y: number } | null = null;
 
     const measure = () => {
       w = document.documentElement.clientWidth;
@@ -132,8 +132,11 @@ export default function Glass() {
         canvas.width = cw;
         canvas.height = ch;
         gl.viewport(0, 0, cw, ch);
+      }
+      if (wiped.width !== Math.ceil(w / 4) || wiped.height !== Math.ceil(h / 4)) {
         wiped.width = Math.ceil(w / 4);
         wiped.height = Math.ceil(h / 4);
+        stale = true;
       }
       gl.uniform2f(uRes, cw, ch);
       gl.uniform1f(uScale, scale);
@@ -160,8 +163,10 @@ export default function Glass() {
         x.fillRect(0, 0, wiped.width, wiped.height);
         wet -= gap;
         if (wet <= 0) x.clearRect(0, 0, wiped.width, wiped.height);
+        stale = true;
       }
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, wiped);
+      if (stale) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, wiped);
+      stale = false;
       y = at;
       drawn = now;
       gl.uniform1f(uY, at);
@@ -216,7 +221,6 @@ export default function Glass() {
       window.removeEventListener("pointermove", wipe);
       document.removeEventListener("pointerleave", lift);
       document.removeEventListener("visibilitychange", wake);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
   }, []);
 
