@@ -11,11 +11,13 @@ const FLOOR = -CH / 2 - 0.9, STAGE = 47;
 /** The middle of it, out in front of the crowd. */
 const MIDDLE: [number, number, number] = [0, 0, 57];
 /** The first phone leaves the crowd on this beat. */
-export const LIFTS = 31.9;
+export const LIFTS = 31.6;
 /** They leave as this many ribbons, which wind out of the middle of the crowd and close up end to end. */
 const ARMS = 1, EACH = N / ARMS;
 /** How many places a ribbon goes through before it gets to the ring, and how much bigger each phone is than the one after it. */
-const LEAD = 26, GROWS = 0.092;
+const LEAD = 26, GROWS = 0.104;
+/** It stops growing bit by bit over the last few places, so it runs into the ring without a corner. */
+const EASES = 6, sized = (w: number) => Math.exp(GROWS * (w >= 0 ? 0 : w > -EASES ? (-w * w) / (2 * EASES) : w + EASES / 2));
 /** The frames slide into one between these. */
 const GATHER = [40.8, 41.85];
 /** The line that sharpens the picture comes to the middle of the close look between the first two, waits there, and goes on between the last two. */
@@ -179,12 +181,12 @@ export function ring(kit: Kit, up: Vector3) {
 
   type Key = { k: number; look: [number, number, number]; el: number; az: number; d: number };
   const far = (tall: boolean, va: number) => (2 * R + CW) / (2 * (tall ? 0.52 : 0.42) * va * (tall ? 1.08 : 0.76));
-  /** The camera from the moment the phones leave. `from` is where it was over the crowd. */
-  const view = (k: number, tall: boolean, va: number, from: Key): View => {
+  /** The camera from the moment the phones leave. `from` is where it was over the crowd, and `goes` is how fast it was turning and backing off. */
+  const view = (k: number, tall: boolean, va: number, from: Key, goes: { az: number; d: number }): View => {
     const wide = tall ? 0.52 : 0.42, D = far(tall, va), c = MIDDLE, over: [number, number, number] = [0, 0.2, c[2] - R], end: [number, number, number] = [0, 0, c[2] + R], n = near(tall, va), rider: [number, number, number] = [RIDER[0], RIDER[1], c[2] + R], close = (tall ? CW * 0.4 : CW * 0.46) / va / (2 * wide), full = (Math.min(CH, CW / va) * 0.9) / (2 * FIT);
     const keys: Key[] = [
       from,
-      { k: LAND - 0.45, look: c, el: tall ? 42 : 28, az: -13, d: D * 1.1 },
+      { k: LAND - 0.65, look: c, el: tall ? 42 : 28, az: -13, d: D * 1.1 },
       { k: HELD, look: c, el: tall ? 30 : 13.5, az: 3, d: D * 0.97 },
       { k: 37, look: over, el: 1.5, az: 0, d: n * 1.12 },
       { k: 38.15, look: over, el: 1.5, az: 0, d: n * 0.98 },
@@ -195,8 +197,14 @@ export function ring(kit: Kit, up: Vector3) {
       { k: 46, look: end, el: 0, az: 0, d: full },
     ];
     const i = Math.min(keys.length - 2, Math.max(0, keys.findLastIndex((x) => k >= x.k))), a = keys[i], b = keys[i + 1], u = ramp(k, a.k, b.k), e = i === keys.length - 2 ? into(u, 1.8) : smooth(u);
-    const el = (mix(a.el, b.el, e) * Math.PI) / 180, az = (mix(a.az, b.az, e) * Math.PI) / 180, d = b.k === 42.75 ? mix(a.d, b.d, e) : a.d * Math.pow(b.d / a.d, e), look = lerp3(a.look, b.look, e), in1 = i === keys.length - 2 ? e : 0;
-    return { pos: [look[0] + Math.sin(az) * Math.cos(el) * d, look[1] + Math.sin(el) * d, look[2] + Math.cos(az) * Math.cos(el) * d], look, fov: 0, half: mix(wide, FIT, in1), near: Math.max(0.05, d * 0.03), shift: [0, (0.2 + 0.08 * smooth(ramp(k, 35.9, 36.8)) * (1 - smooth(ramp(k, 38.2, 39)))) * (1 - in1) * (1 - 0.7 * smooth(ramp(k, 41.6, 42.6)))] };
+    /* One line from the crowd to the ring, with no stop on the way. */
+    const line = (f: (x: Key) => number, v = 0) => {
+      const [p, q, r] = [f(keys[0]), f(keys[1]), f(keys[2])], m = (q - p) / (keys[1].k - keys[0].k), o = (r - q) / (keys[2].k - keys[1].k), mid = m * o > 0 ? (2 * m * o) / (m + o) : 0, n = b.k - a.k, u2 = u * u, u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * f(a) + (u3 - 2 * u2 + u) * n * (i ? mid : v) + (3 * u2 - 2 * u3) * f(b) + (u3 - u2) * n * (i ? 0 : mid);
+    };
+    const el = ((i < 2 ? line((x) => x.el) : mix(a.el, b.el, e)) * Math.PI) / 180, az = ((i < 2 ? line((x) => x.az, goes.az) : mix(a.az, b.az, e)) * Math.PI) / 180;
+    const d = i < 2 ? Math.exp(line((x) => Math.log(x.d), goes.d)) : b.k === 42.75 ? mix(a.d, b.d, e) : a.d * Math.pow(b.d / a.d, e), look = lerp3(a.look, b.look, e), in1 = i === keys.length - 2 ? e : 0;
+    return { pos: [look[0] + Math.sin(az) * Math.cos(el) * d, look[1] + Math.sin(el) * d, look[2] + Math.cos(az) * Math.cos(el) * d], look, up: lerp3(up.toArray(), [0, 1, 0], smooth(ramp(k, from.k, LAND - 0.65))), fov: 0, half: mix(wide, FIT, in1), near: Math.max(0.05, d * 0.03), shift: [0, (0.2 + 0.08 * smooth(ramp(k, 35.9, 36.8)) * (1 - smooth(ramp(k, 38.2, 39)))) * (1 - in1) * (1 - 0.7 * smooth(ramp(k, 41.6, 42.6)))] };
   };
 
   const one = new Matrix4(), p = new Vector3(), q = new Quaternion(), s = new Vector3(), e3 = new Euler(), eye = new Vector3();
@@ -207,7 +215,7 @@ export function ring(kit: Kit, up: Vector3) {
    * the crowd and tips over until it is level.
    */
   const rail = (w: number, a0: number, to: Vector3) => {
-    const a = a0 - w * STEP, r = R * Math.exp(Math.min(0, w) * GROWS), e = smooth(ramp(w, -LEAD, 0)), tip = slope * (1 - e);
+    const a = a0 - w * STEP, r = R * sized(w), e = smooth(ramp(w, -LEAD, 0)), tip = slope * (1 - e);
     return to.set(Math.sin(a) * r, -Math.sin(tip) * Math.cos(a) * r + 6 * Math.sin(Math.PI * e), Math.cos(tip) * Math.cos(a) * r - (MIDDLE[2] - 1) * (1 - e));
   };
   const wind = (k: number, th: number) => {
@@ -227,7 +235,7 @@ export function ring(kit: Kit, up: Vector3) {
       Z.copy(over).multiplyScalar(Math.cos(stands)).addScaledVector(away, Math.sin(stands));
       Z.addScaledVector(X, -Z.dot(X)).normalize();
       Y.crossVectors(Z, X);
-      one.makeBasis(X, Y, Z).scale(s.setScalar(Math.exp(Math.min(0, w) * GROWS) * smooth(ramp(w, -LEAD, -LEAD + 2)))).setPosition(p);
+      one.makeBasis(X, Y, Z).scale(s.setScalar(sized(w) * smooth(ramp(w, -LEAD, -LEAD + 2)))).setPosition(p);
       film.setMatrixAt(n, one);
       shows.setXY(n++, ((arm - 1) * EACH + i + N * 2) % N, w);
     }

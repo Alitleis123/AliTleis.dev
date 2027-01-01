@@ -7,7 +7,7 @@ import { FIT, HELD, LAND, RUNS } from "./gallop";
 import { FRONT, SCREEN, iphone } from "./iphone";
 import { flip } from "./letters";
 import { LIFTS, ring } from "./ring";
-import { filled } from "./storm";
+import { filled, fills } from "./storm";
 
 /** The part of the crowd the camera backs off to, in people. */
 const COLS = 144, ROWS = 81;
@@ -175,7 +175,7 @@ export function crowd(kit: Kit): Scene {
 
   const dir = new Vector3(), eye = new Vector3(), look = new Vector3();
   const whole = (tall: boolean, va: number) => Math.max((ROWS * 1.0) / 0.64, (COLS * (tall ? 0.74 : 1.12)) / va) / (2 * (tall ? 0.52 : 0.42));
-  const away = (k: number) => 3 * Math.sin((k - 32) * 0.5) * ramp(k, 32.4, 33.5), back = (k: number, tall: boolean, va: number, go: number) => { const near = filled(GLASS.w, GLASS.h, tall, va); return near * Math.pow(whole(tall, va) / near, go) * (1 + 0.05 * ramp(k, 32.3, 36)); };
+  const away = (k: number) => -3 * Math.sin((k - 32) * 0.5) * ramp(k, 32.4, 33.5), back = (k: number, tall: boolean, va: number, go: number) => { const near = filled(GLASS.w, GLASS.h, va); return near * Math.pow(whole(tall, va) / near, go) * (1 + 0.05 * ramp(k, 32.3, 36)); };
   const shot = (k: number, tall: boolean, va: number): View => {
     const e = smooth(ramp(k, BACK[0], BACK[1])), go = mix(e, Math.pow(e, 1.7), 0.7);
     const d = back(k, tall, va, go) + FRONT * (GLASS.h / SCREEN.w);
@@ -185,7 +185,8 @@ export function crowd(kit: Kit): Scene {
     eye.copy(dir).multiplyScalar(d).add(look);
     return { pos: eye.toArray(), look: look.toArray(), up: lerp3([0, 1, 0], UP.toArray(), smooth(ramp(k, 32, 33))), fov: 0, half: mix(FIT, tall ? 0.52 : 0.42, smooth(ramp(go, 0, 0.3))), near: Math.max(0.02, d * 0.04), shift: [0, 0.2 * smooth(ramp(go, 0.1, 0.7))] };
   };
-  const see = (k: number, tall: boolean, va: number) => (k < 33 ? shot(k, tall, va) : show.view(k, tall, va, { k: 33, look: [0, 0, 0], el: (FACE * 180) / Math.PI, az: away(33), d: back(33, tall, va, 1) }));
+  const goes = { az: (away(33) - away(32.99)) * 100, d: Math.log(back(33, false, 1, 1) / back(32.99, false, 1, 1)) * 100 };
+  const see = (k: number, tall: boolean, va: number) => (k < 33 ? shot(k, tall, va) : show.view(k, tall, va, { k: 33, look: [0, 0, 0], el: (FACE * 180) / Math.PI, az: away(33), d: back(33, tall, va, 1) }, goes));
   return {
     group,
     jolts: [[30, 0.5], [LAND, 0.8], [RUNS, 1.1]],
@@ -197,7 +198,7 @@ export function crowd(kit: Kit): Scene {
       /* The thumbs come in from the edges on 30. Until then nothing says it is a phone. */
       const hold = out(ramp(k, 29.75, 30.25), 2.4);
       hand.thumbs.forEach((m, i) => m.position.set((i ? 1 : -1) * 0.24 * (1 - hold), -0.1 * (1 - hold), 0.02 * (1 - hold)));
-      hand.hands.position.y = tall ? -0.9 * (1 - out(ramp(k, 29.7, 30.5), 2.4)) : 0;
+      hand.hands.position.y = -0.9 * (1 - fills(va)) * (1 - out(ramp(k, 29.7, 30.5), 2.4));
       hand.rotation.z = Math.sin(now * 0.8) * 0.006 * ramp(k, BACK[0], 30.5);
       hand.glass.material.uniforms.uShine.value = smooth(ramp(k, 29.7, 30.6));
 
@@ -207,7 +208,7 @@ export function crowd(kit: Kit): Scene {
       u.uTilt.value = k < 33 ? mix(0.02, FACE, smooth(ramp(k, 31, BACK[1]))) : level;
       u.uFirst.value = k < 32.6 ? 1 : 0;
       u.uKick.value = kickAt(t);
-      u.uDark.value = ramp(k, LIFTS, 33.9);
+      u.uDark.value = ramp(k, LIFTS + 0.45, 34);
       u.uLit.value.copy(blue).lerp(gold, smooth(ramp(k, HELD, HELD + 0.4)) * (1 - ramp(k, 38.6, RUNS)) * 0.8).multiplyScalar(smooth(ramp(k, 33.3, LAND)) * (1 + 1.2 * hit(t, RUNS, 4)) * (1 - 0.6 * smooth(ramp(k, 41.2, 42.4))));
       show.set(t, tall, va, here.pos, u.uLit.value);
 
@@ -222,7 +223,7 @@ export function crowd(kit: Kit): Scene {
       fx.rain = 0;
       fx.env = 0.55;
       fx.turn = 2.4;
-      fx.clean = tall ? 0 : 1 - off;
+      fx.clean = (1 - off) * fills(va);
       fx.blur = mix(0.3, 0.22, ramp(k, 30, 31));
       fx.bloom = mix(0.03, 0.34, off) + 0.16 * ramp(k, 31, 32) - 0.16 * ramp(k, 33, 34);
       fx.flash = hit(t, RUNS, 9) * 0.14;

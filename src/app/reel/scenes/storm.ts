@@ -24,16 +24,18 @@ const visit = (k: number) => VISITS.findLast((v) => k >= v.touch - 0.01);
 const open = (k: number) => { const v = visit(k); if (!v) return 0; const u = ramp(k, v.touch + 0.1, v.full); return smooth(Math.pow(u, 1.25)) * (1 - smooth(ramp(k, v.leave, v.home - 0.1))); };
 /** The edit on its side, as big as the phone can show it. */
 const EDIT = { w: (SCREEN.w * TALL * 16) / 9, h: SCREEN.w * TALL };
-/** How far off to stand so the edit fills the screen. A narrow screen shows all of its width, and the phone round it. The crowd starts from the same place. */
-export const filled = (w: number, h: number, tall: boolean, va: number) => (tall ? (w / va) * 1.02 : Math.min(h, w / va) * 0.985) / (2 * FIT);
+/** Whether the edit can fill the screen. On anything narrower than a laptop that would cut its sides off, so there all of its width shows, with the phone round it. */
+export const fills = (va: number) => smooth(ramp(va, 1.34, 1.55));
+/** How far off to stand for that. The crowd starts from the same place. */
+export const filled = (w: number, h: number, va: number) => mix((w / va) * 1.02, Math.min(h, w / va) * 0.985, fills(va)) / (2 * FIT);
 
 /** Where the camera is round the phone: how far to the side and how high in degrees, how far off, and how high up it looks. */
 type Key = { k: number; az: number; el: number; d: number; y: number; half: number; shift: number; stop?: boolean };
 const keys = (tall: boolean, va: number): Key[] => {
-  const half = tall ? 0.52 : 0.42, full = filled(EDIT.w, EDIT.h, tall, va), y = PHONE[1];
+  const half = tall ? 0.52 : 0.42, full = filled(EDIT.w, EDIT.h, va), y = PHONE[1];
   const see = (k: number, az: number, el: number, d: number, at: number): Key => ({ k, az, el, d, y: at, half, shift: 0.2 }), fill = (k: number): Key => ({ k, az: 0, el: 0, d: full, y, half: FIT, shift: 0, stop: true });
   return [
-    see(FALLS, -19, 5, 2.35 * (tall ? 1.55 : 1), HERO[1]), see(13.3, -27, 7, tall ? 4.9 : 4.7, 1.2), see(14.3, -23, 2, tall ? 4.7 : 4.5, 1.5), see(15.4, 14, -4, tall ? 3.9 : 3.5, 1.56), see(16.1, 17, -2, tall ? 3.7 : 3.2, 1.5),
+    { ...see(FALLS, -19, 5, 2.35 * (tall ? 1.55 : 1), HERO[1]), half: 0.42 }, see(13.3, -27, 7, tall ? 4.9 : 4.7, 1.2), see(14.3, -23, 2, tall ? 4.7 : 4.5, 1.5), see(15.4, 14, -4, tall ? 3.9 : 3.5, 1.56), see(16.1, 17, -2, tall ? 3.7 : 3.2, 1.5),
     fill(17), fill(VISITS[0].leave), see(22.5, -15, 2, tall ? 3.8 : 3.35, 1.52), see(23.1, -17, 1, tall ? 3.6 : 3.15, 1.5), fill(24), fill(40),
   ];
 };
@@ -54,7 +56,7 @@ export function follow(k: number, tall: boolean, va: number): View {
     const g = glide(keys(tall, va), k), az = (g.az * Math.PI) / 180, el = (g.el * Math.PI) / 180, z = PHONE[2] + FRONT * TALL * smooth(ramp(k, FALLS, 14));
     return { pos: [Math.sin(az) * Math.cos(el) * g.d, g.y + Math.sin(el) * g.d, z + Math.cos(az) * Math.cos(el) * g.d], look: [0, g.y, z], fov: 0, half: g.half, near: 0.03, shift: [0, g.shift] };
   }
-  const near = smooth(ramp(k, 6.7, OUT)), away = smooth(ramp(k, OUT, FALLS + 0.2)), wide = tall ? 1.55 : 1;
+  const near = smooth(ramp(k, 6.7, OUT)), away = smooth(ramp(k, OUT, FALLS)), wide = tall ? 1.55 : 1;
   const d = mix(mix(3.1, 1.36, near), 2.35, away) * wide, pitch = mix(mix(-7, 0, near), 5, away) * (Math.PI / 180), az = mix(mix(7, 0, near), -19, away) * (Math.PI / 180);
   const cp = Math.cos(pitch), sp = Math.sin(pitch), sa = Math.sin(az), ca = Math.cos(az);
   return { pos: [HERO[0] + sa * cp * d, HERO[1] + sp * d, HERO[2] + ca * cp * d], look: HERO, up: [-sa * sp, cp, -ca * sp], fov: 0, half: 0.42, near: 0.03, shift: [0, 0.2] };
@@ -156,6 +158,7 @@ export function rain(kit: Kit): Scene {
       if (phones.parent !== group) group.add(phones);
       if (wet.mesh.parent !== group) group.add(wet.mesh);
       phones.visible = k < DARK;
+      wet.mesh.visible = true;
       phones.position.y = 2.55;
       phones.rotation.y = 0;
 
@@ -197,7 +200,7 @@ export function rain(kit: Kit): Scene {
       fx.wet = 1 - smooth(ramp(k, LANDS, 13.8));
       fx.tint = mix(0.04, 1, dim);
       fx.swell = mix(0.45, 1, dim);
-      fx.clean = tall ? 0 : full;
+      fx.clean = full * fills(va);
       fx.blur = mix(0.4, 0.3, full);
       fx.bloom = mix(0.36, 0.03, full);
       fx.flash = hit(t, OUT, 7) * 0.1 + hit(t, LANDS, 7) * 0.05 + land * 0.07;
