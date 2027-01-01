@@ -173,7 +173,6 @@ export function rain(kit: Kit): Scene {
       phone.rotation.z = (Math.PI / 2) * e;
       stand.rotation.y += grip.yaw * (1 - e);
       stand.rotation.x = grip.tip * (1 - e);
-      group.updateMatrixWorld(true);
 
       const ui = phone.ui;
       ui.uTop.value = smooth(ramp(k, 13.75, 14.5));
@@ -195,11 +194,11 @@ export function rain(kit: Kit): Scene {
       glow.position.set(PHONE[0], PHONE[1] + 0.3, PHONE[2]).addScaledVector(way, 3);
       glow.rotation.y = Math.atan2(-way.x, -way.z);
       glow.material.uniforms.uP.value = 0.05 * smooth(ramp(k, LANDS, 14.5)) * (1 - smooth(ramp(e, 0.5, 0.9)));
-      wet.run(k, clock, tall, va, spot);
-
       const full = smooth(ramp(e, 0.9, 1)), alone = full * fills(va) === 1, land = VISITS.reduce((x, o) => x + hit(t, o.full, 7), 0);
       /* With the edit over the whole screen, nothing behind it needs drawing. */
-      phone.visible = wet.mesh.visible = glow.visible = !alone;
+      phone.visible = wet.mesh.visible = !alone;
+      glow.visible = glow.material.uniforms.uP.value > 0;
+      if (!alone) wet.run(k, clock, tall, va, spot);
       fx.water = alone ? 0 : 1;
       fx.sky = 0.85 * dim;
       fx.env = mix(0.85, 1.05, dim);

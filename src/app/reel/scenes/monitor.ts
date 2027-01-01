@@ -245,7 +245,6 @@ export function monitor(kit: Kit): Scene {
         u.uFade.value = 1 - smooth(ramp(k, 55.9, SWITCH - 0.05));
         fx.hole.set(LIES[0], LIES[2], 1.4, 1.06);
       }
-      group.updateMatrixWorld(true);
       (padLook.uniforms.uFrom.value as Vector2).set(...(tall ? [(PC.w - PAD.w) / 2, -PAD.h] as const : [PC.w, 0.045] as const));
 
       /* The drag. It stops halfway, so one window is on two screens. */
@@ -263,7 +262,6 @@ export function monitor(kit: Kit): Scene {
       cur.set(mix(mix(0.42, hold[0], come), PC.w + PAD.w * 0.8, away1), mix(mix(0.12, hold[1], come), 0.1, away1));
       runClip(clip, t);
       from.position.set(full.x + (a[0] - 0.5) * full.w, full.y + (a[1] / PC.h - 0.5) * full.h, full.z);
-      from.updateMatrixWorld();
       padLook.uniforms.uOn.value = t < beat(49) ? 0.012 : out(ramp(t, beat(49), beat(49) + 0.3)) * (1 + hit(t, 49, 5) * 1.4);
       /* Clawtrate opens on it on the way down. */
       padLook.uniforms.uNext.value = smooth(ramp(k, 53.7, 54.15));
