@@ -208,7 +208,7 @@ export function crowd(kit: Kit): Scene {
 
       fit(views, COLS * 0.56);
       views.position.set(0, -ROWS * 0.5 + (tall ? 3 : 4), 12);
-      flip(views, t - beat(31.9), beat(32.75) - beat(31.9));
+      flip(views, t - beat(31.7), beat(32.55) - beat(31.7));
 
       stage.forEach((m) => { m.material.uniforms.uP.value = (m.userData.p as number) * smooth(ramp(k, 31, 32.2)) * (1 - smooth(ramp(k, 32.9, 33.9))) * (0.85 + 0.25 * kickAt(t)); });
       const cut = k < 31.5 ? hit(t, Math.floor(k + 1e-3), 9) : 0;

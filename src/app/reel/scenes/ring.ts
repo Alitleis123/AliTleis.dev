@@ -19,7 +19,7 @@ const GATHER = [40.2, 41.05];
 /** The one picture parts down the middle, both halves go in on the rider, and then the sharp one takes the whole picture back. */
 const PARTS = [41.35, 42.15], JOINS = [43.95, 44.6];
 /** What the two halves look at, in the middle and half as wide. */
-const RIDER = [0.572, 0.79], CLOSE = 0.092;
+const RIDER = [0.545, 0.79], CLOSE = 0.092;
 /** On a phone one half goes over the other, and both have to clear the floor. */
 const CLEAR = CH * 0.44;
 
@@ -177,7 +177,7 @@ export function ring(kit: Kit, up: Vector3) {
   const far = (tall: boolean, va: number) => (2 * R + CW) / (2 * (tall ? 0.52 : 0.42) * va * (tall ? 1.08 : 0.76));
   /** The camera from the moment the phones leave. `from` is where it was over the crowd. */
   const view = (k: number, tall: boolean, va: number, from: Key): View => {
-    const wide = tall ? 0.52 : 0.42, D = far(tall, va), c = MIDDLE, over: [number, number, number] = [0, 0.2, c[2] - R], end: [number, number, number] = [0, 0, c[2] + R], two: [number, number, number] = [0, tall ? CLEAR : 0, c[2] + R], n = near(tall, va), pair = (tall ? CW * 0.66 / 0.94 : (CW * 1.03) / 0.8) / va / (2 * wide), full = (Math.min(CH, CW / va) * 0.9) / (2 * FIT);
+    const wide = tall ? 0.52 : 0.42, D = far(tall, va), c = MIDDLE, over: [number, number, number] = [0, 0.2, c[2] - R], end: [number, number, number] = [0, 0, c[2] + R], two: [number, number, number] = [0, tall ? CLEAR : 0, c[2] + R], n = near(tall, va), pair = Math.max((tall ? CW * 0.66 / 0.94 : (CW * 1.03) / 0.8) / va, CH * (tall ? 2.25 : 1.2)) / (2 * wide), full = (Math.min(CH, CW / va) * 0.9) / (2 * FIT);
     const keys: Key[] = [
       from,
       /* In among them while they fly, and back out as they close up. */
@@ -221,7 +221,7 @@ export function ring(kit: Kit, up: Vector3) {
       q.setFromEuler(e3.set(-lean, 0, 0)).slerp(turn.setFromEuler(e3.set(0, Math.abs(a) > Math.PI / 2 ? a - Math.sign(a) * Math.PI : a, 0)), smooth(e));
       q.multiply(turn.setFromEuler(e3.set(Math.sin(u * 7 + f.swing * 6) * 0.35 * b, over + Math.sin(u * 5 + f.bulge * 6) * 0.4 * b, (f.swing - 0.5) * 0.7 * b)));
       /* They come up big early, so you can see what is on them all the way. */
-      s.setScalar(mix(GLASS / CW, mix(0.62, 1, e), 1 - Math.pow(1 - u, 2)));
+      s.setScalar(mix(GLASS / CW, mix(0.72, 1, e), 1 - Math.pow(1 - u, 3.5)));
       swarm.setMatrixAt(n, one.compose(p, q, s));
       shows.setXYZ(n++, f.j, over > 3.1 ? 1 : 0, 1 + 1.6 * Math.exp(-ramp(k, leaves, leaves + 0.5) * 5) + 0.9 * Math.exp(-(k - lands) * 6) * (u >= 1 ? 1 : 0));
     }
