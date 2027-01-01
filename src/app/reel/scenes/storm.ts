@@ -24,8 +24,8 @@ const LANDS: { k: number; cell: Cell; x: number; z: number; flat?: boolean; soft
 /** The raw shot over the water and the finished one in it: from when, when both are in sight, when the camera goes under, and the beat the finished one fills the screen on. */
 const PAIRS = [
   { from: FIRST, seen: 13.5, dive: 14.95, on: 16, raw: C, cut: A, roll: 1 },
-  { from: 17.5, seen: 18.05, dive: 18.3, on: 19, raw: D, cut: B, roll: -1 },
-  { from: 20.5, seen: 21.05, dive: 21.3, on: 22, raw: C, cut: A, roll: 1 },
+  { from: 17.35, seen: 17.8, dive: 18.35, on: 19, raw: D, cut: B, roll: -1 },
+  { from: 20.35, seen: 20.8, dive: 21.35, on: 22, raw: C, cut: A, roll: 1 },
 ];
 /** On a phone only a part of the picture fits, so it comes up on one of the eyes. This is how far that is from the middle. */
 const EYE = 0.32 * W;
@@ -47,9 +47,10 @@ export function follow(k: number, tall: boolean, va: number): View {
   const p = pairAt(k), z = POOL[2] - FRONT, half = tall ? 0.52 : 0.42, last = p ?? PAIRS[0], until = PAIRS[PAIRS.indexOf(last) + 1]?.from ?? 26;
   const full = ((Math.min(H, W / va) * 0.97) / (2 * FIT)) * (1 - 0.07 * smooth(ramp(k, last.on, until)));
   /* Straight down on a picture that lies on the water. */
-  const x = tall && p === PAIRS[0] ? EYE * (1 - smooth(ramp(k, 16.9, 17.45))) : 0;
+  const x = tall && p === PAIRS[0] ? EYE * (1 - smooth(ramp(k, 16.7, 17.2))) : 0;
   if (p && !over(k)) return { pos: [POOL[0] + x, full, POOL[2]], look: [POOL[0] + x, POOL[1], POOL[2]], up: [0, 0, -1], fov: 0, half: FIT, near: 0.03, shift: [0, 0] };
-  const back = Math.max((H * 2.3) / (2 * half), (W * 1.05) / (2 * half * va)) * mix(1.05, 0.98, ramp(k, last.from, last.dive)), high = tall ? 0.95 : 0.8;
+  /* Both pictures have to fit, and the words that go with them. */
+  const back = Math.max((H * (tall ? 3.5 : 2.3)) / (2 * half), (W * (tall ? 1.05 : 2)) / (2 * half * va)) * mix(1.05, 0.98, ramp(k, last.from, last.dive)), high = tall ? 0.95 : 0.8;
   const both: View = { pos: [0, high, z + back], look: [0, 0.12, z], up: [0, 1, 0], fov: 0, half, near: 0.03, shift: [0, 0.16] };
   const blend = (a: View, b: View, e: number, up: [number, number, number]): View => ({ pos: lerp3(a.pos, b.pos, e), look: lerp3(a.look, b.look, e), up, fov: 0, half: mix(a.half!, b.half!, e), near: 0.03, shift: [0, mix(a.shift![1], b.shift![1], e)] });
   if (!p || p === PAIRS[0] && k < p.seen) return blend(first, both, smooth(ramp(k, FALLS, PAIRS[0].seen)), lerp3(first.up!, [0, 1, 0], smooth(ramp(k, FALLS, PAIRS[0].seen))));
@@ -192,7 +193,9 @@ export function rain(kit: Kit): Scene {
       fx.env = 1.05 * dim + 0.02 + (k > FIRST ? 0.3 : 0);
       fx.turn = 2.2 + (beat(OUT) - beat(3)) * 0.16;
       fx.rain = k < FALLS ? 0.012 : k < FIRST + 0.3 ? mix(0.02, 1.2, smooth(ramp(k, FALLS, FALLS + 0.3))) : 1.2 * (1 - smooth(ramp(k, FIRST + 0.3, FIRST + 0.7)));
-      fx.blur = deep > 0 && deep < 1 ? 0.7 : 0.35;
+      /* The same picture is on the water one moment and standing up the next. The camera jumps between the two, and that must not smear. */
+      const jumped = PAIRS.some((p) => [p.from, p.on + STAYS].some((x) => k >= x && k < x + 0.06));
+      fx.blur = jumped ? 0 : deep > 0 && deep < 1 ? 0.7 : 0.35;
       fx.bloom = 0.36;
       fx.flash = hit(t, OUT, 7) * 0.1 + done * 0.03 + under * 0.1 + on * 0.1 + into(ramp(k, 25.5, 26), 2) * 0.35;
       fx.split = hit(t, OUT, 5) * 0.8 + done * 0.3 + on * 0.8;
