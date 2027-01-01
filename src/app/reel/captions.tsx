@@ -39,7 +39,7 @@ export const captions: Caption[] = [
       [31.3, "Together the two have 3.2M views."],
     ],
     body: `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut. The reel opens two of my posts. The Attack on Titan one has 2.3M views, and the One Piece one took me 20+ hours and has 913K.`,
-    links: <><button type="button" onClick={() => window.dispatchEvent(new Event(EDIT_EVENT))}><LuPlay aria-hidden /> Watch the whole edit</button><Out href={socials.tiktok}>TikTok</Out></>,
+    links: <><button type="button" onClick={() => window.dispatchEvent(new Event(EDIT_EVENT))}><LuPlay aria-hidden /> Watch the whole Attack on Titan edit</button><Out href={socials.tiktok}>TikTok</Out></>,
   },
   {
     id: "upflow2x", ...span("upflow2x"), still: "upflow2x", title: "Upflow2x",
