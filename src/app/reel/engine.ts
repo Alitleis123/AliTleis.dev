@@ -65,7 +65,6 @@ export class Clip {
       else el.pause();
     }
     if (el.readyState < 1 || el.seeking) return;
-    if (el.readyState > 1) this.tex.userData.at = el.currentTime;
     if (!on) { if (at < 0 && el.currentTime > 0.05) el.currentTime = 0; return; }
     const off = clamp(at, 0, el.duration - 0.05) - el.currentTime;
     if (Math.abs(off) > (go ? 0.3 : 0.01)) { el.currentTime += off; return; }

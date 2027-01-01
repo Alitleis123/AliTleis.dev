@@ -105,14 +105,16 @@ export function opened(kit: Kit) {
         gl_FragColor = vec4(c, 1.);
       }`,
   }));
+  const video = kit.textures.making.image as HTMLVideoElement;
+  let seen = -1;
   /** Which post it is, how wide and high it is now, and how much of the edit has come in over the cover. */
   const show = (i: number, w: number, h: number, play: number) => {
     const [x, y] = corner(i), u = m.material.uniforms;
     m.scale.set(w, h, 1);
     u.uShape.value = w / h;
     /* While the video looks for its place the last picture stays up, as long as it is from the same edit. Until there is one, the cover does. */
-    const seen = kit.textures.making.userData.at as number | undefined;
-    u.uPlay.value = seen !== undefined && seen > (SECOND - FOOTAGE.from) * BEAT - 0.02 === i > 0 ? play : 0;
+    if (!video.seeking && video.readyState > 1) seen = video.currentTime > (SECOND - FOOTAGE.from) * BEAT - 0.02 ? 1 : 0;
+    u.uPlay.value = seen === i ? play : 0;
     u.uCover.value.set(x / PT.w, 1 - (y + GRID.h) / PT.h, GRID.w / PT.w, GRID.h / PT.h);
   };
   return Object.assign(m, { show });
