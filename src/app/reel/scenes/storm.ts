@@ -33,8 +33,8 @@ const keys = (tall: boolean, va: number): Key[] => {
   const half = tall ? 0.52 : 0.42, full = filled(EDIT.w, EDIT.h, tall, va), y = PHONE[1];
   const see = (k: number, az: number, el: number, d: number, at: number): Key => ({ k, az, el, d, y: at, half, shift: 0.2 }), fill = (k: number): Key => ({ k, az: 0, el: 0, d: full, y, half: FIT, shift: 0, stop: true });
   return [
-    see(FALLS, -19, 5, 2.35 * (tall ? 1.55 : 1), HERO[1]), see(13.3, -27, 7, tall ? 4.9 : 4.7, 1.2), see(14.3, -23, 2, tall ? 4.7 : 4.5, 1.5), see(15.4, 14, -4, tall ? 3.9 : 3, 1.72), see(16.1, 17, -2, tall ? 3.7 : 2.7, 1.5),
-    fill(17), fill(VISITS[0].leave), see(22.5, -15, 2, tall ? 3.8 : 2.85, 1.55), see(23.1, -17, 1, tall ? 3.6 : 2.6, 1.5), fill(24), fill(40),
+    see(FALLS, -19, 5, 2.35 * (tall ? 1.55 : 1), HERO[1]), see(13.3, -27, 7, tall ? 4.9 : 4.7, 1.2), see(14.3, -23, 2, tall ? 4.7 : 4.5, 1.5), see(15.4, 14, -4, tall ? 3.9 : 3.5, 1.56), see(16.1, 17, -2, tall ? 3.7 : 3.2, 1.5),
+    fill(17), fill(VISITS[0].leave), see(22.5, -15, 2, tall ? 3.8 : 3.35, 1.52), see(23.1, -17, 1, tall ? 3.6 : 3.15, 1.5), fill(24), fill(40),
   ];
 };
 /** One smooth line through all of them. It only comes to rest where the edit fills the screen. */
