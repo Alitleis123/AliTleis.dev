@@ -72,7 +72,7 @@ void main(){
 }`;
 
 export class Post {
-  private rt: WebGLRenderTarget;
+  rt: WebGLRenderTarget;
   private chain: WebGLRenderTarget[] = [];
   private quad: Mesh<PlaneGeometry, RawShaderMaterial>;
   private flat = new World();

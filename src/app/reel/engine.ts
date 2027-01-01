@@ -13,6 +13,8 @@ import { FOOTAGE } from "./scenes/footage";
 
 const SHUTTER = 1 / 30;
 const UP = new Vector3(0, 1, 0);
+/** Where something from one chapter turns up in the one before it. */
+const HANDOVERS = [7.2, 55.2];
 const NIGHT = new Color("#030202"), BLACK = new Color(0, 0, 0), DEEP = new Color("#070504"), air = new Color();
 /** A camera, boiled down to what two of them need to be mixed. */
 type Pose = { pos: Vector3; turn: Quaternion; half: number; sx: number; sy: number; near: number };
@@ -142,21 +144,59 @@ export class Reel {
       const scene = SCENES[i](this.kit);
       this.scenes[i] = scene;
       this.world.add(scene.group);
-      const seen = this.scenes.map((s) => s!.group.visible);
-      this.scenes.forEach((s) => { s!.group.visible = s === scene; });
-      const hidden: { visible: boolean }[] = [];
-      scene.group.traverse((o) => { if (!o.visible) { o.visible = true; hidden.push(o); } });
-      await this.renderer.compileAsync(this.world, this.camera).catch(() => {});
-      hidden.forEach((o) => { o.visible = false; });
-      this.scenes.forEach((s, k) => { s!.group.visible = seen[k]; });
-      this.scenes[i]!.group.visible = false;
+      await this.warm(scene);
+      if (this.dead) return;
     }
     Object.values(this.kit.textures).forEach((t) => { if (!(t instanceof VideoTexture)) this.renderer.initTexture(t); });
     this.cuts = this.scenes.flatMap((scene) => scene!.shots.map((shot) => ({ shot, scene: scene!, from: beat(shot.k), to: 0 })));
     this.cuts.forEach((c, i) => { c.to = this.cuts[i + 1]?.from ?? END; });
     this.jolts = this.scenes.flatMap((scene) => scene!.jolts ?? []);
+    await this.rehearse();
     this.progress = 1;
-    this.built = true;
+    this.built = !this.dead;
+  }
+
+  /**
+   * Gets one chapter onto the graphics card before anybody sees it: its shaders, then everything in it drawn once, a few
+   * pixels wide. A shader comes out different for each kind of target, so both are done with the ones the reel draws into.
+   */
+  private async warm(scene: Scene) {
+    const { renderer, world, camera } = this, shown: (() => void)[] = [];
+    this.scenes.forEach((s) => { if (s) s.group.visible = s === scene; });
+    this.river.mesh.visible = this.rain.mesh.visible = this.sky!.visible = true;
+    scene.group.traverse((o) => {
+      const { visible, frustumCulled } = o;
+      o.visible = true;
+      o.frustumCulled = false;
+      shown.push(() => { o.visible = visible; o.frustumCulled = frustumCulled; });
+    });
+    renderer.setRenderTarget(this.post.rt);
+    await renderer.compileAsync(world, camera).catch(() => {});
+    if (!this.dead) for (const rt of [this.river.rt, this.post.rt]) {
+      rt.viewport.set(0, 0, 8, 8);
+      if (rt === this.river.rt) this.river.reflect(renderer, world, camera);
+      else { renderer.setRenderTarget(rt); renderer.render(world, camera); }
+      rt.viewport.set(0, 0, rt.width, rt.height);
+    }
+    renderer.setRenderTarget(null);
+    shown.forEach((back) => back());
+    scene.group.visible = false;
+  }
+
+  /** Plays the start of every shot, tiny and unseen. Some things move from one chapter into the next, so they are only all in place once it runs. */
+  private async rehearse() {
+    const { scale, renderer } = this, draw = (k: number) => this.draw({ t: beat(k), rate: 1, now: 0, dt: 0, lean: [0, 0], beat: 0 });
+    this.scale = 64 / Math.max(this.w, this.h);
+    this.size(this.w, this.h);
+    for (const k of [...HANDOVERS, ...this.cuts.map((c) => c.shot.k + 0.1)]) {
+      draw(k);
+      await new Promise((r) => setTimeout(r, 0));
+      if (this.dead) return;
+    }
+    this.scale = scale;
+    this.size(this.w, this.h);
+    draw(1);
+    renderer.setRenderTarget(null);
   }
 
   /** Downloads finishing is not enough. The scenes have to exist before a frame can be drawn. */
@@ -254,9 +294,10 @@ export class Reel {
     cam.updateMatrixWorld();
   }
 
+  render(tick: Tick) { if (this.ready && !this.dead) this.draw(tick); }
+
   /** Draws one frame of the reel. Everything but the rain and the footage depends on `t` alone. */
-  render({ t, rate, now, dt, lean, beat: thump, door }: Tick) {
-    if (!this.ready || this.dead) return;
+  private draw({ t, rate, now, dt, lean, beat: thump, door }: Tick) {
     const { scene } = this.cuts[this.cutAt(t)];
     const tall = this.w / this.h < 0.95;
     this.scenes.forEach((s) => { s!.group.visible = s === scene; });
@@ -275,7 +316,7 @@ export class Reel {
     this.before.copy(this.eye.projectionMatrix).multiply(this.eye.matrixWorldInverse);
 
     /* It can't play backwards, so on the way back it is put where it should be on every frame. */
-    this.clips.making.run(t > beat(FOOTAGE.from) && t < beat(FOOTAGE.to), t - beat(FOOTAGE.from), t < this.last ? 0 : rate);
+    if (this.built) this.clips.making.run(t > beat(FOOTAGE.from) && t < beat(FOOTAGE.to), t - beat(FOOTAGE.from), t < this.last ? 0 : rate);
     this.last = t;
 
     const sky = this.sky!;

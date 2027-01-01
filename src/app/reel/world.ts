@@ -51,7 +51,7 @@ export function lights(renderer: WebGLRenderer, sky: Texture) {
 /** Black river water. It mirrors the scene, and rain, wind and the beat all disturb it. */
 export class River {
   mesh: Mesh<PlaneGeometry, ShaderMaterial>;
-  private rt: WebGLRenderTarget;
+  rt: WebGLRenderTarget;
   private eye = new PerspectiveCamera();
   private matrix = new Matrix4();
   rings = [0, 1, 2, 3].map(() => new Vector4());
