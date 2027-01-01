@@ -1,4 +1,4 @@
-import { AdditiveBlending, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, Vector3, Vector4, type BufferGeometry } from "three";
+import { AdditiveBlending, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, Vector2, Vector3, Vector4, type BufferGeometry } from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Kit } from "../kit";
 import { VIDEO } from "./footage";
@@ -55,10 +55,10 @@ export function iphone(kit: Kit) {
   const at = flat.getAttribute("position"), uv = flat.getAttribute("uv");
   for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / SCREEN.w + 0.5, at.getY(i) / SCREEN.h + 0.5);
   const screen = new Mesh(flat, new ShaderMaterial({
-    uniforms: { uUI: { value: kit.textures.profile }, uPost: { value: Array.from({ length: TILES }, () => new Vector3()) }, uTop: { value: 0 }, uDim: { value: 0 }, uTap: { value: new Vector3(0, 0, -1) } },
+    uniforms: { uUI: { value: kit.textures.profile }, uPost: { value: Array.from({ length: TILES }, () => new Vector3()) }, uTop: { value: 0 }, uDim: { value: 0 }, uTap: { value: new Vector3(0, 0, -1) }, uAsk: { value: new Vector2() } },
     vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
     fragmentShader: /* glsl */ `
-      uniform sampler2D uUI; uniform vec3 uPost[${TILES}], uTap; uniform float uTop, uDim; varying vec2 v;
+      uniform sampler2D uUI; uniform vec3 uPost[${TILES}], uTap; uniform vec2 uAsk; uniform float uTop, uDim; varying vec2 v;
       void main(){
         vec2 p = vec2(v.x, 1. - v.y) * vec2(${PT.w}., ${PT.h}.), size = vec2(${GRID.w}., ${GRID.h}.), step1 = size + ${GRID.gap};
         vec3 c = texture2D(uUI, v).rgb;
@@ -69,6 +69,9 @@ export function iphone(kit: Kit) {
           if (on.x <= 0. || any(lessThan(b, vec2(0.))) || any(greaterThan(b, vec2(1.)))) c = gap;
           else { vec2 s = (vec2(0., ${GRID.y}.) + n * step1 + b * size) / vec2(${PT.w}., ${PT.h}.); c = textureGrad(uUI, vec2(s.x, 1. - s.y), dFdx(v), dFdy(v)).rgb; }
           c = c * (1. + on.y * 1.6) + vec3(1., .86, .66) * on.y * .28;
+          /* The two you can open have a warm edge while the phone is yours to hold. */
+          float ask = n.y > .5 ? 0. : n.x < .5 ? uAsk.x : n.x < 1.5 ? uAsk.y : 0.; vec2 e = min(q, 1. - q) * size;
+          c = mix(c * (1. + ask * .22), vec3(1.15, .74, .34), min(1., ask) * smoothstep(3.2, 2.2, min(e.x, e.y)));
         } else c *= smoothstep(0., 90., uTop * 980. - (p.y > 780. ? 300. : p.y));
         /* Where a finger touches it. */
         if (uTap.z >= 0.) { float d = length(p - uTap.xy), r = 14. + uTap.z * 190.; c += vec3(.9) * (smoothstep(7., 0., abs(d - r)) * .55 + smoothstep(r, r * .2, d) * .16) * exp(-uTap.z * 5.); }
@@ -82,8 +85,10 @@ export function iphone(kit: Kit) {
   const sheen = new Mesh(flat, new MeshStandardMaterial({ color: "#000000", roughness: 0.06, metalness: 0, envMapIntensity: 1.1, transparent: true, blending: AdditiveBlending, depthWrite: false }));
   sheen.position.z = D / 2 + 0.0012;
   group.add(screen, sheen);
-  return Object.assign(group, { sheen, ui: screen.material.uniforms, tap: (i: number, s: number) => { const [x, y] = corner(i); screen.material.uniforms.uTap.value.set(x + GRID.w / 2, y + GRID.h / 2, s); } });
+  return Object.assign(group, { sheen, screen, ui: screen.material.uniforms, tap: (i: number, s: number) => { const [x, y] = corner(i); screen.material.uniforms.uTap.value.set(x + GRID.w / 2, y + GRID.h / 2, s); } });
 }
+
+export type Phone = ReturnType<typeof iphone>;
 
 /** A post that has been opened. It starts as its cover on the profile, and is the edit itself once it is big. */
 export function opened(kit: Kit) {
@@ -104,7 +109,8 @@ export function opened(kit: Kit) {
     const [x, y] = corner(i), u = m.material.uniforms;
     m.scale.set(w, h, 1);
     u.uShape.value = w / h;
-    u.uPlay.value = play;
+    /* On a slow connection it stays on its cover until there is something to play. */
+    u.uPlay.value = (kit.textures.making.image as HTMLVideoElement).readyState < 2 ? 0 : play;
     u.uCover.value.set(x / PT.w, 1 - (y + GRID.h) / PT.h, GRID.w / PT.w, GRID.h / PT.h);
   };
   return Object.assign(m, { show });

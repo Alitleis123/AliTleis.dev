@@ -11,10 +11,11 @@ const Code = ({ href }: { href: string }) => <Out href={href}><LuGithub aria-hid
 
 /** A line of a caption and the beat it comes in on. */
 export type Line = [number, string];
-export type Caption = { id: string; from: number; to: number; title: string; lines: Line[]; body: ReactNode; links?: ReactNode; still: string };
+export type Caption = { id: string; from: number; to: number; title: string; lines: Line[]; body: ReactNode; links?: ReactNode; still: string; /** Shown by the phone, while you can pick it up. */ hint?: ReactNode };
 
-/** Asks the page to open the whole edit. */
+/** Asks the page to open one of the two edits. */
 export const EDIT_EVENT = "night:edit";
+const Watch = ({ id, children }: { id: "aot" | "piece"; children: ReactNode }) => <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(EDIT_EVENT, { detail: id }))}><LuPlay aria-hidden /> {children}</button>;
 
 const span = (id: string) => { const c = CHAPTERS.find((x) => x.id === id)!; return { from: c.from, to: c.to }; };
 
@@ -39,7 +40,8 @@ export const captions: Caption[] = [
       [31.3, "Together the two have 3.2M views."],
     ],
     body: `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut. The reel opens two of my posts. The Attack on Titan one has 2.3M views, and the One Piece one took me 20+ hours and has 913K.`,
-    links: <><button type="button" onClick={() => window.dispatchEvent(new Event(EDIT_EVENT))}><LuPlay aria-hidden /> Watch the whole Attack on Titan edit</button><Out href={socials.tiktok}>TikTok</Out></>,
+    links: <><Watch id="aot">Watch the whole Attack on Titan edit</Watch><Watch id="piece">Watch the whole One Piece edit</Watch><Out href={socials.tiktok}>TikTok</Out></>,
+    hint: <><span>Drag the phone to spin it.</span> <span>Tap a post to watch it.</span></>,
   },
   {
     id: "upflow2x", ...span("upflow2x"), still: "upflow2x", title: "Upflow2x",

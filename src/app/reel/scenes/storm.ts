@@ -1,10 +1,11 @@
-import { Group, Vector3 } from "three";
+import { Group, Vector3, type Vector2 } from "three";
 import { beat, beatOf } from "../cuts";
 import { back, hit, into, mix, once, out, ramp, smooth, type Kit, type Scene, type View } from "../kit";
 import { haze } from "../world";
 import { drops } from "./drops";
 import { PLAYING, POSTS, post, type Cell } from "./footage";
 import { FIT } from "./gallop";
+import { hold } from "./hold";
 import { FRONT, SCREEN, TILE, TILES, iphone, opened, tileAt } from "./iphone";
 
 /** The rain stops on this beat, the city goes out on the next one, and then the big drop falls. */
@@ -19,6 +20,9 @@ const PHONE: [number, number, number] = [0, 1.55, 4.6], TALL = 2.5, UPRIGHT = 14
 const POSTED = [14, 15];
 /** Two of them get opened. Each is touched, fills the screen on a beat, and lets go again. The second one never does, because the crowd takes it from there. */
 const VISITS = [{ post: 0, touch: 16, full: 17, leave: 21.35, home: 22.5 }, { post: 1, touch: 23, full: 24, leave: 99, home: 100 }];
+/** While the profile is up and nothing is happening to it, the phone can be picked up. */
+const FREE = [[14.95, VISITS[0].touch], [22.3, VISITS[1].touch]];
+export const loose = (k: number) => FREE.some(([a, b]) => k >= a && k <= b + 0.02);
 const visit = (k: number) => VISITS.findLast((v) => k >= v.touch - 0.01);
 /** How far open it is, from a post on the profile to the whole screen. */
 const open = (k: number) => { const v = visit(k); if (!v) return 0; const u = ramp(k, v.touch + 0.1, v.full); return smooth(Math.pow(u, 1.25)) * (1 - smooth(ramp(k, v.leave, v.home - 0.1))); };
@@ -141,7 +145,7 @@ export const storm = (kit: Kit) => once(kit, "storm", () => {
  * the phone goes over on its side and the edit fills the screen.
  */
 export function rain(kit: Kit): Scene {
-  const group = new Group(), wet = storm(kit), phones = kit.models.headphones!, phone = iphone(kit), stand = new Group(), card = opened(kit), p = new Vector3(), way = new Vector3();
+  const group = new Group(), wet = storm(kit), phones = kit.models.headphones!, phone = iphone(kit), stand = new Group(), card = opened(kit), grip = once(kit, "grip", () => hold(phone)), ask = phone.ui.uAsk.value as Vector2, p = new Vector3(), way = new Vector3();
   phone.scale.setScalar(TALL);
   stand.add(phone, card);
   /* A warm light in the air behind it. */
@@ -158,7 +162,6 @@ export function rain(kit: Kit): Scene {
       if (phones.parent !== group) group.add(phones);
       if (wet.mesh.parent !== group) group.add(wet.mesh);
       phones.visible = k < DARK;
-      wet.mesh.visible = true;
       phones.position.y = 2.55;
       phones.rotation.y = 0;
 
@@ -168,6 +171,8 @@ export function rain(kit: Kit): Scene {
       /* It turns round as it comes up, so you see its back first. */
       stand.rotation.set(0, -Math.PI * 1.35 * (1 - out(ramp(k, LANDS + 0.05, UPRIGHT + 0.25), 2.3)) + Math.sin(clock * 0.6) * 0.03 * calm, 0);
       phone.rotation.z = (Math.PI / 2) * e;
+      stand.rotation.y += grip.yaw * (1 - e);
+      stand.rotation.x = grip.tip * (1 - e);
       group.updateMatrixWorld(true);
 
       const ui = phone.ui;
@@ -176,6 +181,8 @@ export function rain(kit: Kit): Scene {
       (ui.uPost.value as Vector3[]).forEach((o, i) => { const at = mix(POSTED[0], POSTED[1], i / (TILES - 1)); o.set(k < at ? 0 : back(ramp(k, at, at + 0.32), 1.5) * 0.45 + 0.55, k < at ? 0 : Math.exp(-(k - at) * 6), 0); });
       const s = v ? t - beat(v.touch) : -1;
       phone.tap(v?.post ?? 0, s >= 0 && s < 1 ? s : -1);
+      if (grip.mark) (ui.uTap.value as Vector3).set(...grip.mark);
+      for (const i of [0, 1]) { const to = !grip.asks ? 0 : grip.hot === i ? 1.9 : 0.62 + 0.3 * Math.sin(clock * 3.4 - i * 0.9), x = i ? "y" : "x"; ask[x] += (to - ask[x]) * 0.16; }
 
       card.visible = !!v && e > 0;
       if (v && card.visible) {
@@ -190,8 +197,10 @@ export function rain(kit: Kit): Scene {
       glow.material.uniforms.uP.value = 0.05 * smooth(ramp(k, LANDS, 14.5)) * (1 - smooth(ramp(e, 0.5, 0.9)));
       wet.run(k, clock, tall, va, spot);
 
-      const full = smooth(ramp(e, 0.9, 1)), land = VISITS.reduce((x, o) => x + hit(t, o.full, 7), 0);
-      fx.water = 1;
+      const full = smooth(ramp(e, 0.9, 1)), alone = full * fills(va) === 1, land = VISITS.reduce((x, o) => x + hit(t, o.full, 7), 0);
+      /* With the edit over the whole screen, nothing behind it needs drawing. */
+      phone.visible = wet.mesh.visible = glow.visible = !alone;
+      fx.water = alone ? 0 : 1;
       fx.sky = 0.85 * dim;
       fx.env = mix(0.85, 1.05, dim);
       fx.turn = 2.2 + (Math.min(t, beat(15)) - beat(3)) * 0.16;

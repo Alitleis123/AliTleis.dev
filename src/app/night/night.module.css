@@ -92,6 +92,18 @@
 .quick [data-line="0"] { opacity: 0; }
 .quick [data-line="2"] { color: #b9b1a4; }
 
+/* The phone you can pick up. Dragging sideways on it turns it, and dragging up or down still scrolls. */
+.grip, .hint { display: none; }
+.night[data-live] .grip { position: fixed; z-index: 1; left: 0; top: 0; touch-action: pan-y; user-select: none; }
+.night[data-live] .grip[data-on="1"] { display: block; pointer-events: auto; }
+.night[data-live] .hint { display: grid; position: fixed; z-index: 1; left: 0; top: 0; pointer-events: none; font-size: clamp(16px, 1.22vw, 20px); line-height: 1.45; color: #f1ede6; text-shadow: 0 0 14px #070707, 0 0 4px #070707; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+.night[data-live] .hint[data-on="1"] { opacity: 1; visibility: visible; transition: opacity .6s .5s, visibility 0s .5s; }
+
+/* The phone stands in the middle, so the words go either side of it. */
+@media (min-width: 861px) and (min-aspect-ratio: 9/10) {
+  .night[data-live][data-playing="0"] .part[data-part="edits"] .words { grid-template-columns: minmax(0, 33%) minmax(0, 31%); justify-content: space-between; }
+}
+
 /* Dark behind the words, so they read over anything. */
 .shade { display: none; }
 .night[data-live] .shade { display: block; position: fixed; inset: auto 0 0; height: 42svh; pointer-events: none; background: linear-gradient(transparent, rgba(5,4,3,.66) 42%, rgba(5,4,3,.95) 80%); opacity: 0; transition: opacity .3s; }
@@ -176,6 +188,7 @@
   .night[data-place="reel"][data-playing="1"] .shade { height: 46svh; }
   .wide { display: none !important; }
   .strip a span { display: none; }
+  .night[data-live] .hint { position: absolute; left: var(--edge); top: auto; bottom: calc(100% + 8px); font-size: 16px; }
   .night[data-live] .dock { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 460px) {

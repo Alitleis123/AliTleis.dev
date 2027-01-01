@@ -4,12 +4,14 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { BEAT, END, beat } from "./cuts";
+import { BEAT, END, beat, beatOf } from "./cuts";
 import { Rain, River, lights, skyline } from "./world";
 import { Post } from "./post";
 import { clamp, letterLook, mix, typeSetter, type Fx, type Join, type Kit, type Scene, type Shot } from "./kit";
 import { SCENES } from "./scenes";
 import { FOOTAGE } from "./scenes/footage";
+import type { Hold } from "./scenes/hold";
+import { loose } from "./scenes/storm";
 
 const SHUTTER = 1 / 30;
 const UP = new Vector3(0, 1, 0);
@@ -58,7 +60,7 @@ export type Tick = { t: number; rate: number; now: number; dt: number; lean: [nu
 export class Reel {
   private renderer: WebGLRenderer;
   private world = new World();
-  private camera = new PerspectiveCamera(30, 1, 0.05, 1200);
+  camera = new PerspectiveCamera(30, 1, 0.05, 1200);
   private post: Post;
   private river = new River();
   private rain: Rain;
@@ -201,6 +203,8 @@ export class Reel {
 
   /** Downloads finishing is not enough. The scenes have to exist before a frame can be drawn. */
   get ready() { return this.built; }
+  /** The phone in "My edits", for anybody who wants to pick it up. */
+  get grip() { return this.ready ? (this.kit.shared.get("grip") as Hold) : undefined; }
   wake() { Object.values(this.clips).forEach((c) => c.wake()); }
 
   size(w: number, h: number) {
@@ -306,6 +310,9 @@ export class Reel {
     fx.hole.set(0, 0, 0, 0);
     fx.rings.length = 0;
     fx.raysAt.set(0, 2, 0);
+    const grip = this.kit.shared.get("grip") as Hold | undefined;
+    grip?.offer(loose(beatOf(t)), rate === 1);
+    grip?.step(dt);
     scene.at(t, fx, now, tall, this.w / this.h);
 
     this.aim(this.camera, this.pose(t, lean), door);

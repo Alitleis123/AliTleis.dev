@@ -11,7 +11,7 @@ import { CHAPTERS, END, START, beat as beatAt, kickAt } from "../reel/cuts";
 import type { Reel } from "../reel/engine";
 import { HELLO, dive, inside, lit, outside } from "../reel/door";
 import { Night, approach, glassSpan, ramp, windowView, type Dot } from "./engine";
-import FullEdit from "./FullEdit";
+import FullEdit, { type Showing } from "./FullEdit";
 import { WRITING, dotOf, write, type Writing } from "./handwriting";
 import styles from "./night.module.css";
 import { useSound } from "./sound";
@@ -55,7 +55,10 @@ export default function NightPage() {
   const [playing, setPlaying] = useState(false);
   const [loaded, setLoaded] = useState(0);
   const [waiting, setWaiting] = useState(false);
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState<Showing | null>(null);
+  const grip = useRef<HTMLDivElement>(null);
+  const hint = useRef<HTMLDivElement>(null);
+  const covered = useRef(false);
   const { on: loud, play: startSong, pause: stopSong, toggle: toggleSound, indoors, kit } = useSound();
   const go = useRef<{ to: (t: number) => void; run: (on: boolean) => void; want: () => void }>({ to: () => {}, run: () => {}, want: () => {} });
 
@@ -321,7 +324,9 @@ export default function NightPage() {
       const far = still ? 0 : dive(clock), dot = dots[what];
       const rush = running || rate > 0.1 ? Math.min(0.12, Math.abs(far - dive(clock - 1 / 60)) * 1.8) : 0;
       const way = approach(far, vw / vh, dot, still ? 0 : rush);
-      if (shows) reel!.render({ t: clock, rate: still ? 0 : rate, now: now / 1000, dt, lean, beat, door: pane ? { at: way.at, r: way.r } : undefined });
+      /* The player covers all of it, so what is behind it can wait. */
+      if (shows && !covered.current) reel!.render({ t: clock, rate: still ? 0 : rate, now: now / 1000, dt, lean, beat, door: pane ? { at: way.at, r: way.r } : undefined });
+      place3d(shows && !pane ? reel : null);
       film.style.visibility = shows ? "" : "hidden";
       glass.style.visibility = pane || !shows ? "" : "hidden";
       if (night && pane) {
@@ -349,7 +354,7 @@ export default function NightPage() {
           }
           if (dirty) { night.draw2d("wipe", wipe.canvas); dirty = false; }
         }
-        night.render({ time: still ? 4 : now / 1000, calm: still ? 0 : 1, pointer: lean, beat, bob, lamp, way, lit: shows ? lit(clock) : 0 });
+        if (!covered.current) night.render({ time: still ? 4 : now / 1000, calm: still ? 0 : 1, pointer: lean, beat, bob, lamp, way, lit: shows ? lit(clock) : 0 });
       }
       indoors(clock < START - 0.15 || clock > END + 0.2);
       page.dataset.film = shows ? "1" : "0";
@@ -368,6 +373,72 @@ export default function NightPage() {
         fit();
       }
     };
+
+    /* The phone in "My edits" can be picked up. A clear sheet goes over it while it is there, so a finger on it turns it and a finger beside it still scrolls. */
+    const sheet = grip.current!, note = hint.current!;
+    let hand: { id: number; x: number; y: number; at: number; from: [number, number]; far: number } | null = null, used = false, size = 1, put = "";
+    const under = (x: number, y: number) => reel?.grip?.under((x / vw) * 2 - 1, 1 - (y / vh) * 2, reel.camera);
+    const place3d = (on: Reel | null) => {
+      const g = on?.grip, free = !!g?.free;
+      if (free) {
+        const b = g!.box(on!.camera), pad = 14, x = b.x * vw - pad, y = b.y * vh - pad, w = b.w * vw + pad * 2, h = b.h * vh + pad * 2;
+        size = b.h * vh;
+        /* It sways a little, which is not worth moving the sheet for. */
+        const at = [x, y, w, h].map((v) => Math.round(v / 6) * 6).join(" ");
+        if (at !== put && !hand) {
+          put = at;
+          const [l, t, wide, tall] = at.split(" ");
+          Object.assign(sheet.style, { width: `${wide}px`, height: `${tall}px`, transform: `translate(${l}px,${t}px)` });
+          note.style.transform = vw / vh > 0.95 ? `translate(${Math.round(x + w + 18)}px,${Math.round(y + h * 0.42)}px)` : "";
+        }
+      }
+      const shown = free ? "1" : "0", told = free && !running && !used ? "1" : "0";
+      if (sheet.dataset.on !== shown) sheet.dataset.on = shown;
+      if (note.dataset.on !== told) note.dataset.on = told;
+    };
+    sheet.addEventListener("pointerdown", (e) => {
+      const t = e.button === 0 && !hand ? under(e.clientX, e.clientY) : undefined;
+      if (!t) return;
+      run(false);
+      hand = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, from: [e.clientX, e.clientY], far: 0 };
+      sheet.setPointerCapture(e.pointerId);
+      sheet.dataset.held = "1";
+    }, { signal });
+    sheet.addEventListener("pointermove", (e) => {
+      const g = reel?.grip;
+      if (!g) return;
+      if (!hand) {
+        const t = e.pointerType === "mouse" ? under(e.clientX, e.clientY) : undefined;
+        g.hot = t?.post ?? -1;
+        sheet.style.cursor = !t ? "" : t.post >= 0 ? "pointer" : "grab";
+        return;
+      }
+      if (e.pointerId !== hand.id) return;
+      hand.far = Math.max(hand.far, Math.hypot(e.clientX - hand.from[0], e.clientY - hand.from[1]));
+      if (hand.far > 5) { sheet.style.cursor = "grabbing"; used = true; g.hot = -1; g.drag((e.clientX - hand.x) / size, (e.clientY - hand.y) / size, (e.timeStamp - hand.at) / 1000); }
+      hand.x = e.clientX; hand.y = e.clientY; hand.at = e.timeStamp;
+    }, { signal });
+    const letGo = (e: PointerEvent) => {
+      const g = reel?.grip, h = hand;
+      if (!h || e.pointerId !== h.id) return;
+      hand = null;
+      put = "";
+      sheet.dataset.held = "0";
+      sheet.style.cursor = "";
+      g?.drop();
+      if (!g || h.far > 5 || e.type !== "pointerup") return;
+      const t = under(e.clientX, e.clientY);
+      if (!t) return;
+      /* A tap on its back turns it round. On its screen it does what the phone would do. */
+      if (!t.at) return g.face();
+      g.tap(t.at);
+      if (t.post < 0) return;
+      used = true;
+      const b = g.tile(t.post, reel!.camera);
+      setTimeout(() => { if (!gone) setFull({ id: t.post ? "piece" : "aot", from: { x: b.x * vw, y: b.y * vh, w: b.w * vw, h: b.h * vh } }); }, 170);
+    };
+    for (const end of ["pointerup", "pointercancel"] as const) sheet.addEventListener(end, letGo, { signal });
+    sheet.addEventListener("pointerleave", () => { if (reel?.grip && !hand) reel.grip.hot = -1; }, { signal });
 
     addEventListener("pointermove", (e) => {
       if (e.pointerType === "mouse") {
@@ -407,11 +478,11 @@ export default function NightPage() {
     const visit = (id: string) => {
       const part = parts.find((p) => p.dataset.part === id);
       if (id === "contact") to(LENGTH);
-      else if (part) to(Number(part.dataset.from) + 1.4);
+      else if (part) to(CHAPTERS.find((c) => c.id === id)!.rest);
       return !!part || id === "contact";
     };
     addEventListener(GO_EVENT, (e) => { visit((e as CustomEvent<string>).detail); }, { signal });
-    addEventListener(EDIT_EVENT, () => { run(false); setFull(true); }, { signal });
+    addEventListener(EDIT_EVENT, (e) => { run(false); setFull({ id: (e as CustomEvent<Showing["id"]>).detail ?? "aot" }); }, { signal });
     addEventListener("hashchange", () => { visit(location.hash.slice(1)); }, { signal });
     const sized = new ResizeObserver(() => {
       if (!holder.isConnected) return;
@@ -450,6 +521,8 @@ export default function NightPage() {
     };
   }, [kit, indoors, startSong, stopSong]);
 
+  useEffect(() => { covered.current = !!full; }, [full]);
+
   const press = () => {
     if (playing) return go.current.run(false);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || loaded === -1 || !root.current?.dataset.gl) return go.current.to(START + 0.01);
@@ -467,7 +540,7 @@ export default function NightPage() {
     const box = strip.current!.getBoundingClientRect();
     go.current.to(START + ramp(x, box.left, box.right) * (LENGTH - START - 0.2));
   };
-  const strips = [...CHAPTERS, { id: "contact", label: "Contact", from: END, to: LENGTH }];
+  const strips = [...CHAPTERS, { id: "contact", label: "Contact", from: END, to: LENGTH, rest: LENGTH }];
   const busy = waiting ? `Loading ${Math.max(1, Math.round(loaded * 100))}%` : "Play the reel";
 
   return (
@@ -507,10 +580,12 @@ export default function NightPage() {
 
         <section id="reel" style={{ "--len": TALL.reel } as React.CSSProperties} aria-label="The reel">
           <div className={styles.pin}>
+            <div ref={grip} className={styles.grip} data-on="0" aria-hidden />
             {captions.map((c) => (
               <article key={c.id} className={styles.part} data-part={c.id} data-from={c.from} data-to={c.to} data-on="0">
                 <img className={styles.frame} src={withBasePath(`/reel/still/${c.still}.webp`)} alt="" loading="lazy" width={1440} height={810} />
                 <div className={styles.words}>
+                  {c.hint && <div ref={hint} className={styles.hint} data-on="0" aria-hidden>{c.hint}</div>}
                   <h2>{c.title}</h2>
                   <p className={styles.quick} aria-hidden>
                     {c.lines.map(([k, text], i) => <span key={k} data-line="0" data-from={beatAt(k)} data-to={c.lines[i + 1] ? beatAt(c.lines[i + 1][0]) : 999}>{text} </span>)}
@@ -568,7 +643,7 @@ export default function NightPage() {
                 if (!root.current?.dataset.live || e.metaKey || e.ctrlKey || e.shiftKey) return;
                 e.preventDefault();
                 history.replaceState(null, "", `#${c.id}`);
-                go.current.to(c.id === "contact" && !playing ? LENGTH : c.from + (playing ? 0 : 1.4));
+                go.current.to(playing ? c.from : c.rest);
               }}>
               <span>{c.label}</span>
             </a>
@@ -579,7 +654,7 @@ export default function NightPage() {
           {loud ? <LuVolume2 aria-hidden /> : <LuVolumeX aria-hidden />}
         </button>
       </div>
-      {full && <FullEdit onClose={() => setFull(false)} />}
+      {full && <FullEdit {...full} onClose={() => setFull(null)} />}
       <CommandPalette />
     </div>
   );
