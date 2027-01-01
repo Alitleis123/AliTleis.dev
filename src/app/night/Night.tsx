@@ -73,21 +73,37 @@ export default function NightPage() {
     const abort = new AbortController();
     const { signal } = abort;
 
-    const glass = document.createElement("canvas");
-    const film = document.createElement("canvas");
+    let glass = document.createElement("canvas"), film = document.createElement("canvas");
     let night: Night | null = null;
     let reel: Reel | null = null;
     let asked = false, gone = false, wanted = false;
     /* A phone may be on a data plan, so there the 3D waits until somebody touches the page. */
     let keen = Math.min(innerWidth, innerHeight) >= 700;
     let born = 0;
-    try {
-      night = new Night(glass, withBasePath(""), () => { born = performance.now(); page.dataset.ready = "1"; });
-      holder.append(glass);
-      page.dataset.gl = "1";
-    } catch {
-      night = null;
-    }
+    /* Phones take the graphics card away from a page that sits in the background. Each picture asks for it again, unless it goes twice in a row. */
+    const taken = { glass: -1e6, film: -1e6 };
+    const mayRetry = (which: keyof typeof taken) => { const was = taken[which]; taken[which] = performance.now(); return taken[which] - was > 20000; };
+    let broken = false;
+    const openWindow = () => {
+      broken = false;
+      glass.addEventListener("webglcontextlost", () => {
+        night = null;
+        glass.remove();
+        glass = document.createElement("canvas");
+        delete page.dataset.ready;
+        delete page.dataset.gl;
+        if (mayRetry("glass")) broken = true;
+        else fallback();
+      }, { signal });
+      try {
+        night = new Night(glass, withBasePath(""), () => { born ||= performance.now(); page.dataset.ready = "1"; });
+        holder.append(glass);
+        page.dataset.gl = "1";
+      } catch {
+        night = null;
+      }
+    };
+    openWindow();
     page.dataset.live = "1";
 
     let vh = innerHeight, vw = innerWidth;
@@ -98,7 +114,9 @@ export default function NightPage() {
     const lean: [number, number] = [0, 0], mouse: [number, number] = [0, 0];
     let lamp = 0, beat = 0, bob = 0, average = 0.2;
     let bins: Uint8Array<ArrayBuffer> | null = null;
-    let slow = 0, frames = 0;
+    let slow = 0, frames = 0, pace = 1 / 60;
+    /* What it looked like before it got fewer pixels, and whether that turned out to be no help. */
+    let tried = { on: null as Night | Reel | null, scale: 1, pace: 1, steps: 0 }, enough: Night | Reel | null = null;
     /* The shortest gap this screen has between frames, over three of them. Phones saving power only draw 30 a second, and fewer pixels would not change that. */
     let quick = 1, gap1 = 1, gap2 = 1;
     /* Building the reel makes the page stutter a little, so it waits until the name is on the glass or somebody wants to go in. */
@@ -187,33 +205,50 @@ export default function NightPage() {
       dirty = true;
     };
 
+    let tell: number | undefined;
+    /** Goes on with the still pictures. With `retry` the 3D gets loaded again behind them. */
+    const fallback = (retry = false) => {
+      clearInterval(tell);
+      run(false);
+      reel?.dispose();
+      reel = null;
+      film.remove();
+      film = document.createElement("canvas");
+      delete page.dataset.reel;
+      page.dataset.film = "0";
+      setLoaded(retry ? 0 : -1);
+      asked = !retry;
+      if (wanted) { want(false); if (clock < START) to(START + 0.01); }
+    };
+
     /* The 3D is a second download, so the window comes first and this follows. */
     const fetchReel = () => {
       if (asked || gone || !night || calm.matches) return;
       asked = true;
       void (async () => {
+        let next: Reel | undefined;
         try {
           const { Reel } = await import("../reel/engine");
           if (gone) return;
-          const next = new Reel(film, withBasePath(""), Math.min(vw, vh) < 700);
+          if (!night) { asked = false; return; }
+          const mine = next = new Reel(film, withBasePath(""), Math.min(vw, vh) < 700);
           reel = next;
+          next.hurry = wanted;
+          film.addEventListener("webglcontextlost", () => { if (reel === mine) fallback(mayRetry("film")); }, { signal });
           film.style.visibility = "hidden";
           holder.prepend(film);
           fit();
           /* All of it is here before the last of it is built, and only then can it play. */
-          const tell = setInterval(() => setLoaded(Math.min(0.99, next.progress)), 120);
+          tell = window.setInterval(() => setLoaded(Math.min(0.99, mine.progress)), 120);
           await next.load(written).finally(() => clearInterval(tell));
-          if (gone) return;
+          if (gone || reel !== next) return;
           setLoaded(1);
           page.dataset.reel = "1";
           if (wanted) { want(false); run(true); }
         } catch (e) {
+          if (gone || (next && reel !== next)) return;
           console.error(e);
-          reel?.dispose();
-          reel = null;
-          film.remove();
-          setLoaded(-1);
-          if (wanted) { want(false); to(START + 0.01); }
+          fallback();
         }
       })();
     };
@@ -223,9 +258,9 @@ export default function NightPage() {
       running = on;
       setPlaying(on);
       if (on) {
-        /* Each new watch gets a chance to be a little sharper than the last one ended up. */
-        if (reel && clock < START) { reel.scale = Math.min(reel.best, reel.scale / 0.84); fit(); }
         if (clock > LENGTH - 1.5) { clock = target = 0; scrollTo({ top: 0, behavior: "instant" }); }
+        /* Each new watch gets a chance to be a little sharper than the last one ended up. */
+        if (reel && clock < START) { reel.scale = Math.min(reel.best, reel.scale / 0.84); enough = null; fit(); }
         startSong(clock);
         reel?.wake();
       } else stopSong();
@@ -239,10 +274,17 @@ export default function NightPage() {
     /* Pressing play before the 3D is here waits for it, and pressing again stops waiting. */
     const want = (on = !wanted) => {
       wanted = on;
+      if (reel) reel.hurry = on;
       setWaiting(on);
       if (on) fetchReel();
     };
     go.current = { to, run, want };
+    calm.addEventListener("change", () => {
+      if (!calm.matches) return;
+      if (wanted) want(false);
+      run(false);
+      reel?.rest();
+    }, { signal });
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -250,6 +292,11 @@ export default function NightPage() {
       const dt = Math.min(0.05, past);
       last = now;
       if (document.hidden) return;
+      if (broken) {
+        openWindow();
+        if (night) measure();
+        else fallback();
+      }
       const still = calm.matches;
       const song = kit.current?.song;
 
@@ -328,13 +375,13 @@ export default function NightPage() {
       }
 
       /* Near either end the reel is behind the window, and shows through the dot on the i. */
-      const shows = !!reel?.ready && (still ? place === "reel" : outside(clock)), pane = still ? place !== "reel" : inside(clock);
+      const shows = !!reel?.ready && !still && outside(clock), pane = still ? place !== "reel" : inside(clock);
       const far = still ? 0 : dive(clock), dot = dots[what];
       const rush = running || rate > 0.1 ? Math.min(0.12, Math.abs(far - dive(clock - 1 / 60)) * 1.8) : 0;
       const way = approach(far, vw / vh, dot, still ? 0 : rush);
       /* The player covers all of it, so what is behind it can wait. */
       if (!shows || covered.current) reel?.rest();
-      else reel!.render({ t: clock, rate: still ? 0 : rate, now: now / 1000, dt, lean, beat, door: pane ? { at: way.at, r: way.r } : undefined });
+      else reel!.render({ t: clock, rate, now: now / 1000, dt, lean, beat, door: pane ? { at: way.at, r: way.r } : undefined });
       place3d(shows && !pane ? reel : null);
       film.style.visibility = shows ? "" : "hidden";
       glass.style.visibility = pane || !shows ? "" : "hidden";
@@ -369,25 +416,26 @@ export default function NightPage() {
       const filmState = shows ? "1" : "0";
       if (page.dataset.film !== filmState) page.dataset.film = filmState;
 
-      if (wanted && reel) reel.hurry = true;
       if (wanted || clock > 0.05 || (born && now - born > 1000 * WRITING.name.time + 900)) free();
 
-      /* Fewer pixels when it drops under about 50 a second, or well under what the screen can do if that is less. */
+      /* Fewer pixels when it drops under about 50 a second, or well under what the screen can do if that is less. With the
+         dot open both pictures are drawn, which says nothing about either one alone, and neither does a frame spent building. */
+      const drawing = shows === pane ? null : shows ? reel : night;
+      if (!drawing || still || covered.current || (reel && !reel.ready && reel.progress === 1)) { slow = 0; return; }
       frames++;
       quick = Math.min(quick, (past + gap1 + gap2) / 3);
       gap2 = gap1;
       gap1 = past;
-      if (frames > 30 && past < 0.2) slow += past > Math.max(0.021, quick * 1.35) ? 1 : -0.35;
-      slow = Math.max(0, slow);
-      /* Both pictures are being drawn while the dot is open, which says nothing about either one alone. */
-      if (shows && pane) slow = 0;
-      const drawing = shows && !pane ? reel : night;
-      if (slow > 16 && drawing && now - late > 600 && drawing.scale > 0.45) {
-        drawing.scale *= 0.84;
-        slow = 0;
-        late = now;
-        fit();
-      }
+      if (past < 0.2) pace += (past - pace) * 0.12;
+      if (frames > 30 && past < 0.2) slow = Math.max(0, slow + (past > Math.max(0.021, quick * 1.35) ? 1 : -0.35));
+      if (slow < 16 || now - late < 600 || enough === drawing) return;
+      slow = 0;
+      late = now;
+      if (tried.on !== drawing || pace < tried.pace * 0.9) tried = { on: drawing, scale: drawing.scale, pace, steps: 0 };
+      /* Half the pixels and still no faster means something else holds it back, like a screen that went down to 30, so it may as well be sharp. */
+      if (tried.steps === 2) { drawing.scale = tried.scale; enough = drawing; }
+      else if (drawing.scale > 0.45) { drawing.scale = Math.max(0.45, drawing.scale * 0.84); tried.steps++; }
+      fit();
     };
 
     /* The phone in "My edits" can be picked up. A clear sheet goes over it while it is there, so a finger on it turns it and a finger beside it still scrolls. */
@@ -434,6 +482,15 @@ export default function NightPage() {
       if (hand.far > 5) { sheet.style.cursor = "grabbing"; used = true; g.hot = -1; g.drag((e.clientX - hand.x) / size, (e.clientY - hand.y) / size, (e.timeStamp - hand.at) / 1000); }
       hand.x = e.clientX; hand.y = e.clientY; hand.at = e.timeStamp;
     }, { signal });
+    let opening: number | undefined;
+    const openEdit = (edit: Showing) => {
+      clearTimeout(opening);
+      if (gone || document.hidden || covered.current) return;
+      if (wanted) want(false);
+      run(false);
+      reel?.rest();
+      setFull(edit);
+    };
     const letGo = (e: PointerEvent) => {
       const g = reel?.grip, h = hand;
       if (!h || e.pointerId !== h.id) return;
@@ -451,9 +508,10 @@ export default function NightPage() {
       if (t.post < 0) return;
       used = true;
       const b = g.tile(t.post, reel!.camera);
-      setTimeout(() => { if (!gone) setFull({ id: t.post ? "piece" : "aot", from: { x: b.x * vw, y: b.y * vh, w: b.w * vw, h: b.h * vh } }); }, 170);
+      clearTimeout(opening);
+      opening = window.setTimeout(() => openEdit({ id: t.post ? "piece" : "aot", from: { x: b.x * vw, y: b.y * vh, w: b.w * vw, h: b.h * vh } }), 170);
     };
-    for (const end of ["pointerup", "pointercancel"] as const) sheet.addEventListener(end, letGo, { signal });
+    for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) sheet.addEventListener(end, letGo, { signal });
     sheet.addEventListener("pointerleave", () => { if (reel?.grip && !hand) reel.grip.hot = -1; }, { signal });
 
     addEventListener("pointermove", (e) => {
@@ -484,6 +542,9 @@ export default function NightPage() {
     }
     addEventListener("visibilitychange", () => {
       if (!document.hidden) return;
+      frames = slow = 0;
+      quick = gap1 = gap2 = 1;
+      enough = null;
       run(false);
       if (wanted) want(false);
       reel?.rest();
@@ -503,7 +564,7 @@ export default function NightPage() {
       return !!part || id === "contact";
     };
     addEventListener(GO_EVENT, (e) => { visit((e as CustomEvent<string>).detail); }, { signal });
-    addEventListener(EDIT_EVENT, (e) => { run(false); setFull({ id: (e as CustomEvent<Showing["id"]>).detail ?? "aot" }); }, { signal });
+    addEventListener(EDIT_EVENT, (e) => openEdit({ id: (e as CustomEvent<Showing["id"]>).detail ?? "aot" }), { signal });
     addEventListener("hashchange", () => { visit(location.hash.slice(1)); }, { signal });
     const sized = new ResizeObserver(() => {
       if (!holder.isConnected) return;
@@ -514,8 +575,6 @@ export default function NightPage() {
       if (!kept && t > 0) scrollTo({ top: scrollAt(t), behavior: "instant" });
     });
     sized.observe(holder);
-    glass.addEventListener("webglcontextlost", () => { night = null; glass.remove(); delete page.dataset.ready; delete page.dataset.gl; }, { signal });
-
     measure();
     const [nav] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
     const again = wentBack || (!opened && (nav?.type === "back_forward" || nav?.type === "reload"));
@@ -531,6 +590,7 @@ export default function NightPage() {
     return () => {
       leave();
       gone = true;
+      clearInterval(tell);
       free();
       cancelAnimationFrame(raf);
       abort.abort();
@@ -659,7 +719,7 @@ export default function NightPage() {
           onClickCapture={(e) => { if (drag.current?.moved) { e.preventDefault(); e.stopPropagation(); } }}
         >
           {strips.map((c) => (
-            <a key={c.id} href={`#${c.id}`} data-clip draggable={false}
+            <a key={c.id} href={`#${c.id}`} aria-label={c.label} data-clip draggable={false}
               style={{ flexGrow: c.to - c.from, backgroundImage: `url(${withBasePath(`/reel/still/${c.id}-s.webp`)})` }}
               onClick={(e) => {
                 if (!root.current?.dataset.live || e.metaKey || e.ctrlKey || e.shiftKey) return;
