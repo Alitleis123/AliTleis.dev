@@ -43,6 +43,10 @@ bank = [sosfiltfilt(butter(2, c, "low", fs=SR, output="sos"), song, axis=0) for 
 OPEN = len(CUTS)
 stops = [(0, 0.2), (0.35, 0.5), (START - 0.02, 3.2), (START + 0.01, OPEN), (beat(61), OPEN), (beat(61) + 0.16, 1), (beat(65) - 0.35, 0.7), (beat(65) - 0.004, 0.7), (beat(65) + 0.004, OPEN),
          (END - 0.1, OPEN), (END + 0.7, 1.9), (END + 2.2, 1.4), (n / SR, 1.2)]
+# It goes dull for the moment the camera is under the water, and comes back when the finished edit does.
+for under, on, dull in [(15.33, 16, 1.4), (18.55, 19, 2.2), (21.55, 22, 2.2)]:
+    stops += [(beat(under) - 0.05, OPEN), (beat(under) + 0.05, dull), (beat(on) - 0.03, dull + 0.4), (beat(on) + 0.004, OPEN)]
+stops.sort()
 where = np.interp(t, [a for a, _ in stops], [b for _, b in stops])
 out = np.zeros_like(song)
 for i, layer in enumerate(bank):
@@ -85,8 +89,8 @@ put(rec("drop", 6000), START, 1)
 # The big drop lands with the raw shot in it, and then the one with the finished shot.
 put(rec("drop", 5000), beat(13), -1)
 put(rec("drop", 6000), beat(14), -3)
-# The wall of screens curls round, and its rows drop into the ring.
-CURL = beat(34.75) - beat(33.3)
+# The phones fly in, and close up into the ring.
+CURL = beat(34.75) - beat(32.9)
 put(rush(CURL, 320, 2000, lambda u: u ** 1.7 * np.minimum(1, (1 - u) * 16)), beat(34.75), -7, CURL)
 put(rec("land", 1100), beat(34.75), 2)
 # The last missing drawing is done, and the ring runs.
