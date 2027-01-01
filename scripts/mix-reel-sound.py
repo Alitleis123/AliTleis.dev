@@ -3,6 +3,8 @@
 usage: python mix-reel-sound.py <song.m4a> <out.m4a>
 The untouched song is in git history: git show 545defe:public/audio/reel.m4a
 The recordings in reel-sound/ are public domain (CC0), from Kenney and from the 100 CC0 SFX packs on OpenGameArt.
+hits-aot.ogg and hits-piece.ogg are the drums and impacts out of the two edits, without their songs. demucs took them apart
+(htdemucs_ft, the "drums" part), and each is stretched to the reel's beat the way make-reel-footage.py stretches the picture.
 """
 import pathlib, subprocess, sys
 import numpy as np
@@ -116,7 +118,18 @@ for a, b in STROKES:
     skin *= 0.55 + 0.45 * np.sin(2 * np.pi * np.cumsum(38 + 16 * np.sin(u * 7 + a * 9)) / SR)
     put(skin * np.minimum(1, np.minimum(u * 12, (1 - u) * 9)), WRITE + a, -8, 0)
 
-out += fx[:, None]
+# While one of his edits fills the screen it brings its own hits along, under the song. They come up as the phone opens it
+# and go as it closes, or as the camera leaves the phone behind in the crowd. The song steps back a little for them.
+hits, near = np.zeros_like(song), np.zeros(n)
+for name, first, gain, shape in [("hits-aot", 16, 0, [(16.2, 0), (17, 1), (21.35, 1), (22.3, 0)]), ("hits-piece", 23, -7, [(23.2, 0), (24, 1), (29.7, 1), (31.6, 0)])]:
+    x, i = load(HERE / f"{name}.ogg", 2), int(beat(first) * SR)
+    up = np.interp(t, [beat(k) for k, _ in shape], [v for _, v in shape]) ** 1.5
+    hits[i:i + len(x)] += x * up[i:i + len(x), None] * db(gain)
+    near = np.maximum(near, up)
+out *= db(-1.5 * near)[:, None]
+
+fx = fx[:, None] + hits
+out += fx
 top = np.abs(song).max()
 out = np.where(np.abs(out) > top, np.sign(out) * (top + (1 - top) * np.tanh((np.abs(out) - top) / max(1 - top, 1e-3))), out)
 out = np.clip(out, -1, 1)
@@ -124,10 +137,10 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-
 
 # How loud each effect is against the song in the octave where the effect is strongest. Around 0 can be heard without taking over.
 OCT = [(60, 125), (125, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000)]
-for name, at, span in [("tap", 0.0, .12), ("rush", .8, .5), ("drop", START, .2), ("big drop", beat(13) - .01, .2), ("post 1", beat(16) - .01, .12), ("post 2", beat(23) - .01, .12), ("ribbon", beat(34.2), .3), ("ring", beat(34.75) - .02, .12), ("click", beat(39.1) - .01, .06), ("land", beat(53) - .02, .12), ("ipad", beat(54.85) - .02, .12), ("count", beat(79.65) - .01, .06), ("press", beat(65) - .01, .09), ("out", END, .4), ("glass drop", END + .7, .2), ("write", WRITE, 1.6)]:
+for name, at, span in [("tap", 0.0, .12), ("rush", .8, .5), ("drop", START, .2), ("big drop", beat(13) - .01, .2), ("post 1", beat(16) - .01, .12), ("post 2", beat(23) - .01, .12), ("ribbon", beat(34.2), .3), ("ring", beat(34.75) - .02, .12), ("click", beat(39.1) - .01, .06), ("land", beat(53) - .02, .12), ("ipad", beat(54.85) - .02, .12), ("count", beat(79.65) - .01, .06), ("press", beat(65) - .01, .09), *[(f"edit {k}", beat(k), .15) for k in (17, 18, 19, 21, 24, 25, 26, 27, 28, 29)], ("out", END, .4), ("glass drop", END + .7, .2), ("write", WRITE, 1.6)]:
     s = slice(max(0, int(at * SR)), int((at + span) * SR))
     power = lambda x: [(np.abs(np.fft.rfft(x)) ** 2)[int(a * span):int(b * span) + 1].sum() + 1e-9 for a, b in OCT]
-    e, d = power(fx[s]), power((out[s] - fx[s, None]).mean(1))
+    e, d = power(fx[s].mean(1)), power((out[s] - fx[s]).mean(1))
     i = int(np.argmax(e))
     print(f"{name:10s} {at:6.2f}s  {OCT[i][0]}-{OCT[i][1]} Hz  {10 * np.log10(e[i] / d[i]):6.1f} dB")
 print("song peak", round(float(top), 3), "mix peak", round(float(np.abs(out).max()), 3))
