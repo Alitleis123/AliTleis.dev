@@ -42,6 +42,7 @@ export function useSound() {
   const kit = useRef<Kit | null>(null);
   const [on, setOn] = useState(true);
   const loud = useRef(true), room = useRef(true);
+  const idle = useRef<number | undefined>(undefined);
 
   const level = useCallback(() => {
     const k = kit.current;
@@ -52,17 +53,26 @@ export function useSound() {
   }, []);
   /** Needs a click the first time, like all sound on the web. */
   const play = useCallback((at: number) => {
+    clearTimeout(idle.current);
     const k = (kit.current ??= build());
     void k.ctx.resume();
     if (Math.abs(k.song.currentTime - at) > 0.05) k.song.currentTime = at;
     void k.song.play().then(level).catch(() => {});
   }, [level]);
-  const pause = useCallback(() => { kit.current?.song.pause(); level(); }, [level]);
+  const pause = useCallback(() => {
+    const k = kit.current;
+    if (!k) return;
+    k.song.pause();
+    level();
+    /* Let the rain fade before stopping its loop. */
+    clearTimeout(idle.current);
+    idle.current = window.setTimeout(() => { if (k.song.paused) void k.ctx.suspend(); }, 3000);
+  }, [level]);
   const toggle = useCallback(() => { loud.current = !loud.current; setOn(loud.current); level(); }, [level]);
 
   /** The rain is louder by the window than out over the river. */
   const indoors = useCallback((yes: boolean) => { if (room.current !== yes) { room.current = yes; level(); } }, [level]);
 
-  useEffect(() => () => { kit.current?.song.pause(); void kit.current?.ctx.close(); kit.current = null; }, []);
+  useEffect(() => () => { clearTimeout(idle.current); kit.current?.song.pause(); void kit.current?.ctx.close(); kit.current = null; }, []);
   return useMemo(() => ({ on, play, pause, toggle, indoors, kit }), [on, play, pause, toggle, indoors]);
 }

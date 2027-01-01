@@ -85,6 +85,7 @@ export class Night {
   private linked = false;
   private dead = false;
   private before: Frame | null = null;
+  private changed = true;
   private parallel: { COMPLETION_STATUS_KHR: number } | null;
   scale = 1;
 
@@ -174,6 +175,7 @@ export class Night {
     const W = Math.max(1, Math.round(w * this.scale));
     const H = Math.max(1, Math.round(h * this.scale));
     if (this.canvas.width !== W || this.canvas.height !== H) {
+      this.changed = true;
       this.canvas.width = W;
       this.canvas.height = H;
       /* A canvas goes blank when its size changes. */
@@ -183,12 +185,14 @@ export class Night {
 
   /** The glass the two drawings below cover, in picture units. */
   setRect(rect: number[]) {
+    this.changed = true;
     this.rect = rect;
   }
 
   /** `sheet` is the glass the words cover. It shrinks with the view, so they stay sharp up close. */
   draw2d(which: "wipe" | "name", source: HTMLCanvasElement, sheet?: number[]) {
     const gl = this.gl;
+    this.changed = true;
     if (sheet) this.sheet = sheet;
     gl.bindTexture(gl.TEXTURE_2D, this[which].tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -208,8 +212,14 @@ export class Night {
   }
 
   render(f: Frame) {
+    const prev = this.before;
     this.before = f;
     if (!this.ready()) return;
+    /* Reduced motion fixes the camera and time. Redraw on a new sheet or a change in light. */
+    if (!this.changed && !f.calm && prev && !prev.calm && prev.way.dot === f.way.dot &&
+        Math.fround(prev.lamp) === Math.fround(f.lamp) && Math.fround(prev.beat) === Math.fround(f.beat) &&
+        Math.fround(prev.bob) === Math.fround(f.bob) && prev.lit === f.lit) return;
+    this.changed = false;
     const gl = this.gl;
     const { width: W, height: H } = this.canvas;
     gl.viewport(0, 0, W, H);
