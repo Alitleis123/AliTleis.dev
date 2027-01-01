@@ -11,7 +11,7 @@ export type Splash = { x: number; z: number; age: number; power: number; cell: C
 const MOST = 6, LONG = 2.6;
 
 /** The rings are real waves, so the picture bends as one goes under it. This gives the slope both ways and the height. */
-const WAVES = /* glsl */ `
+export const WAVES = /* glsl */ `
   uniform vec4 uRing[${MOST}]; uniform int uN;
   vec3 waves(vec2 p){
     vec3 s = vec3(0.);
@@ -33,6 +33,12 @@ const WAVES = /* glsl */ `
     }
     return s;
   }`;
+
+/** The rings that are on the water now, for a shader with WAVES in it. */
+export function rings() {
+  const list = Array.from({ length: MOST }, () => new Vector4()), uniforms = { uRing: { value: list }, uN: { value: 0 } };
+  return { uniforms, set(all: Splash[]) { const live = all.slice(-MOST); live.forEach((s, i) => list[i].set(s.x, s.z, s.age, s.power)); uniforms.uN.value = live.length; } };
+}
 
 /**
  * Still black water, seen from close above. Wherever a drop lands, the shot that

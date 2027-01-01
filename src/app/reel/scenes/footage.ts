@@ -1,5 +1,5 @@
 /** The beats the video covers. scripts/make-reel-footage.py cuts it, with four pictures in every frame. */
-export const FOOTAGE = { from: 8, to: 32 };
+export const FOOTAGE = { from: 8, to: 35 };
 
 /** Where a picture is in the video: its bottom left corner and its size. */
 export type Cell = [number, number, number, number];

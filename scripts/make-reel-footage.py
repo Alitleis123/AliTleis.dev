@@ -4,7 +4,7 @@ usage: python make-reel-footage.py <cut.mp4>
 Needs ffmpeg, numpy and pillow. Reads public/studio/eyes.mp4 (the finished edit) and source.mp4 (what it was cut from).
 <cut.mp4> is the edit already cut to this song: git show ba784aa:public/reel/cut.mp4
 Writes public/reel/making.mp4 and making-s.mp4, which hold four pictures at once, and cuts.webp with the last frame of
-the six shots on the phone. scenes/footage.ts and scenes/storm.ts hold the same beats.
+the first six shots on the phone. scenes/footage.ts and scenes/storm.ts hold the same beats.
 """
 import pathlib, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -14,26 +14,26 @@ from PIL import Image
 PUBLIC = pathlib.Path(__file__).parent.parent / "public"
 EDIT, RAW, CUT = PUBLIC / "studio/eyes.mp4", PUBLIC / "studio/source.mp4", pathlib.Path(sys.argv[1])
 W, H, FPS = 1280, 720, 30
-BEAT, FROM, TO = 0.69931, 8, 32
+BEAT, FROM, TO = 0.69931, 8, 35
 FINE = 120
 
 # Beat it starts, beat it ends, footage, and the times it runs between. It waits on its first frame for a beat before
 # it starts, while it is still in its drop, and holds its last frame until the next one is due. The last number is how
 # much of the picture is kept, from the top, where a line of the song would sit under the reel's own words.
 SHOTS = {
-    # Finished, top left. First what the big drop shows, then what lands on the water.
-    (0, 0): [(8.9, 11, EDIT, 34.1, 35.55), (11, 12.2, EDIT, 21.2, 21.95), (14, 16.4, EDIT, 2.7, 3.27, 0.84), (20, 22.6, EDIT, 38.52, 39.33), (25, 26, EDIT, 41.0, 41.7)]
-    # Then six more finished shots at full speed, one for each beat.
-    + [(26 + i, 27 + i, CUT, n * BEAT, (n + 1) * BEAT) for i, n in enumerate([2, 4, 5, 6, 7, 8])],
+    # Finished, top left. First what the big drop shows, and then the first and the last shot on the water.
+    (0, 0): [(8.9, 11, EDIT, 34.1, 35.55), (11, 12.2, EDIT, 21.2, 21.95), (13, 17.2, EDIT, 2.7, 3.27, 0.84), (20, 23.4, EDIT, 39.4, 39.93), (25, 26, EDIT, 41.0, 41.7)]
+    # Then nine more finished shots at full speed, one for each beat. The last three play while the phones leave the crowd.
+    + [(26 + i, 27 + i, CUT, n * BEAT, (n + 1) * BEAT) for i, n in enumerate([2, 4, 5, 6, 7, 8, 9, 10, 11])],
     # Finished, top right.
-    (0, 1): [(17, 19.6, EDIT, 19.72, 20.43), (22, 23.8, EDIT, 28.32, 29.03)],
-    # Raw, bottom left, and one more finished one once it is free.
-    (1, 0): [(13, 14.9, RAW, 2.67, 3.27, 0.84), (19, 20.8, RAW, 38.55, 39.2), (24, 25.8, EDIT, 3.9, 5.0)],
+    (0, 1): [(17, 20.4, EDIT, 11.95, 12.58)],
+    # Raw, bottom left, and one more finished one once it is free. A raw shot runs in step with its finished one.
+    (1, 0): [(13, 17.2, RAW, 2.7, 3.27, 0.84), (20, 23.4, RAW, 39.4, 39.93), (24, 25.8, EDIT, 3.9, 5.0)],
     # Raw, bottom right.
-    (1, 1): [(16, 17.8, RAW, 19.72, 20.3), (23, 24.8, EDIT, 11.95, 12.7)],
+    (1, 1): [(17, 20.4, RAW, 11.95, 12.58), (23, 24.8, EDIT, 19.72, 20.43)],
 }
 # When each one is on screen from, if that is not a beat before it starts.
-EARLY = {(0, 0, 8.9): 8, (0, 0, 11): 11, (1, 0, 13): 12.1}
+EARLY = {(0, 0, 8.9): 8, (0, 0, 11): 11, (0, 0, 13): 12.7, (1, 0, 13): 12.1}
 LEAD = 1.15
 # Until this beat the two on the right are 32 small ones, each a different part of the edit.
 SMALL, ACROSS = 13.4, 4

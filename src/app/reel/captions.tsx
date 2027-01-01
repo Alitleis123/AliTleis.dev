@@ -33,7 +33,8 @@ export const captions: Caption[] = [
     id: "edits", ...span("edits"), still: "edits", title: "My edits",
     lines: [
       [9.8, `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut.`],
-      [14, "Each shot starts as plain footage. The glow, the lettering and the double exposures are what I add."],
+      [13.4, "On top is the footage I start with. The water shows what I turn it into."],
+      [19.2, "The glow, the lettering and the double exposures are what I add."],
       [26.4, "This is the finished edit. It's from Attack on Titan and has 2.2M views."],
     ],
     body: `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut. Each shot starts as plain footage. The glow, the lettering and the double exposures are what I add. This one is from Attack on Titan and has 2.2M views.`,
