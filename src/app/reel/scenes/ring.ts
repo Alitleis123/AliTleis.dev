@@ -1,6 +1,6 @@
-import { CircleGeometry, Color, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "three";
+import { CircleGeometry, Color, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, Vector4 } from "three";
 import { beat, beatOf } from "../cuts";
-import { back, fit, hit, into, lerp3, mix, ramp, rise, sign, smooth, type Kit, type View } from "../kit";
+import { fit, hit, into, lerp3, mix, ramp, rise, sign, smooth, type Kit, type View } from "../kit";
 import { VIDEO } from "./footage";
 import { CLIP, FIT, HELD, LAND, N, RUNS, STILL, clipUniforms, runClip, stride } from "./gallop";
 import { flip } from "./letters";
@@ -10,18 +10,18 @@ const R = 36, TURN = Math.PI * 2, STEP = TURN / N, CW = (TURN * R) / (N * 1.06),
 const FLOOR = -CH / 2 - 0.9, STAGE = 47;
 /** The middle of it, out in front of the crowd. */
 const MIDDLE: [number, number, number] = [0, 0, 57];
-/** Phones in the crowd start to grow on this beat. */
-export const GROW = 32.75;
-/** They grow into a wall this many screens high, as wide as the ring is round. */
-const HIGH = 15, PITCH = CH * 1.07, HALF = Math.PI * R;
-/** The straight part of the stand, and how far its ends curve round. */
-const FLAT = 72, BEND = 58;
+/** The phones leave people's hands from this beat on. */
+export const LIFTS = 32.2;
+/** This many of them end up in each place in the ring, so it takes a crowd to make it. */
+const DEEP = 9, GLASS = 0.8;
 /** The frames slide into one between these. */
-const GATHER = [40.8, 41.85];
-/** The line that sharpens the picture comes to the middle of the close look between the first two, waits there, and goes on between the last two. */
-const LINE = [42.95, 43.35, 44.05, 44.45];
-/** The rider, in the middle of the close look at the picture. */
-const RIDER = [CW * 0.095, CH * 0.24];
+const GATHER = [40.2, 41.05];
+/** The one picture parts down the middle, both halves go in on the rider, and then the sharp one takes the whole picture back. */
+const PARTS = [41.35, 42.15], JOINS = [43.95, 44.6];
+/** What the two halves look at, in the middle and half as wide. */
+const RIDER = [0.572, 0.79], CLOSE = 0.092;
+/** On a phone one half goes over the other, and both have to clear the floor. */
+const CLEAR = CH * 0.44;
 
 /** While it is choppy the ring turns in jerks, one for each drawing. */
 const jerk = (k: number) => { const n = Math.floor(k * 4 + 1e-4) / 4; return k > LAND && k < HELD ? n - 0.25 + 0.25 * smooth(ramp(k, n, n + 0.06)) : k; };
@@ -35,13 +35,6 @@ const drawn = (j: number, k: number) => {
   const far = Math.min((j - 2 + N) % N, (2 - j + N) % N), from = 38.1 + (far / 12) * 0.55;
   return ramp(k, from, from + 0.42);
 };
-
-/** Where the wall of screens is `s` along it from the middle, and which way it faces. `c` is how far it has curled, from the stand to the ring. */
-function curl(s: number, c: number) {
-  const a = Math.abs(s), k1 = Math.max(1e-6, c / R), k2 = mix(1 / BEND, 1 / R, c), m = Math.min(a, FLAT), h0 = k1 * m, h = h0 + k2 * (a - m);
-  const x = Math.sin(h0) / k1 + (Math.sin(h) - Math.sin(h0)) / k2, z = (1 - Math.cos(h0)) / k1 + (Math.cos(h0) - Math.cos(h)) / k2;
-  return { x: Math.sign(s) * x, z, turn: -Math.sign(s) * h };
-}
 
 /** What one frame of the ring shows. The stage uses it too, for the reflections. */
 const FRAMES = /* glsl */ `
@@ -64,11 +57,11 @@ const FRAMES = /* glsl */ `
   }`;
 
 /**
- * Phones in the crowd grow into a wall of screens. The wall curls round until its
- * ends meet, and its rows drop into one ring of 24 frames. Only every fourth one
- * is a drawing the show has. The rest go empty, and Upflow2x draws them in until
+ * Phones leave people's hands, still playing the edit, and the whole field of
+ * them turns and closes up into one ring of 24 frames. Only every fourth one is
+ * a drawing the show has. The rest go empty, and Upflow2x draws them in until
  * the horse runs all the way round. Then they slide into one frame, and that one
- * gets sharp.
+ * parts into what went in and what came out.
  */
 export function ring(kit: Kit, up: Vector3) {
   const group = new Group();
@@ -97,28 +90,22 @@ export function ring(kit: Kit, up: Vector3) {
   cards.frustumCulled = false;
   cards.renderOrder = 2;
 
-  /* The wall it starts as. All the screens show one big picture from the edit, and then each shows the frame it is going to be. */
-  const pane = new PlaneGeometry(CW, CH), shows = new InstancedBufferAttribute(new Float32Array(N * HIGH * 4), 4);
+  /* The phones on their way. One side of each is the edit, and the other is the frame it is going to be. */
+  const pane = new PlaneGeometry(CW, CH), shows = new InstancedBufferAttribute(new Float32Array(N * DEEP * 3), 3);
   pane.setAttribute("aS", shows);
-  const wall = new InstancedMesh(pane, new ShaderMaterial({
-    side: 2, uniforms: { ...shared, uVid: { value: kit.textures.making }, uCuts: { value: kit.textures.cuts }, uCut: { value: -1 } },
-    vertexShader: "attribute vec4 aS; varying vec2 v; varying vec4 vS; void main(){ v = uv; vS = aS; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }",
+  const swarm = new InstancedMesh(pane, new ShaderMaterial({
+    side: 2, uniforms: { ...shared, uVid: { value: kit.textures.making } },
+    vertexShader: "attribute vec3 aS; varying vec2 v; varying vec3 vS; void main(){ v = uv; vS = aS; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }",
     fragmentShader: /* glsl */ `
-      ${VIDEO.replace(/uTex/g, "uVid")} ${FRAMES} uniform sampler2D uCuts; uniform float uGain, uCut; varying vec2 v; varying vec4 vS;
+      ${VIDEO.replace(/uTex/g, "uVid")} ${FRAMES} uniform float uGain; varying vec2 v; varying vec3 vS;
       void main(){
         vec2 q = gl_FrontFacing ? v : vec2(1. - v.x, v.y), b = abs(q - .5) * 2., px = fwidth(q) * 2.;
-        /* Where this is in the big picture, which carries on mirrored past its ends. */
-        vec2 big = (vS.yz + (q - .5) * vec2(${CW.toFixed(4)}, ${CH.toFixed(4)})) / vec2(${(FLAT * 2).toFixed(1)}, ${(HIGH * PITCH).toFixed(3)}) + .5, m = clamp(1. - abs(1. - mod(big, 2.)), .006, .994);
-        vec3 c = uCut < 0. ? done(m) : texture2D(uCuts, (vec2(mod(uCut, 3.), floor(uCut / 3.)) + m) / vec2(3., 2.)).rgb;
-        c *= .8 * (1. - .6 * smoothstep(.5, .62, abs(big.x - .5)));
-        if (vS.w > 0.) c = mix(c, frame(vS.x, q, -1., px).rgb, vS.w);
+        vec3 c = gl_FrontFacing && vS.y < .5 ? done(q) : frame(vS.x, q, -1., px).rgb;
         float edge = max(smoothstep(.985 - px.x, .985, b.x), smoothstep(.973 - px.y, .973, b.y));
-        gl_FragColor = vec4(c * uGain * (1. - edge * .92), 1.);
+        gl_FragColor = vec4(c * uGain * vS.z * (1. - edge * .92), 1.);
       }`,
-  }), N * HIGH);
-  wall.frustumCulled = false;
-  /* It hides most of the crowd, so it goes first. */
-  wall.renderOrder = -1;
+  }), N * DEEP);
+  swarm.frustumCulled = false;
 
   const stage = new Mesh(new CircleGeometry(STAGE, 128), new ShaderMaterial({
     transparent: true,
@@ -163,27 +150,25 @@ export function ring(kit: Kit, up: Vector3) {
   stage.position.y = FLOOR;
   stage.renderOrder = 1;
 
-  /* Frame 0, once the rest slide in behind it. The line leaves the plugin's own 2x picture behind it. */
+  /* Frame 0, once the rest slide in behind it. It is made of two halves. One is the footage as it was, and the other is the plugin's own 2x picture. */
   const clip = clipUniforms(kit), front = new Group();
-  const flat = new Mesh(new PlaneGeometry(CW, CH), new ShaderMaterial({
-    uniforms: { ...clip, uSoft: { value: kit.textures.source }, uStopped: { value: 0 }, uLine: { value: 0 }, uC: shared.uC, uGain: shared.uGain },
-    vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: /* glsl */ `
-      ${CLIP} uniform sampler2D uSoft; uniform float uGain, uStopped, uLine; uniform vec3 uC; varying vec2 v;
-      void main(){
-        vec3 c = uStopped > .5 && v.x > uLine ? texture2D(uSoft, v).rgb : clip(v);
-        float d = abs(v.x - uLine);
-        c += uC * (exp(-d * 1300.) * 2.6 + exp(-d * 160.) * .12) * step(.001, uLine) * step(uLine, .999);
-        gl_FragColor = vec4(c * uGain, 1.);
-      }`,
-  }));
-  const rim = new Mesh(new PlaneGeometry(CW + 0.18, CH + 0.18), new MeshBasicMaterial({ color: "#040405" }));
-  rim.position.z = -0.02;
-  front.add(flat, rim);
+  const half = (soft: boolean) => {
+    const m = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
+      uniforms: { ...clip, uSource: { value: kit.textures.source }, uSoft: { value: 0 }, uWin: { value: new Vector4() }, uGain: shared.uGain },
+      vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      fragmentShader: /* glsl */ `
+        ${CLIP} uniform sampler2D uSource; uniform float uGain, uSoft; uniform vec4 uWin; varying vec2 v;
+        void main(){ vec2 q = uWin.xy + (v - .5) * 2. * uWin.zw; gl_FragColor = vec4((uSoft > .5 ? texture2D(uSource, q).rgb : clip(q)) * uGain, 1.); }`,
+    }));
+    const rim = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: "#040405" }));
+    front.add(m, rim);
+    return { soft, m, rim };
+  };
+  const halves = [half(true), half(false)];
   const choppy = kit.letters("Choppy", 1), smoothly = kit.letters("Smooth", 1), blurry = kit.letters("Blurry", 1), sharp = kit.letters("Sharp", 1), fills = sign(kit, ["Fills the gaps"]), stand = new Group();
   stand.position.y = FLOOR;
   stand.add(choppy, smoothly, fills);
-  group.add(wall, stage, cards, front, stand, blurry, sharp);
+  group.add(swarm, stage, cards, front, stand, blurry, sharp);
 
   /** How far to stand from one frame. */
   const near = (tall: boolean, va: number) => Math.max(CH / 0.5, (CW * (tall ? 0.96 : 1.8)) / va) / 0.84;
@@ -192,53 +177,82 @@ export function ring(kit: Kit, up: Vector3) {
   const far = (tall: boolean, va: number) => (2 * R + CW) / (2 * (tall ? 0.52 : 0.42) * va * (tall ? 1.08 : 0.76));
   /** The camera from the moment the phones leave. `from` is where it was over the crowd. */
   const view = (k: number, tall: boolean, va: number, from: Key): View => {
-    const wide = tall ? 0.52 : 0.42, D = far(tall, va), c = MIDDLE, over: [number, number, number] = [0, 0.2, c[2] - R], end: [number, number, number] = [0, 0, c[2] + R], n = near(tall, va), rider: [number, number, number] = [RIDER[0], RIDER[1], c[2] + R], close = (tall ? CW * 0.4 : CW * 0.46) / va / (2 * wide), full = (Math.min(CH, CW / va) * 0.9) / (2 * FIT);
+    const wide = tall ? 0.52 : 0.42, D = far(tall, va), c = MIDDLE, over: [number, number, number] = [0, 0.2, c[2] - R], end: [number, number, number] = [0, 0, c[2] + R], two: [number, number, number] = [0, tall ? CLEAR : 0, c[2] + R], n = near(tall, va), pair = (tall ? CW * 0.66 / 0.94 : (CW * 1.03) / 0.8) / va / (2 * wide), full = (Math.min(CH, CW / va) * 0.9) / (2 * FIT);
     const keys: Key[] = [
       from,
+      /* In among them while they fly, and back out as they close up. */
+      { k: 33.75, look: [0, 4, c[2] * 0.62], el: tall ? 46 : 37, az: -9, d: D * 0.94 },
       { k: LAND, look: c, el: tall ? 42 : 28, az: -13, d: D * 1.1 },
       { k: HELD, look: c, el: tall ? 30 : 13.5, az: 3, d: D * 0.97 },
       { k: 37, look: over, el: 1.5, az: 0, d: n * 1.12 },
       { k: 38.15, look: over, el: 1.5, az: 0, d: n * 0.98 },
       { k: 39.2, look: c, el: tall ? 38 : 24, az: -12, d: D * 1.06 },
-      { k: 41, look: c, el: tall ? 28 : 13, az: 15, d: D * 0.93 },
-      { k: 42.75, look: rider, el: 2, az: -6, d: close * 1.04 },
-      { k: 44.7, look: rider, el: 1, az: 5, d: close },
+      { k: 40.3, look: c, el: tall ? 32 : 17, az: 9, d: D * 0.95 },
+      { k: 41.5, look: two, el: 2, az: -5, d: pair * 1.06 },
+      { k: 44.5, look: two, el: 1, az: 3, d: pair * 0.97 },
       { k: 46, look: end, el: 0, az: 0, d: full },
     ];
     const i = Math.min(keys.length - 2, Math.max(0, keys.findLastIndex((x) => k >= x.k))), a = keys[i], b = keys[i + 1], u = ramp(k, a.k, b.k), e = i === keys.length - 2 ? into(u, 1.8) : smooth(u);
-    const el = (mix(a.el, b.el, e) * Math.PI) / 180, az = (mix(a.az, b.az, e) * Math.PI) / 180, d = b.k === 42.75 ? mix(a.d, b.d, e) : a.d * Math.pow(b.d / a.d, e), look = lerp3(a.look, b.look, e), in1 = i === keys.length - 2 ? e : 0;
-    return { pos: [look[0] + Math.sin(az) * Math.cos(el) * d, look[1] + Math.sin(el) * d, look[2] + Math.cos(az) * Math.cos(el) * d], look, fov: 0, half: mix(wide, FIT, in1), near: Math.max(0.05, d * 0.03), shift: [0, (0.2 + 0.08 * smooth(ramp(k, 35.9, 36.8)) * (1 - smooth(ramp(k, 38.2, 39)))) * (1 - in1) * (1 - 0.7 * smooth(ramp(k, 41.6, 42.6)))] };
+    const el = (mix(a.el, b.el, e) * Math.PI) / 180, az = (mix(a.az, b.az, e) * Math.PI) / 180, d = b.k === 41.5 ? mix(a.d, b.d, e) : a.d * Math.pow(b.d / a.d, e), look = lerp3(a.look, b.look, e), in1 = i === keys.length - 2 ? e : 0;
+    return { pos: [look[0] + Math.sin(az) * Math.cos(el) * d, look[1] + Math.sin(el) * d, look[2] + Math.cos(az) * Math.cos(el) * d], look, fov: 0, half: mix(wide, FIT, in1), near: Math.max(0.05, d * 0.03), shift: [0, (0.2 + 0.08 * smooth(ramp(k, 35.9, 36.8)) * (1 - smooth(ramp(k, 38.2, 39)))) * (1 - in1) * (1 - 0.35 * smooth(ramp(k, 40.6, 41.5)))] };
   };
 
-  const one = new Matrix4(), p = new Vector3(), q = new Quaternion(), s = new Vector3(), turn = new Quaternion(), e3 = new Euler(), eye = new Vector3(), lift = new Vector3(), Y = new Vector3(0, 1, 0), lean = Math.atan2(-up.z, up.y);
-  /** The wall, from the crowd to the ring. Its middle column is the far side of the ring. */
-  const grow = (k: number, th: number) => {
-    wall.visible = k < LAND;
-    if (!wall.visible) return;
-    const c = smooth(ramp(k, 33.3, LAND - 0.05)), e = smooth(ramp(k, 33.3, 34.5)), foot = mix(-((HIGH - 1) / 2) * PITCH, 0, e);
-    lift.copy(up).lerp(Y, e).normalize();
+  const one = new Matrix4(), p = new Vector3(), q = new Quaternion(), s = new Vector3(), turn = new Quaternion(), e3 = new Euler(), eye = new Vector3(), lean = Math.atan2(-up.z, up.y), slope = Math.atan2(up.y, -up.z);
+  let seed = 23;
+  const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  /** Who in the crowd each one belongs to, how far it is round from where it is going, and how it gets there. */
+  const from = Array.from({ length: N * DEEP }, (_, i) => {
+    const j = i % N, row = Math.floor(i / N), rr = 4 + row * 6.3 + r() * 4, round = 1.5 + row * 0.13;
+    return { j, row, rr, round, off: (r() - 0.5) * STEP * 1.1, swing: r(), bulge: r() };
+  });
+  /** The field of phones, from the crowd to the ring. It starts as flat as the stand is, and tips until it lies level. */
+  const fly = (k: number, th: number) => {
+    swarm.visible = k < LAND;
+    if (!swarm.visible) return;
     let n = 0;
-    for (let j = 0; j < N; j++) {
-      const along = -R * wrap(th + j * STEP - Math.PI), side = Math.abs(along) / HALF, at = curl(along, c);
-      for (let i = 0; i < HIGH; i++) {
-        const row = i - (HIGH - 1) / 2, away = Math.hypot(along, row * PITCH) / HALF;
-        /* The one you were watching grows first. */
-        const g = ramp(k, GROW + away * 0.55, GROW + away * 0.55 + 0.5), from = 33.82 + i * 0.026 - side * 0.12, drop = into(ramp(k, from, from + 0.46), 1.7);
-        if (g <= 0 || (i > 0 && drop >= 1)) continue;
-        p.set(at.x - MIDDLE[0], 0, at.z + mix(1, MIDDLE[2] - R, e) - MIDDLE[2]).addScaledVector(lift, foot + i * PITCH * (1 - drop));
-        q.setFromEuler(e3.set(0, at.turn, 0)).multiply(turn.setFromEuler(e3.set(-lean * (1 - e), 0, 0)));
-        s.setScalar(mix(0.8 / CW, 1, back(g, 1.1)));
-        wall.setMatrixAt(n, one.compose(p, q, s));
-        shows.setXYZW(n++, j, along, row * PITCH, smooth(ramp(k, 33.8 + side * 0.3, 34.1 + side * 0.3)));
-      }
+    for (const f of from) {
+      const a = wrap(th + f.j * STEP), leaves = LIFTS + (f.rr / 150) * 1.7, lands = LAND - 0.02 - 0.62 * (Math.abs(a) / Math.PI) - (f.row ? 0 : 0.16) - f.swing * 0.06, u = ramp(k, leaves, lands);
+      if (u <= 0 || (u >= 1 && f.row)) continue;
+      const e = smooth(Math.pow(u, 1.15)), b = Math.sin(Math.PI * e), way = a + (f.round + f.off) * (1 - e), tip = slope * (1 - e), rad = mix(f.rr, R, e), wide = mix(1.25, 1, e), deep = mix(0.72, 1, e);
+      /* Out over the seats, and some of them come closer than others. */
+      p.set(Math.sin(way) * rad * wide, -Math.sin(tip) * Math.cos(way) * rad * deep + b * (4 + 15 * f.bulge), Math.cos(tip) * Math.cos(way) * rad * deep - MIDDLE[2] * (1 - e) + 1 - e + b * 16 * f.bulge);
+      if (f.row) p.multiplyScalar(1 + 0.0015 * f.row * e);
+      const over = smooth(ramp(e, 0.6, 0.97)) * Math.PI;
+      q.setFromEuler(e3.set(-lean, 0, 0)).slerp(turn.setFromEuler(e3.set(0, Math.abs(a) > Math.PI / 2 ? a - Math.sign(a) * Math.PI : a, 0)), smooth(e));
+      q.multiply(turn.setFromEuler(e3.set(Math.sin(u * 7 + f.swing * 6) * 0.35 * b, over + Math.sin(u * 5 + f.bulge * 6) * 0.4 * b, (f.swing - 0.5) * 0.7 * b)));
+      /* They come up big early, so you can see what is on them all the way. */
+      s.setScalar(mix(GLASS / CW, mix(0.62, 1, e), 1 - Math.pow(1 - u, 2)));
+      swarm.setMatrixAt(n, one.compose(p, q, s));
+      shows.setXYZ(n++, f.j, over > 3.1 ? 1 : 0, 1 + 1.6 * Math.exp(-ramp(k, leaves, leaves + 0.5) * 5) + 0.9 * Math.exp(-(k - lands) * 6) * (u >= 1 ? 1 : 0));
     }
-    wall.count = n;
-    wall.material.uniforms.uCut.value = k < 33.5 ? -1 : 5;
-    wall.instanceMatrix.needsUpdate = shows.needsUpdate = true;
+    swarm.count = n;
+    swarm.instanceMatrix.needsUpdate = shows.needsUpdate = true;
+  };
+  /** Both halves of the picture: where they are, how big, and what part of it each one shows. */
+  const part = (k: number, tall: boolean) => {
+    const e = smooth(ramp(k, PARTS[0], PARTS[1])), j = smooth(ramp(k, JOINS[0], JOINS[1])), zoom = CLOSE * mix(1.22, 0.92, ramp(k, PARTS[0], JOINS[0]));
+    halves.forEach(({ soft, m, rim }) => {
+      const side = soft ? -1 : 1, x0 = tall ? 0 : side * CW * 0.25, y0 = tall ? -side * CH * 0.25 : 0, w0 = tall ? CW : CW / 2, h0 = tall ? CH / 2 : CH;
+      const w1 = tall ? CW * 0.66 : CW * 0.5, h1 = tall ? CH * 0.86 : CH, x1 = tall ? 0 : side * CW * 0.265, y1 = tall ? CLEAR - side * CH * 0.455 : 0, hu = zoom * (w1 / CW) * 2, hv = zoom * (h1 / CH) * 2;
+      let x = mix(x0, x1, e), y = mix(y0, y1, e), w = mix(w0, w1, e), h = mix(h0, h1, e);
+      const win = [mix(0.5 + x0 / CW, RIDER[0], e), mix(0.5 + y0 / CH, Math.min(RIDER[1], 0.995 - hv), e), (w0 / CW / 2) * Math.pow(hu / (w0 / CW / 2), e), (h0 / CH / 2) * Math.pow(hv / (h0 / CH / 2), e)];
+      if (!soft && j > 0) {
+        /* The sharp one opens over the other. */
+        x = mix(x, 0, j); y = mix(y, 0, j); w = mix(w, CW, j); h = mix(h, CH, j);
+        win[0] = mix(win[0], 0.5, j); win[1] = mix(win[1], 0.5, j); win[2] *= Math.pow(0.5 / win[2], j); win[3] *= Math.pow(0.5 / win[3], j);
+      }
+      m.visible = rim.visible = !soft || j < 1;
+      m.position.set(x, y, soft ? 0 : 0.04);
+      m.scale.set(w, h, 1);
+      rim.position.set(x, y, soft ? -0.02 : j > 0 ? 0.03 : -0.02);
+      rim.scale.set(w + 0.16, h + 0.16, 1);
+      m.material.uniforms.uWin.value.set(...(win as [number, number, number, number]));
+      m.material.uniforms.uSoft.value = soft && k >= STILL ? 1 : 0;
+    });
   };
   const set = (t: number, tall: boolean, va: number, pos: [number, number, number], light: Color) => {
     const k = beatOf(t), th = theta(k), run = stride(k) * N, slid = Math.PI * into(ramp(k, GATHER[0], GATHER[1]), 1.5), gathers = k >= GATHER[0];
-    group.visible = k > GROW;
+    group.visible = k > LIFTS;
     if (!group.visible) return;
     shared.uPhase.value = Math.floor(run + 1e-3);
     shared.uMix.value = Math.max(0, run - Math.floor(run + 1e-3));
@@ -247,7 +261,7 @@ export function ring(kit: Kit, up: Vector3) {
     shared.uGain.value = 1 + hit(t, RUNS, 5) * 0.8 + hit(t, LAND, 6) * 0.7;
     shared.uP.value.forEach((_, j, all) => { all[j] = drawn(j, k); });
 
-    grow(k, th);
+    fly(k, th);
     eye.set(...pos).sub(group.position);
     const list = Array.from({ length: N }, (_, j) => {
       const a0 = wrap(th + j * STEP), left = Math.abs(a0) - slid, a = gathers ? Math.sign(a0) * Math.max(0, left) : a0, r = R - 0.75 * ramp(k, GATHER[0], GATHER[0] + 0.25);
@@ -266,11 +280,9 @@ export function ring(kit: Kit, up: Vector3) {
     front.position.set(Math.sin(a) * R, 0, Math.cos(a) * R);
     front.rotation.y = a;
     runClip(clip, t);
-    const middle = 0.5 + RIDER[0] / CW, look = tall ? 0.5 : 0.34;
-    flat.material.uniforms.uStopped.value = k >= STILL ? 1 : 0;
-    flat.material.uniforms.uLine.value = k < LINE[0] ? 0 : k < LINE[2] ? mix(middle - look, middle, back(ramp(k, LINE[0], LINE[1]), 0.6)) : mix(middle, middle + look, into(ramp(k, LINE[2], LINE[3]), 1.6)) + (k >= LINE[3] ? 1 : 0);
+    part(k, tall);
     u.uOn.value = smooth(ramp(k, LAND - 0.35, LAND - 0.05));
-    u.uShow.value = smooth(ramp(k, LAND - 0.15, LAND + 0.35));
+    u.uShow.value = smooth(ramp(k, LAND - 0.15, LAND + 0.35)) * (1 - smooth(ramp(k, PARTS[0], PARTS[0] + 0.4)));
     u.uGlow.value.copy(light);
     u.uTheta.value = th;
     u.uSlid.value = gathers ? Math.max(1e-4, slid) : 0;
@@ -284,13 +296,10 @@ export function ring(kit: Kit, up: Vector3) {
     const n = near(tall, va);
     fills.stand([0, 0, -R + n * 0.11], [CW * (tall ? 0.74 : 0.52)], tall);
     fills.show(t - beat(36.85), beat(38.1) - beat(36.85), 0.02);
-    /* One word on each side of the line, and in the middle when it is the only one. */
-    const beside = CW * (tall ? 0.098 : 0.085);
-    for (const w of [blurry, sharp]) { fit(w, CW * (tall ? 0.145 : 0.115)); w.position.set(RIDER[0], RIDER[1] - CH * (tall ? 0.25 : 0.09), R + 0.4); }
-    blurry.position.x += beside * smooth(ramp(k, LINE[0], LINE[1]));
-    sharp.position.x -= beside * (1 - smooth(ramp(k, LINE[2] + 0.1, LINE[3] + 0.1)));
-    flip(blurry, t - beat(42.35), beat(LINE[2]) - beat(42.35));
-    flip(sharp, t - beat(LINE[1] - 0.1), beat(45.1) - beat(LINE[1] - 0.1));
+    /* One word on each half. */
+    for (const w of [blurry, sharp]) { const { m } = halves[w === blurry ? 0 : 1]; fit(w, CW * (tall ? 0.26 : 0.2)); w.position.set(m.position.x, m.position.y - m.scale.y * (tall ? 0.36 : 0.3), R + 0.3); }
+    flip(blurry, t - beat(41.8), beat(43.75) - beat(41.8));
+    flip(sharp, t - beat(42.1), beat(45) - beat(42.1));
   };
   return { group, view, set };
 }

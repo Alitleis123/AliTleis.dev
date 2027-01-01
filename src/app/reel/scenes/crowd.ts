@@ -6,7 +6,7 @@ import { block } from "./chat";
 import { VIDEO } from "./footage";
 import { FIT, HELD, LAND, RUNS } from "./gallop";
 import { flip } from "./letters";
-import { GROW, ring } from "./ring";
+import { LIFTS, ring } from "./ring";
 
 /** The part of the crowd the camera backs off to, in people. */
 const COLS = 144, ROWS = 81;
@@ -156,7 +156,7 @@ function holder(kit: Kit) {
 
 /**
  * The edit is on somebody's phone, and that is one phone in a crowd. Then the
- * phones grow into a wall of screens, and that turns into the ring on the stage.
+ * phones leave their hands and close up into the ring on the stage.
  */
 export function crowd(kit: Kit): Scene {
   const group = new Group(), all = people(kit), hand = holder(kit), show = ring(kit, UP);
@@ -202,8 +202,8 @@ export function crowd(kit: Kit): Scene {
       u.uTilt.value = k < 33 ? mix(0.02, FACE, smooth(ramp(k, 31, BACK[1]))) : level;
       u.uFirst.value = k < 32.6 ? 1 : 0;
       u.uKick.value = kickAt(t);
-      u.uDark.value = ramp(k, GROW + 0.05, 34);
-      u.uLit.value.copy(blue).lerp(gold, smooth(ramp(k, HELD, HELD + 0.4)) * (1 - ramp(k, 38.6, RUNS)) * 0.8).multiplyScalar(smooth(ramp(k, 33.3, LAND)) * (1 + 1.2 * hit(t, RUNS, 4)) * (1 - 0.6 * smooth(ramp(k, 41.2, 42.4))));
+      u.uDark.value = ramp(k, LIFTS, 33.9);
+      u.uLit.value.copy(blue).lerp(gold, smooth(ramp(k, HELD, HELD + 0.4)) * (1 - ramp(k, 38.6, RUNS)) * 0.8).multiplyScalar(smooth(ramp(k, 33.3, LAND)) * (1 + 1.2 * hit(t, RUNS, 4)) * (1 - 0.6 * smooth(ramp(k, 40.6, 41.4))));
       show.set(t, tall, va, here.pos, u.uLit.value);
 
       fit(views, COLS * 0.56);
