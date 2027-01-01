@@ -16,6 +16,43 @@ const STAGGER = [0.5, 0.25, 0.9, 0, -0.35, -0.8, -0.8, -0.8, -0.8, -0.8];
 /** A search used to take this many beats to reach everyone, and now takes 70% less. */
 const SLOW = 10 / 3, FAST = 1;
 
+/** More searches, after the first fast one. */
+const MORE = [91, 93];
+/** How near the last sign stands. */
+const FRONT = 4.2;
+
+/**
+ * "Answers in 70% less time", on one line, or two on a phone. The first half stands in the middle by itself while you
+ * wait, then moves over for the rest. The number runs up to 70 at the speed of the search that is going out.
+ */
+function saving(kit: Kit) {
+  const group = new Group(), ask = kit.letters("Answers in", 1), rest = kit.letters("% less time", 1);
+  const places = [0, 1].map(() => Array.from("0123456789", (d) => { const w = kit.letters(d, 1); group.add(w); return w; }));
+  const wide = Math.max(...places[0].map((w) => w.width)) * 0.98, half = wide * 2 + rest.width, space = 0.24, whole = ask.width + space + half;
+  group.add(ask, rest);
+  const spots: [Word, number][] = [...places.flatMap((place, i) => place.map((w): [Word, number] => [w, wide * (i + 0.5) - half / 2])), [rest, wide * 2 + rest.width / 2 - half / 2]];
+  let deep = 1.35;
+  return Object.assign(group, {
+    stand([x, y, z]: [number, number, number], tall: boolean, over: number) {
+      const size = tall ? 8.4 / half : 11.6 / whole, top = tall ? size * 0.72 : size;
+      for (const [w, at] of spots) { w.scale.setScalar(size); w.position.set(x + (at + (tall ? 0 : (ask.width + space) / 2)) * size, y + 0.05, z); }
+      ask.scale.setScalar(top);
+      ask.position.set(x - (tall ? 0 : ((half + space) / 2) * size * over), y + 0.05 + (tall ? size * 1.12 : 0), z);
+      deep = 1.35 + (tall ? (size * 1.12) / top : 0);
+    },
+    show(asked: number, s: number, far: number, pop: number) {
+      const n = Math.round(70 * out(far, 1.4));
+      rise(ask, asked, 99, 0.03, deep);
+      rise(rest, s - 0.06, 99, 0.02);
+      places.forEach((place, i) => place.forEach((w, d) => {
+        rise(w, s - i * 0.02, 99);
+        w.visible &&= d === (i ? n % 10 : Math.floor(n / 10)) && (i > 0 || n > 9);
+        w.scale.multiplyScalar(pop);
+      }));
+    },
+  });
+}
+
 function random(seed: number) {
   let s = seed;
   return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
@@ -72,7 +109,7 @@ export function city(kit: Kit): Scene {
     ROWS.forEach((row, r) => [...row].forEach((ch, c) => x.fillText(ch, c * 96 + 48, r * 64 + 33)));
   }) as CanvasTexture;
   const time = {
-    uSky: { value: 1 }, uLit: { value: 0 }, uNow: { value: 0 }, uClear: { value: 1 }, uDim: { value: 1 }, uWave: { value: 99 },
+    uSky: { value: 1 }, uLit: { value: 0 }, uNow: { value: 0 }, uClear: { value: 1 }, uDim: { value: 1 }, uGain: { value: 2.6 }, uWave: { value: 99 },
     uUp: { value: 0 }, uBoard: { value: 0 }, uPrint: { value: print }, uKeyAt: { value: new Vector3() }, uKeyLit: { value: 1 },
   };
   const towers = new Mesh(shell, new ShaderMaterial({
@@ -175,7 +212,7 @@ export function city(kit: Kit): Scene {
   const windows = new Mesh(lamp, new ShaderMaterial({
     uniforms: time,
     vertexShader: /* glsl */ `
-      attribute vec3 aAt; attribute vec2 aN, aO; uniform float uLit, uDim, uWave; varying float vOn, vS, vD, vH; varying vec2 vQ;
+      attribute vec3 aAt; attribute vec2 aN, aO; uniform float uLit, uDim, uWave, uGain; varying float vOn, vS, vD, vH; varying vec2 vQ;
       void main(){
         vec3 side = vec3(aN.y, 0., -aN.x), p = aAt + side * position.x + vec3(0., position.y, 0.);
         vec4 w = modelMatrix * vec4(p, 1.); vD = length(cameraPosition - w.xyz); vH = w.y; vQ = position.xy; vS = aO.y;
@@ -183,7 +220,7 @@ export function city(kit: Kit): Scene {
         vOn = clamp(a, 0., 1.) * (1. + 2.2 * exp(-max(a, 0.) * .55)) * (.35 + .65 * step(.3, fract(a * 1.7 + aO.y) + step(2., a)));
         /* A search goes out from the water, and each window it reaches has its answer. */
         float past = uWave - length(aAt.xz * vec2(1., 1.1) - vec2(0., 3.)) - aAt.y * .25;
-        vOn *= mix(uDim, 1., smoothstep(0., .8, past)) + 2.6 * exp(-past * past * (past > 0. ? .16 : 2.5)) * step(uDim, .999);
+        vOn *= mix(uDim, 1., smoothstep(0., .8, past)) + uGain * exp(-past * past * (past > 0. ? .16 : 2.5)) * step(uDim, .999);
         gl_Position = projectionMatrix * viewMatrix * w;
         if (vOn <= 0.) gl_Position = vec4(2., 2., 2., 1.);
       }`,
@@ -256,8 +293,7 @@ export function city(kit: Kit): Scene {
   approve.rotation.set(0, 0, 0);
   approve.visible = true;
   const built = sign(kit, ["AI search for"]), who = kit.letters("engineers", 1), number = tally(kit);
-  const answers = sign(kit, ["Answers in", "70% less time"]);
-  const [ask, answer] = answers.children as Word[];
+  const answers = saving(kit);
   const glow = haze("#ff8f2c", 46);
   glow.position.set(0, 3, -27);
   group.add(towers, windows, sparks, approve, built, who, number, answers, glow);
@@ -302,8 +338,11 @@ export function city(kit: Kit): Scene {
       time.uNow.value = now;
       /* The old wait, then the new one. */
       const slow = ramp(k, 85.4, 85.4 + SLOW), fast = ramp(k, 89, 89 + FAST);
-      time.uDim.value = k < 88.9 ? mix(1, 0.2, smooth(ramp(k, 84.8, 85.3))) : k < 90.4 ? 0.2 : 1;
-      time.uWave.value = k < 88.9 ? slow * 34 - 1 : fast * 34 - 1;
+      /* Once it is fast, they keep coming, and each one is fainter than the last. */
+      const more = MORE.findLast((b) => k >= b), again = more ? ramp(k, more, more + FAST) : 1;
+      time.uDim.value = k < 88.9 ? mix(1, 0.2, smooth(ramp(k, 84.8, 85.3))) : k < 90.4 ? 0.2 : again < 1 ? 0.998 : 1;
+      time.uWave.value = (k < 88.9 ? slow : more ? again : fast) * 34 - 1;
+      time.uGain.value = more ? 1.5 - 0.5 * MORE.indexOf(more) : 2.6;
       poles.visible = k > 72.6;
       poles.position.y = -1.5 * (1 - out(ramp(k, 72.6, 73.4)));
       bulbs.visible = stems.visible = k > 72.4;
@@ -344,9 +383,8 @@ export function city(kit: Kit): Scene {
       sparks.material.uniforms.uTo.value.set(wide ? number.position.x : 0, wide ? (tall ? 2.4 : 1.8) : 1.15, wide ? (tall ? 10 : 4.7) : number.position.z);
       sparks.material.uniforms.uWide.value = wide ? (tall ? 5 : 4.4) : 1.5;
       sparks.visible = k > 72.3 && k < FULL + 0.8;
-      answers.stand([centre(high(k, tall), tall ? 10 : 3.8) * (1 - smooth(ramp(k, 95.1, 97.2))), 0, tall ? 10 : 3.8], tall ? [5, 8.4] : [4.2, 8], tall);
-      rise(ask, t - beat(85.3), 99, 0.03, ask.userData.deep);
-      rise(answer, t - beat(89), 99, 0.02, answer.userData.deep);
+      answers.stand([centre(high(k, tall), tall ? 10 : FRONT) * (1 - smooth(ramp(k, 95.1, 97.2))), 0, tall ? 10 : FRONT], tall, smooth(ramp(k, 88.82, 89.4)));
+      answers.show(t - beat(85.3), t - beat(89), fast, 1 + 0.07 * hit(t, 89 + FAST, 6));
       red.color.setRGB(2.5 + 2.5 * Math.sin(now * 2.2), 0.4, 0.15);
       fx.rain = mix(1.1, 0.8, night);
       fx.sky = mix(0.72, 0.16, night);
