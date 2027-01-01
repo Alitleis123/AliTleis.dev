@@ -67,7 +67,14 @@ export default function FullEdit({ id, from, onClose }: Showing & { onClose: () 
       big.animate([{ transform: `translate(${x}px,${y}px) scale(${k})`, clipPath: `inset(${cy}% ${cx}%)` }, { transform: "none", clipPath: "inset(0)" }], { duration: 520, easing: "cubic-bezier(.2,.9,.25,1)" });
       d.animate([{ backgroundColor: "rgba(4,3,2,0)" }, { backgroundColor: "rgba(4,3,2,.95)" }], { duration: 420, easing: "ease-out" });
     }
-    return () => s?.pause();
+    const hide = () => {
+      if (!document.hidden) return;
+      final.current?.pause();
+      source.current?.pause();
+      s?.pause();
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => { document.removeEventListener("visibilitychange", hide); s?.pause(); };
   }, [play, from]);
   useEffect(() => {
     if (!playing) return;
