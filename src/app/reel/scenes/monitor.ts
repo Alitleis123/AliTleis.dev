@@ -230,6 +230,9 @@ export function monitor(kit: Kit): Scene {
       stand.rotation.y = tall ? 0 : -0.16;
       if (lying) {
         if (bots.parent !== under) under.add(bots);
+        /* The next chapter moves them, and it may have played already. */
+        bots.position.set(0, 0, 0);
+        bots.visible = true;
         bots.userData.inside.visible = true;
         bots.light.uSize.value = TINY;
         bots.light.uAmber.value = 0;
