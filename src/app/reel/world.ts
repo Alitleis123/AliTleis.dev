@@ -48,6 +48,9 @@ export function lights(renderer: WebGLRenderer, sky: Texture) {
   return env;
 }
 
+/** Things on this layer are only ever seen in the water. */
+export const MIRROR = 2;
+
 /** Black river water. It mirrors the scene, and rain, wind and the beat all disturb it. */
 export class River {
   mesh: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -57,6 +60,7 @@ export class River {
   rings = [0, 1, 2, 3].map(() => new Vector4());
   constructor() {
     this.rt = new WebGLRenderTarget(512, 512, { type: HalfFloatType, samples: 0 });
+    this.eye.layers.enable(MIRROR);
     this.mesh = new Mesh(new PlaneGeometry(2400, 2400), new ShaderMaterial({
       uniforms: {
         uMirror: { value: this.rt.texture }, uMat: { value: this.matrix }, uT: { value: 0 }, uRain: { value: 1 }, uSwell: { value: 1 },

@@ -45,8 +45,8 @@ void main(){
     c = vec3(texture(uTex, v - fringe).r, texture(uTex, v).g, texture(uTex, v + fringe).b);
   } else {
     float j = ign(gl_FragCoord.xy + fract(uT) * 97.);
-    /* Long streaks need more samples to stay smooth. */
-    int n = len > uRes.y * .06 ? 22 : 11; float w = 1. / float(n);
+    /* Long streaks need more samples to stay smooth. Short ones need no more than they have pixels. */
+    int n = len > uRes.y * .06 ? 22 : int(clamp(ceil(len * 1.2), 3., 11.)); float w = 1. / float(n);
     for (int i = 0; i < n; i++) {
       vec2 p = v - vel * ((float(i) + j) * w - .5);
       c += vec3(texture(uTex, p - fringe).r, texture(uTex, p).g, texture(uTex, p + fringe).b);

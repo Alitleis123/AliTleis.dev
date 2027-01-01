@@ -82,7 +82,7 @@ export function approve(kit: Kit): Scene {
       light.uFade.value = 1 - smooth(ramp(k, 66, 67.2));
       light.uKeyAt.value.set(0, 1.7, KZ - 0.3);
       light.uAmber.value = smooth(ramp(k, 61.8, 62.8)) * (s < 0 ? 0.55 : 0.55 + 1.6 * Math.exp(-s * 2.4));
-      bots.run(k, t, now);
+      if (bots.visible) bots.run(k, t, now);
 
       const flip = (m: typeof left, x: number, y: number, z: number, late: number) => {
         const up = back(ramp(k, 57.7 + late, 58.35 + late), 1.3);

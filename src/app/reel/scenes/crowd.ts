@@ -205,6 +205,7 @@ export function crowd(kit: Kit): Scene {
       const u = all.material.uniforms, level = Math.atan2(here.pos[1] - here.look[1], Math.hypot(here.pos[0] - here.look[0], here.pos[2] - here.look[2]));
       u.uT.value = now;
       u.uCome.value = smooth(ramp(k, BACK[0], 30.6));
+      all.visible = k > BACK[0];
       u.uTilt.value = k < 33 ? mix(0.02, FACE, smooth(ramp(k, 31, BACK[1]))) : level;
       u.uFirst.value = k < 32.6 ? 1 : 0;
       u.uKick.value = kickAt(t);
@@ -216,7 +217,8 @@ export function crowd(kit: Kit): Scene {
       views.position.set(0, -ROWS * 0.5 + (tall ? 3 : 4), 12);
       flip(views, t - beat(31.7), beat(32.55) - beat(31.7));
 
-      stage.forEach((m) => { m.material.uniforms.uP.value = (m.userData.p as number) * smooth(ramp(k, 31, 32.2)) * (1 - smooth(ramp(k, 32.9, 33.9))) * (0.85 + 0.25 * kickAt(t)); });
+      const lights = smooth(ramp(k, 31, 32.2)) * (1 - smooth(ramp(k, 32.9, 33.9)));
+      stage.forEach((m) => { m.visible = lights > 0; m.material.uniforms.uP.value = (m.userData.p as number) * lights * (0.85 + 0.25 * kickAt(t)); });
       const off = ramp(k, BACK[0], 30.4);
       fx.water = 0;
       fx.sky = 0;
