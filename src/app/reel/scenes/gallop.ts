@@ -14,7 +14,7 @@ export const cellOf = (i: number): [number, number] => [(i % 4) / 4, 1 - (Math.f
 const STEP = 1 / 4;
 const RATE = 2 / 3;
 /** The ring lands on `LAND`. It stutters until `HELD`, holds still while the missing drawings are made, runs from `RUNS`, and slows to a stop on `STILL`. */
-export const LAND = 34.75, HELD = 36, RUNS = 39.1, STILL = 41.3;
+export const LAND = 34.75, HELD = 36, RUNS = 39.1, STILL = 42.4;
 
 /** When it runs again after the upscale, on the screen of a PC. */
 const AWAY = 46.4;
@@ -24,7 +24,7 @@ export function stride(k: number) {
   if (k < HELD) return (((Math.floor((k - 33) / STEP + 1e-4) % 6) + 6) % 6) / 6;
   if (k < RUNS) return 0;
   const slow = clamp((k - STILL + 0.5) / 0.5), gone = Math.min(k, STILL - 0.5) - RUNS + (slow - (slow * slow) / 2) * 0.5;
-  if (k < AWAY) return (gone / (STILL - 0.5 - RUNS + 0.25)) * 1.5;
+  if (k < AWAY) return (gone / (STILL - 0.5 - RUNS + 0.25)) * 2.5;
   return 0.5 + (k - AWAY) * RATE;
 }
 

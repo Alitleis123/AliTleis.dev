@@ -2,8 +2,8 @@ import { DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Me
 import type { Kit } from "../kit";
 import { VIDEO, type Cell } from "./footage";
 
-/** `long` is how much taller than wide it is, and `shot` goes from the city upside down to a picture from the edit. A `twin` is its reflection. */
-export type Drop = { x: number; y: number; z: number; r: number; cell: Cell; long?: number; shot?: number; gain?: number; seen?: number; twin?: boolean };
+/** `long` is how much taller than wide it is, and `shot` goes from the city upside down to a picture from his edits. */
+export type Drop = { x: number; y: number; z: number; r: number; cell: Cell; long?: number; shot?: number; gain?: number; seen?: number };
 
 /**
  * Drops of water, big enough to look into. Each one is worked out exactly from
@@ -17,7 +17,7 @@ export function drops(kit: Kit, max: number) {
   const at = make("aAt"), cell = make("aCell"), how = make("aHow");
   const mesh = new Mesh(g, new ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { uTex: { value: kit.textures.making }, uCity: { value: kit.textures.night }, uFocus: { value: 2 }, uSoft: { value: 0.02 }, uLit: { value: 1 }, uAmber: { value: 1 } },
+    uniforms: { uTex: { value: kit.textures.making }, uPosts: { value: kit.textures.posts }, uCity: { value: kit.textures.night }, uFocus: { value: 2 }, uSoft: { value: 0.02 }, uLit: { value: 1 }, uAmber: { value: 1 } },
     vertexShader: /* glsl */ `
       attribute vec4 aAt, aCell, aHow; uniform float uFocus, uSoft;
       varying vec3 vW, vC, vS, vSide, vUp; varying vec4 vCell; varying vec3 vHow; varying float vBlur;
@@ -34,12 +34,12 @@ export function drops(kit: Kit, max: number) {
         if (d < big * 1.02) gl_Position = vec4(2., 2., 2., 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${VIDEO} uniform sampler2D uCity; uniform float uLit, uAmber;
+      ${VIDEO} uniform sampler2D uCity, uPosts; uniform float uLit, uAmber;
       varying vec3 vW, vC, vS, vSide, vUp; varying vec4 vCell; varying vec3 vHow; varying float vBlur;
       vec3 look(vec2 q){
         vec3 c = vec3(0.);
         if (vHow.x < 1.) c += texture2D(uCity, clamp(.5 - q * vec2(.42, .66), .004, .996)).rgb * 1.5 * (1. - vHow.x);
-        if (vHow.x > 0.) c += shot(vCell, .5 + q * vec2(.5625, 1.) * .74) * vHow.x;
+        if (vHow.x > 0.) c += (vCell.z > .9 ? done(.5 + q * vec2(.5625, 1.) * .74) : texture2D(uPosts, vCell.xy + clamp(.5 + q * vec2(.66, .495), .02, .98) * vCell.zw).rgb * 1.15) * vHow.x;
         return c;
       }
       float pane(vec2 p, vec2 h){ vec2 d = abs(p) - h; return smoothstep(.012, -.012, max(d.x, d.y)); }
@@ -77,9 +77,9 @@ export function drops(kit: Kit, max: number) {
   let list: Drop[] = [];
   return Object.assign(mesh, {
     put(d: Drop) { if (list.length < max) list.push(d); },
-    /** Hands them over, furthest first. Reflections go underneath everything. */
+    /** Hands them over, furthest first. */
     flush(eye: Vector3) {
-      const far = new Map(list.map((d) => [d, (d.twin ? 1e6 : 0) + (d.x - eye.x) ** 2 + (d.y - eye.y) ** 2 + (d.z - eye.z) ** 2]));
+      const far = new Map(list.map((d) => [d, (d.x - eye.x) ** 2 + (d.y - eye.y) ** 2 + (d.z - eye.z) ** 2]));
       list.sort((a, b) => far.get(b)! - far.get(a)!).forEach((d, i) => {
         at.setXYZW(i, d.x, d.y, d.z, d.r);
         cell.setXYZW(i, ...d.cell);

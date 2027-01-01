@@ -33,11 +33,12 @@ export const captions: Caption[] = [
     id: "edits", ...span("edits"), still: "edits", title: "My edits",
     lines: [
       [9.8, `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut.`],
-      [13.4, "On top is the footage I start with. The water shows what I turn it into."],
-      [19.2, "The glow, the lettering and the double exposures are what I add."],
-      [26.4, "This is the finished edit. It's from Attack on Titan and has 2.2M views."],
+      [13.6, "Every drop is one of my posts."],
+      [17.2, "This one is from Attack on Titan. It has 2.3M views."],
+      [24.2, "This one is from One Piece. It took me 20+ hours and has 913K views."],
+      [31.3, "Together the two have 3.2M views."],
     ],
-    body: `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut. Each shot starts as plain footage. The glow, the lettering and the double exposures are what I add. This one is from Attack on Titan and has 2.2M views.`,
+    body: `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut. The reel opens two of my posts. The Attack on Titan one has 2.3M views, and the One Piece one took me 20+ hours and has 913K.`,
     links: <><button type="button" onClick={() => window.dispatchEvent(new Event(EDIT_EVENT))}><LuPlay aria-hidden /> Watch the whole edit</button><Out href={socials.tiktok}>TikTok</Out></>,
   },
   {
@@ -45,7 +46,7 @@ export const captions: Caption[] = [
     lines: [
       [34.8, "Anime holds each drawing for two or three frames, so slow motion stutters."],
       [36.8, "My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew 18 of the 24 frames here."],
-      [41.6, "The 2x upscale clears blocky compression and keeps thin lines crisp. This is one real frame, before and after."],
+      [42.6, "The 2x upscale clears blocky compression and keeps thin lines crisp. This is a real frame from it."],
     ],
     body: "Anime holds each drawing for two or three frames, so slow motion stutters. My DaVinci Resolve plugin draws the missing ones and upscales everything 2x. It drew 18 of the 24 frames here. The upscale clears blocky compression and keeps thin lines crisp.",
     links: <><Out href={upflow.demo!}>upflow2x.com</Out><Code href={upflow.repo!} /></>,

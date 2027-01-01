@@ -13,7 +13,7 @@ import { FOOTAGE } from "./scenes/footage";
 
 const SHUTTER = 1 / 30;
 const UP = new Vector3(0, 1, 0);
-const NIGHT = new Color("#030202"), BLACK = new Color(0, 0, 0);
+const NIGHT = new Color("#030202"), BLACK = new Color(0, 0, 0), DEEP = new Color("#070504"), air = new Color();
 /** A camera, boiled down to what two of them need to be mixed. */
 type Pose = { pos: Vector3; turn: Quaternion; half: number; sx: number; sy: number; near: number };
 
@@ -76,7 +76,7 @@ export class Reel {
   private jolts: [number, number][] = [];
   private rig = new PerspectiveCamera();
   private shake = new Quaternion();
-  private fx: Fx = { flash: 0, zoom: 0, split: 0, rays: 0, raysAt: new Vector3(), bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1, water: 1, gloss: 1, wood: 0, hole: new Vector4(), rings: [] };
+  private fx: Fx = { flash: 0, zoom: 0, split: 0, rays: 0, raysAt: new Vector3(), bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1, water: 1, gloss: 1, wood: 0, tint: 1, wet: 1, clean: 0, hole: new Vector4(), rings: [] };
   /** Pixels drawn for each one on the page. Drops when a machine can't keep up. */
   scale = 1;
   progress = 0;
@@ -97,7 +97,7 @@ export class Reel {
   /** Fetches everything the reel needs, then builds each chapter and warms up its shaders. */
   async load() {
     const { base } = this;
-    const steps = 16;
+    const steps = 18;
     let done = 0;
     const tick = <T,>(p: Promise<T>) => p.then((v) => { this.progress = ++done / steps; return v; });
     const pictures = new TextureLoader();
@@ -119,6 +119,8 @@ export class Reel {
       picture("drawing", "/reel/drawing.webp"),
       picture("source", "/reel/source.webp"),
       picture("cuts", "/reel/cuts.webp"),
+      picture("posts", "/reel/posts.webp"),
+      picture("profile", "/reel/profile.webp"),
       picture("night", "/reel/night.webp"),
       picture("ink", "/reel/ink.webp"),
       picture("desk", "/reel/desk.webp"),
@@ -257,7 +259,7 @@ export class Reel {
     const tall = this.w / this.h < 0.95;
     this.scenes.forEach((s) => { s!.group.visible = s === scene; });
     const fx = this.fx;
-    Object.assign(fx, { flash: 0, zoom: 0, split: 0, rays: 0, bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1, water: 1, gloss: 1, wood: 0 });
+    Object.assign(fx, { flash: 0, zoom: 0, split: 0, rays: 0, bloom: 0.5, dark: 0, rain: 1, sky: 1, env: 1, turn: 0, swell: 1, fog: 0, blur: 1, water: 1, gloss: 1, wood: 0, tint: 1, wet: 1, clean: 0 });
     fx.hole.set(0, 0, 0, 0);
     fx.rings.length = 0;
     fx.raysAt.set(0, 2, 0);
@@ -278,24 +280,25 @@ export class Reel {
     (sky.material as unknown as { color: Color }).color.setScalar(fx.sky * 0.5);
     this.world.environmentIntensity = fx.env * (1 + thump * 0.18);
     this.world.environmentRotation.y = fx.turn;
-    this.rain.step(dt, fx.rain);
+    this.rain.step(dt, fx.rain, fx.wet);
     const water = this.river.mesh.material.uniforms;
-    water.uT.value = (water.uT.value + dt * mix(0.05, 1, clamp(fx.rain))) % 600;
-    water.uRain.value = clamp(fx.rain);
+    water.uT.value = (water.uT.value + dt * mix(0.05, 1, clamp(fx.rain * fx.wet))) % 600;
+    water.uRain.value = clamp(fx.rain * fx.wet);
     water.uSwell.value = fx.swell * (1 + thump * 0.5);
     this.river.rings.forEach((r, i) => { const s = fx.rings[i]; if (s && s.age >= 0) r.set(s.x, s.z, s.age, s.power); else r.set(0, 0, 0, 0); });
     this.river.mesh.position.set(this.camera.position.x, 0, this.camera.position.z);
     this.river.mesh.updateMatrixWorld();
 
+    (water.uTint.value as Color).copy(DEEP).multiplyScalar(fx.tint);
     water.uGloss.value = fx.gloss;
     water.uWood.value = fx.wood;
     (water.uHole.value as Vector4).copy(fx.hole);
     sky.visible = fx.sky > 0;
-    this.renderer.setClearColor(fx.water > 0 ? NIGHT : BLACK, 1);
+    this.renderer.setClearColor(fx.water > 0 ? air.copy(NIGHT).multiplyScalar(fx.tint) : BLACK, 1);
     this.rain.mesh.visible = false;
     if (fx.water > 0) this.river.reflect(this.renderer, this.world, this.camera);
     this.river.mesh.visible = fx.water > 0;
-    this.rain.mesh.visible = fx.rain > 0;
+    this.rain.mesh.visible = fx.rain > 0 && fx.wet > 0;
     this.post.render(this.world, this.camera, this.before, fx, now, door && this.hole(door));
   }
 

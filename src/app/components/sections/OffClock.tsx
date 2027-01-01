@@ -47,7 +47,7 @@ export default function OffClock() {
           </div>
           <p className="text-base leading-[1.7] text-white/85">
             For fun, I cut anime clips to music in After Effects and DaVinci Resolve.
-            The reel on the home page has one of them, with the original footage next to my cut.
+            The reel on the home page opens two of them.
           </p>
           <motion.div className="mt-5 grid grid-cols-3 gap-2" variants={staggerParent}
             initial="hidden" whileInView="visible" viewport={{ once: true, amount: .2 }}>

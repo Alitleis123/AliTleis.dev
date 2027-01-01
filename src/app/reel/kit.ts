@@ -61,6 +61,12 @@ export type Fx = {
   rain: number; sky: number; env: number; turn: number; swell: number; fog: number;
   /** The black water. 1 is the river, and 0 is a place that has none. `gloss` is how much it shows of what is above it, and `wood` makes it a desk. */
   water: number; gloss: number; wood: number;
+  /** The water's own colour. 0 is black, for when the city is off. */
+  tint: number;
+  /** How much of the rain is left. */
+  wet: number;
+  /** 1 leaves the picture alone, for when it is all his own footage: no grain, no dark corners and no colour fringes. */
+  clean: number;
   /** A hole in it: its middle, and half its width and depth. */
   hole: Vector4;
   /** How long the shutter stays open. 1 is a long smear, and less keeps a big move sharp. */

@@ -1,74 +1,73 @@
 import { Group, Vector3 } from "three";
 import { beat, beatOf } from "../cuts";
-import { fit, hit, into, lerp3, mix, once, out, ramp, smooth, type Kit, type Scene, type View } from "../kit";
-import { drops, type Drop } from "./drops";
-import { A, B, C, D, small, type Cell } from "./footage";
+import { back, hit, into, mix, once, out, ramp, smooth, type Kit, type Scene, type View } from "../kit";
+import { haze } from "../world";
+import { drops } from "./drops";
+import { PLAYING, POSTS, post, type Cell } from "./footage";
 import { FIT } from "./gallop";
-import { flip } from "./letters";
-import { FRONT, mirror } from "./mirror";
-import { H, W, pool, reach, type Splash } from "./pool";
+import { FRONT, SCREEN, TILE, TILES, iphone, opened, tileAt } from "./iphone";
 
-/** The rain stops on this beat, the city goes out on the next one, and then it all falls. */
+/** The rain stops on this beat, the city goes out on the next one, and then the big drop falls. */
 export const STOPS = 7, OUT = 9;
-const DARK = 9.7, FALLS = 12.35, FIRST = 13;
-/** The drop on the centre line, and the water under it. */
-const HERO: [number, number, number] = [0, 2.3, 4.6], BIG = 0.34, POOL: [number, number, number] = [0, 0, 4.6];
+const DARK = 9.7, FALLS = 12.35, LANDS = 13;
+/** The drop on the centre line. */
+const HERO: [number, number, number] = [0, 2.3, 4.6], BIG = 0.34;
 
-/** What lands, and when. The first two fall in front of the picture: the shot as he got it, and then the same one with his work on it. The rest fall on a picture that fills the screen. The video holds each one from a beat before, so the drop can be seen coming. */
-const LANDS: { k: number; cell: Cell; x: number; z: number; flat?: boolean; soft?: boolean }[] = [
-  { k: 13, cell: C, x: 0, z: 0 }, { k: 14, cell: A, x: 0, z: 0 },
-  { k: 17, cell: D, x: 0.2, z: 0.1, flat: true }, { k: 18, cell: B, x: 0, z: 0.4, soft: true },
-  { k: 20, cell: C, x: -0.2, z: 0.2, flat: true }, { k: 21, cell: A, x: 0, z: 0.4, soft: true },
-  { k: 23, cell: D, x: 0.4, z: 0, flat: true }, { k: 24, cell: C, x: -0.4, z: -0.1, flat: true }, { k: 25, cell: A, x: 0, z: 0, flat: true },
-];
-/** The raw shot over the water and the finished one in it: from when, when both are in sight, when the camera goes under, and the beat the finished one fills the screen on. */
-const PAIRS = [
-  { from: FIRST, seen: 13.5, dive: 14.95, on: 16, raw: C, cut: A, roll: 1 },
-  { from: 17.35, seen: 17.8, dive: 18.35, on: 19, raw: D, cut: B, roll: -1 },
-  { from: 20.35, seen: 20.8, dive: 21.35, on: 22, raw: C, cut: A, roll: 1 },
-];
-/** On a phone only a part of the picture fits, so it comes up on one of the eyes. This is how far that is from the middle. */
-const EYE = 0.32 * W;
-/** The finished one stays a moment before the drops fall on it. */
-const STAYS = 0.3;
-const pairAt = (k: number) => PAIRS.findLast((p) => k >= p.from);
-const over = (k: number) => { const p = pairAt(k); return !!p && k < p.on + STAYS; };
-/** How far under it has gone, and when it goes through the surface. */
-const dived = (k: number, p: (typeof PAIRS)[number]) => { const u = ramp(k, p.dive, p.on); return u * u * u * (u * (u * 6 - 15) + 10); };
+/** The phone comes up out of the water where the big drop went in. This is where its middle ends up, and how tall it is. */
+const PHONE: [number, number, number] = [0, 1.55, 4.6], TALL = 2.5, UPRIGHT = 14.3;
+/** The posts land on the profile between these. */
+const POSTED = [14, 15];
+/** Two of them get opened. Each is touched, fills the screen on a beat, and lets go again. The second one never does, because the crowd takes it from there. */
+const VISITS = [{ post: 0, touch: 16, full: 17, leave: 21.35, home: 22.5 }, { post: 1, touch: 23, full: 24, leave: 99, home: 100 }];
+const visit = (k: number) => VISITS.findLast((v) => k >= v.touch - 0.01);
+/** How far open it is, from a post on the profile to the whole screen. */
+const open = (k: number) => { const v = visit(k); if (!v) return 0; const u = ramp(k, v.touch + 0.1, v.full); return smooth(Math.pow(u, 1.25)) * (1 - smooth(ramp(k, v.leave, v.home - 0.1))); };
+/** The edit on its side, as big as the phone can show it. */
+const EDIT = { w: (SCREEN.w * TALL * 16) / 9, h: SCREEN.w * TALL };
+/** How far off to stand so the edit fills the screen. A narrow screen shows all of its width, and the phone round it. The crowd starts from the same place. */
+export const filled = (w: number, h: number, tall: boolean, va: number) => (tall ? (w / va) * 1.02 : Math.min(h, w / va) * 0.985) / (2 * FIT);
 
-/** Where the camera is from the moment the rain stops until the edit fills the screen. It never stops looking at one thing. */
+/** Where the camera is round the phone: how far to the side and how high in degrees, how far off, and how high up it looks. */
+type Key = { k: number; az: number; el: number; d: number; y: number; half: number; shift: number; stop?: boolean };
+const keys = (tall: boolean, va: number): Key[] => {
+  const half = tall ? 0.52 : 0.42, full = filled(EDIT.w, EDIT.h, tall, va), y = PHONE[1];
+  const see = (k: number, az: number, el: number, d: number, at: number): Key => ({ k, az, el, d, y: at, half, shift: 0.2 }), fill = (k: number): Key => ({ k, az: 0, el: 0, d: full, y, half: FIT, shift: 0, stop: true });
+  return [
+    see(FALLS, -19, 5, 2.35 * (tall ? 1.55 : 1), HERO[1]), see(13.3, -27, 7, tall ? 4.9 : 4.7, 1.2), see(14.3, -23, 2, tall ? 4.7 : 4.5, 1.5), see(15.4, 14, -4, tall ? 3.9 : 3, 1.72), see(16.1, 17, -2, tall ? 3.7 : 2.7, 1.5),
+    fill(17), fill(VISITS[0].leave), see(22.5, -15, 2, tall ? 3.8 : 2.85, 1.55), see(23.1, -17, 1, tall ? 3.6 : 2.6, 1.5), fill(24), fill(40),
+  ];
+};
+/** One smooth line through all of them. It only comes to rest where the edit fills the screen. */
+function glide(list: Key[], k: number) {
+  const i = Math.min(list.length - 2, Math.max(0, list.findLastIndex((x) => k >= x.k))), a = list[i], b = list[i + 1], n = b.k - a.k, u = ramp(k, a.k, b.k);
+  const at = (f: (x: Key) => number) => {
+    const slope = (j: number) => { const p = list[j - 1], q = list[j], r = list[j + 1]; return !p || !r || q.stop ? 0 : (f(r) - f(p)) / (r.k - p.k); };
+    const u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * f(a) + (u3 - 2 * u2 + u) * n * slope(i) + (3 * u2 - 2 * u3) * f(b) + (u3 - u2) * n * slope(i + 1);
+  };
+  return { az: at((x) => x.az), el: at((x) => x.el), d: Math.exp(at((x) => Math.log(x.d))), y: at((x) => x.y), half: at((x) => x.half), shift: at((x) => x.shift) };
+}
+
+/** Where the camera is from the moment the rain stops until the crowd takes over. It never stops looking at one thing. */
 export function follow(k: number, tall: boolean, va: number): View {
+  if (k >= FALLS) {
+    const g = glide(keys(tall, va), k), az = (g.az * Math.PI) / 180, el = (g.el * Math.PI) / 180, z = PHONE[2] + FRONT * TALL * smooth(ramp(k, FALLS, 14));
+    return { pos: [Math.sin(az) * Math.cos(el) * g.d, g.y + Math.sin(el) * g.d, z + Math.cos(az) * Math.cos(el) * g.d], look: [0, g.y, z], fov: 0, half: g.half, near: 0.03, shift: [0, g.shift] };
+  }
   const near = smooth(ramp(k, 6.7, OUT)), away = smooth(ramp(k, OUT, FALLS + 0.2)), wide = tall ? 1.55 : 1;
   const d = mix(mix(3.1, 1.36, near), 2.35, away) * wide, pitch = mix(mix(-7, 0, near), 5, away) * (Math.PI / 180), az = mix(mix(7, 0, near), -19, away) * (Math.PI / 180);
   const cp = Math.cos(pitch), sp = Math.sin(pitch), sa = Math.sin(az), ca = Math.cos(az);
-  const first: View = { pos: [HERO[0] + sa * cp * d, HERO[1] + sp * d, HERO[2] + ca * cp * d], look: HERO, up: [-sa * sp, cp, -ca * sp], fov: 0, half: 0.42, near: 0.03, shift: [0, 0.2] };
-  if (k < FALLS) return first;
-
-  const p = pairAt(k), z = POOL[2] - FRONT, half = tall ? 0.52 : 0.42, last = p ?? PAIRS[0], until = PAIRS[PAIRS.indexOf(last) + 1]?.from ?? 26;
-  const full = ((Math.min(H, W / va) * 0.97) / (2 * FIT)) * (1 - 0.07 * smooth(ramp(k, last.on, until)));
-  /* Straight down on a picture that lies on the water. */
-  const x = tall && p === PAIRS[0] ? EYE * (1 - smooth(ramp(k, 16.7, 17.2))) : 0;
-  if (p && !over(k)) return { pos: [POOL[0] + x, full, POOL[2]], look: [POOL[0] + x, POOL[1], POOL[2]], up: [0, 0, -1], fov: 0, half: FIT, near: 0.03, shift: [0, 0] };
-  /* Both pictures have to fit, and the words that go with them. */
-  const back = Math.max((H * (tall ? 3.5 : 2.3)) / (2 * half), (W * (tall ? 1.05 : 2)) / (2 * half * va)) * mix(1.05, 0.98, ramp(k, last.from, last.dive)), high = tall ? 0.95 : 0.8;
-  const both: View = { pos: [0, high, z + back], look: [0, 0.12, z], up: [0, 1, 0], fov: 0, half, near: 0.03, shift: [0, 0.16] };
-  const blend = (a: View, b: View, e: number, up: [number, number, number]): View => ({ pos: lerp3(a.pos, b.pos, e), look: lerp3(a.look, b.look, e), up, fov: 0, half: mix(a.half!, b.half!, e), near: 0.03, shift: [0, mix(a.shift![1], b.shift![1], e)] });
-  if (!p || p === PAIRS[0] && k < p.seen) return blend(first, both, smooth(ramp(k, FALLS, PAIRS[0].seen)), lerp3(first.up!, [0, 1, 0], smooth(ramp(k, FALLS, PAIRS[0].seen))));
-  const fills = (y: number): View => ({ pos: [y < 0 ? -x : 0, y, z + full], look: [y < 0 ? -x : 0, y, z], fov: 0, half: FIT, shift: [0, 0] });
-  if (k < p.dive) return blend(fills(H / 2), both, out(ramp(k, p.from, p.seen), 2.6), [0, 1, 0]);
-  /* It rolls half way round as it goes through, so what was upside down in the water is the right way up. */
-  const e = dived(k, p), turn = Math.PI * smooth(ramp(e, 0, 0.94)) * p.roll;
-  return blend(both, fills(-H / 2), e, [Math.sin(turn), Math.cos(turn), 0]);
+  return { pos: [HERO[0] + sa * cp * d, HERO[1] + sp * d, HERO[2] + ca * cp * d], look: HERO, up: [-sa * sp, cp, -ca * sp], fov: 0, half: 0.42, near: 0.03, shift: [0, 0.2] };
 }
 
-/** All the drops there are, hanging, falling and splashing. The part before this one needs them too, for the moment they stop. */
+/** All the drops there are, each with one of his posts in it. The part before this one needs them too, for the moment they stop. */
 export const storm = (kit: Kit) => once(kit, "storm", () => {
-  const all = drops(kit, kit.small ? 360 : 640), eye = new Vector3();
+  const all = drops(kit, kit.small ? 240 : 420), eye = new Vector3(), to = new Vector3(), way = new Vector3();
   let s = 5;
   const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  type Hang = { x: number; y: number; z: number; r: number; cell: Cell; far: number; late: number };
-  /* Every small picture but the three that turn plain red. */
-  const cloud: Hang[] = [], BEST = Array.from({ length: 32 }, (_, i) => i).filter((i) => i < 26 || i > 28);
+  /** Where it hangs, when it gets to the phone, and where on the screen. The first few have a place of their own on the profile. */
+  type Hang = { x: number; y: number; z: number; r: number; cell: Cell; far: number; late: number; lands: number; u: number; v: number; turn: number };
+  const cloud: Hang[] = [];
   const free = (x: number, y: number, z: number, size: number) => {
     const dx = x - HERO[0], dy = y - HERO[1], dz = z - HERO[2];
     /* Nothing hangs in front of the big one, or where the camera goes. */
@@ -79,88 +78,77 @@ export const storm = (kit: Kit) => once(kit, "storm", () => {
   const want = kit.small ? 110 : 210;
   for (let i = 0; cloud.length < want && i < 6000; i++) {
     const x = (r() - 0.5) * 11, y = 0.35 + r() * 5, z = -4 + r() * 10.2, size = 0.045 + 0.2 * Math.pow(r(), 2);
-    if (free(x, y, z, size)) cloud.push({ x, y, z, r: size, cell: small(BEST[Math.floor(r() * BEST.length)]), far: Math.hypot(x - HERO[0], y - HERO[1], z - HERO[2]), late: r() });
+    if (!free(x, y, z, size)) continue;
+    const n = cloud.length;
+    cloud.push({ x, y, z, r: size, cell: post(n % POSTS), far: Math.hypot(x - HERO[0], y - HERO[1], z - HERO[2]), late: r(), lands: n < TILES ? mix(POSTED[0], POSTED[1], n / (TILES - 1)) : z < 1.5 && r() < 0.4 ? 99 : 13.75 + r() * 1.5, u: (r() - 0.5) * 0.8, v: -0.42 + r() * 0.5, turn: (r() < 0.5 ? -1 : 1) * (0.5 + r()) });
   }
   /** Still ringing from the last thing that happened to it. */
   const ring = (k: number, since: number, power: number) => (k < since ? 0 : power * Math.exp(-(k - since) * 3.2) * Math.cos((k - since) * 13));
-  const both = (d: Drop, dark: number) => { all.put(d); if (dark > 0 && d.y > 0) all.put({ ...d, y: -d.y, gain: (d.gain ?? 1) * dark, twin: true }); };
 
-  const run = (k: number, clock: number, tall: boolean, va: number) => {
+  /** `spot` turns a place on the phone into one in the world. */
+  const run = (k: number, clock: number, tall: boolean, va: number, spot?: (p: Vector3) => Vector3) => {
     const v = follow(k, tall, va), u = all.material.uniforms, came = ramp(k, STOPS - 0.2, STOPS + 0.45), above = 5 * Math.pow(1 - came, 2.2), smear = 1 + 2.6 * Math.pow(1 - came, 1.5);
     eye.set(...v.pos);
-    u.uFocus.value = eye.distanceTo(new Vector3(...v.look));
-    u.uSoft.value = mix(0.06, 0.012, smooth(ramp(k, FALLS, FIRST)));
+    u.uFocus.value = eye.distanceTo(way.set(...v.look));
+    u.uSoft.value = mix(mix(0.06, 0.02, smooth(ramp(k, FALLS, LANDS))), 0.16, smooth(ramp(k, 14, 15.5)));
     u.uAmber.value = mix(1, 0.1, ramp(k, OUT, OUT + 0.6));
-    u.uLit.value = mix(0.8, 0.55, ramp(k, FIRST, 14));
-    const dark = 0.4 * smooth(ramp(k, 10.6, 11.4)), seen = ramp(k, STOPS - 0.2, STOPS - 0.05);
+    u.uLit.value = mix(0.8, 0.55, ramp(k, LANDS, 14));
+    /* The water only shows them once the city is off it. */
+    if (k > DARK) all.layers.enable(0); else all.layers.disable(0);
+    const seen = ramp(k, STOPS - 0.2, STOPS - 0.05);
     /** On 9 the shots come on, from the big one outwards. */
     const on = (far: number) => ramp(k, OUT + far * 0.13, OUT + far * 0.13 + 0.12), spark = (far: number) => 1 + 0.5 * Math.exp(-Math.max(0, k - OUT - far * 0.13) * 5) * (k >= OUT + far * 0.13 ? 1 : 0);
-    if (k < FIRST) {
-      const f = ramp(k, FALLS, FIRST), pulse = k < OUT || k > FALLS ? 0 : ring(k - Math.floor(k), 0, 0.05);
-      both({ x: HERO[0], y: HERO[1] * (1 - f * f) + above, z: HERO[2], r: BIG, cell: k < 12.2 ? A : C, shot: on(0), gain: spark(0), seen, long: Math.max(smear, 1 + 0.35 * f) + ring(k, STOPS + 0.4, 0.14) + pulse + ring(k, FALLS, 0.05) }, dark);
-    }
-    if (k < FIRST + 0.4) for (const c of cloud) {
-      const f = Math.max(0, k - FALLS - c.late * 0.18), y = c.y + above * (0.7 + c.late * 0.6) - 9.5 * f * f;
-      if (y < 0) continue;
-      both({ x: c.x, y: y + Math.sin(clock * 0.7 + c.late * 40) * 0.012, z: c.z, r: c.r, cell: c.cell, shot: on(c.far), gain: mix(0.92, 0.7, on(c.far)) * spark(c.far), seen, long: Math.max(smear, 1 + Math.min(1.3, f * 3)) + ring(k, STOPS + 0.4, 0.1) }, dark);
-    }
-    const splashes: Splash[] = [], flat: Splash[] = PAIRS.filter((p) => k >= p.on).map((p) => ({ x: 0, z: 0, age: 99, power: 0, cell: p.cut }));
-    LANDS.forEach((l, i) => {
-      /* His own shots get the room. The water gets out of the way sooner, and quieter. */
-      const quick = !!l.flat, age = (k - l.k) * (quick ? 2.1 : 1), power = quick ? 0.4 : l.soft ? 0.5 : mix(1, 0.3, smooth(ramp(age, 0.3, 0.8))), x = POOL[0] + l.x, z = POOL[2] + l.z, first = i === 0;
-      /* What came up from under the water has taken its place. */
-      if (quick && PAIRS.some((p) => p.on > l.k && k >= p.on)) return;
-      if (age >= 0) (quick ? flat : splashes).push({ x: l.x, z: l.z, age, power, cell: l.cell });
-      /* The next one waits over the water with its shot in it, and lets go in time to land on the beat. */
-      const from = l.k - (quick || l.soft ? 0.42 : 0.85);
-      if (!first && k > from && age < 0) {
-        const f = ramp(k, l.k - 0.42, l.k), top = quick ? 0.9 : tall ? 2.1 : 1.8, grow = out(ramp(k, from, from + 0.3), 2.4);
-        both({ x, y: top * (1 - f * f), z, r: (quick ? 0.13 : 0.24) * grow, cell: l.cell, long: 1 + 0.4 * f + ring(k, from, 0.12), gain: 1.05 }, 0.5);
-      }
-      if (age <= 0 || age > 1.7) return;
+    if (k < LANDS) {
+      const f = ramp(k, FALLS, LANDS), pulse = k < OUT || k > FALLS ? 0 : ring(k - Math.floor(k), 0, 0.05);
+      all.put({ x: HERO[0], y: HERO[1] * (1 - f * f) + above, z: HERO[2], r: BIG, cell: PLAYING, shot: on(0), gain: spark(0), seen, long: Math.max(smear, 1 + 0.35 * f) + ring(k, STOPS + 0.4, 0.14) + pulse + ring(k, FALLS, 0.05) });
+    } else if (k < LANDS + 1.4) {
       /* What it throws up. */
-      let q = 91 + i * 7;
+      let q = 91;
       const p = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
-      const n = (kit.small ? 16 : 30) / (quick ? 2 : 1);
+      const n = kit.small ? 18 : 36, age = (k - LANDS) * 1.1;
       for (let j = 0; j < n; j++) {
-        const turn = ((j + p() * 0.7) / n) * Math.PI * 2, away = (0.55 + p() * 0.95) * power, up = (1.5 + p() * 1.7) * power, start = 0.12 + p() * 0.06, y = up * age - 2.1 * age * age, size = 0.014 + 0.036 * Math.pow(p(), 2);
-        if (y <= 0) continue;
-        const px = x + Math.cos(turn) * (start + away * age), pz = z + Math.sin(turn) * (start + away * age), [cx, cy, cw, ch] = l.cell;
-        both({ x: px, y, z: pz, r: size * (1 - 0.35 * ramp(age, 0.9, 1.6)), cell: [cx + cw * (0.2 + 0.4 * p()), cy + ch * (0.2 + 0.4 * p()), cw * 0.2, ch * 0.2], gain: 1.5 }, 0.4);
+        const turn = ((j + p() * 0.7) / n) * Math.PI * 2, out2 = 0.5 + p() * 1.1, up = 1.7 + p() * 2.3, start = 0.16 + p() * 0.1, size = 0.014 + 0.04 * Math.pow(p(), 2), y = up * age - 2.1 * age * age;
+        if (y > 0) all.put({ x: HERO[0] + Math.cos(turn) * (start + out2 * age), y, z: HERO[2] + Math.sin(turn) * (start + out2 * age), r: size, cell: post(j % POSTS), gain: 1.3 });
       }
-      /* The bead that leaves the top of the column. */
-      const b = age - 0.45, y = 0.72 * power + 0.9 * b - 1.5 * b * b;
-      if (b > 0 && y > 0) both({ x, y, z, r: 0.085 * power * smooth(ramp(b, 0, 0.12)), cell: l.cell, long: 1 + ring(b, 0, 0.25), gain: 1.2 }, 0.4);
-    });
-    /* Air that goes down with the camera, and comes back up past it. */
-    const p = pairAt(k), b = p ? k - mix(p.dive, p.on, 0.36) : -1;
-    if (p && b > 0 && b < 0.45) {
-      let q = 17 + PAIRS.indexOf(p) * 5;
-      const r = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
-      for (let j = 0; j < (kit.small ? 26 : 54); j++) {
-        const x = (r() - 0.5) * 4.4, y = -0.1 - r() * 2.6 + b * (1.4 + r() * 1.6), z = eye.z - 0.5 - r() * 3, size = (0.016 + 0.07 * Math.pow(r(), 3)) * smooth(ramp(b, 0, 0.1)) * (1 - smooth(ramp(b, 0.2, 0.45)));
-        if (y < -0.03 && size > 0.002) all.put({ x: x + Math.sin(k * 9 + j) * 0.03, y, z, r: size, cell: p.cut, gain: 1.3 });
+    }
+    for (const [i, c] of cloud.entries()) {
+      const leaves = Math.max(FALLS + 0.1, c.lands - 0.95 - c.late * 0.45), u = ramp(k, leaves, c.lands);
+      if (u >= 1) continue;
+      let x = c.x, y = c.y + above * (0.7 + c.late * 0.6) + Math.sin(clock * 0.7 + c.late * 40) * 0.012, z = c.z, size = c.r;
+      if (u > 0 && spot) {
+        /* It lets go, swings round to the front of the phone, and goes in. */
+        const e = Math.pow(u, 2.1) * (1.6 - 0.6 * u), b = Math.sin(Math.PI * Math.min(1, e)) ;
+        spot(i < TILES ? tileAt(i, to) : to.set(c.u * SCREEN.w, c.v * SCREEN.h, FRONT));
+        way.set(to.x - x, 0, to.z - z).normalize();
+        x = mix(x, to.x, e) - way.z * b * 0.9 * c.turn;
+        y = mix(y, to.y, e) + b * 0.35;
+        z = mix(z, to.z, e) + way.x * b * 0.9 * c.turn + b * (c.z < PHONE[2] ? 1.1 : 0.2);
+        size = mix(size, i < TILES ? TILE.w * TALL * 0.5 : 0.035, into(u, 3));
       }
+      all.put({ x, y, z, r: size, cell: c.cell, shot: on(c.far), gain: mix(0.92, 0.8, on(c.far)) * spark(c.far) * (c.lands > 20 ? mix(1, 0.3, smooth(ramp(k, LANDS, 15))) * (1 - smooth(ramp(open(k), 0.5, 0.95))) : 1), seen, long: Math.max(smear, 1 + 0.5 * Math.sin(Math.PI * u) * u) + ring(k, STOPS + 0.4, 0.1) });
     }
     all.flush(eye);
-    return { splashes, flat, eye };
   };
   return { mesh: all, run };
 });
 
 /**
- * The rain has stopped in mid air, and every drop has a shot from his edits in
- * it. They fall. The first one opens on the water as the footage he started
- * with, and the next one turns its reflection into what he made of it. Then the
- * camera goes through the surface, and the world is the other way up.
+ * The rain has stopped in mid air, and every drop has one of his edits in it.
+ * The big one falls, a phone comes up where it went in, and the rest fly into
+ * it and turn into the posts on his profile. Two of them get opened. Each time
+ * the phone goes over on its side and the edit fills the screen.
  */
 export function rain(kit: Kit): Scene {
-  const group = new Group(), wet = storm(kit), water = pool(kit, POOL), glass = mirror(kit, POOL), phones = kit.models.headphones!;
-  const raw = kit.letters("Raw", 1), cut = kit.letters("Edited", 1);
-  group.add(water, glass, raw, cut);
+  const group = new Group(), wet = storm(kit), phones = kit.models.headphones!, phone = iphone(kit), stand = new Group(), card = opened(kit), p = new Vector3(), way = new Vector3();
+  phone.scale.setScalar(TALL);
+  stand.add(phone, card);
+  /* A warm light in the air behind it. */
+  const glow = haze("#ff9a3c", 9);
+  group.add(stand, glow);
+  const spot = (v: Vector3) => phone.localToWorld(v);
   return {
     group,
-    jolts: [[OUT, 0.6], ...LANDS.map((l): [number, number] => [l.k, l.flat ? 0.5 : l.soft ? 0.2 : 0.8]), ...PAIRS.map((p): [number, number] => [p.on, 0.9])],
+    jolts: [[OUT, 0.6], [LANDS, 0.8], ...VISITS.map((v): [number, number] => [v.full, 0.5])],
     shots: [{ k: OUT, view: (u, s, tall, va) => follow(beatOf(beat(OUT) + s), tall, va) }],
     at(t, fx, clock, tall, va) {
       const k = beatOf(t), dim = 1 - smooth(ramp(k, OUT, DARK));
@@ -170,36 +158,52 @@ export function rain(kit: Kit): Scene {
       phones.visible = k < DARK;
       phones.position.y = 2.55;
       phones.rotation.y = 0;
-      const { splashes, flat, eye } = wet.run(k, clock, tall, va), p = pairAt(k) ?? PAIRS[0], one = p === PAIRS[0], deep = dived(k, p);
-      glass.visible = k >= DARK && (k < FIRST || over(k));
-      water.visible = k >= DARK && !glass.visible;
-      water.set(flat, clock, 1, 1);
-      /* Which way round it is can only change while the surface goes by. */
-      glass.set(splashes, clock, eye.y, { up: p.raw, down: p.cut, was: one ? p.raw : p.cut, open: one ? reach(k - FIRST) * 1.5 : 99, turned: one ? reach(k - 14) * 2.6 : 0, swap: smooth(ramp(deep, 0.2, 0.36)), lap: one ? 0.0042 : 0.007 }, 1);
 
-      /* One word for each side of the water. On a wide screen they stand beside the picture, and on a phone above it and below it. */
-      const z = POOL[2] - FRONT, { pos } = follow(k, tall, va), back = pos[2] - z;
-      for (const [w, side, at] of [[raw, -1, 0.3], [cut, 1, tall ? back - (pos[1] * back) / (H + 1.15 + pos[1]) : back * 0.56]] as const) {
-        const near = (back - at) / back;
-        w.position.set(tall ? 0 : side * (W / 2 + 1.5) * near, tall && side < 0 ? H + 0.3 : 0.03, z + at);
-        fit(w, (w.width / w.size) * (tall ? 0.95 : 0.82) * near);
+      const e = open(k), v = visit(k), rises = ramp(k, LANDS + 0.05, UPRIGHT), calm = ramp(k, 14, 15.5) * (1 - e);
+      stand.visible = k > LANDS;
+      stand.position.set(PHONE[0], mix(-TALL * 0.62, PHONE[1], back(rises, 0.7)) + Math.sin(clock * 0.9) * 0.02 * calm, PHONE[2]);
+      /* It turns round as it comes up, so you see its back first. */
+      stand.rotation.set(0, -Math.PI * 1.35 * (1 - out(ramp(k, LANDS + 0.05, UPRIGHT + 0.25), 2.3)) + Math.sin(clock * 0.6) * 0.03 * calm, 0);
+      phone.rotation.z = (Math.PI / 2) * e;
+      group.updateMatrixWorld(true);
+
+      const ui = phone.ui;
+      ui.uTop.value = smooth(ramp(k, 13.75, 14.5));
+      ui.uDim.value = smooth(ramp(e, 0.05, 0.6));
+      (ui.uPost.value as Vector3[]).forEach((o, i) => { const at = mix(POSTED[0], POSTED[1], i / (TILES - 1)); o.set(k < at ? 0 : back(ramp(k, at, at + 0.32), 1.5) * 0.45 + 0.55, k < at ? 0 : Math.exp(-(k - at) * 6), 0); });
+      const s = v ? t - beat(v.touch) : -1;
+      phone.tap(v?.post ?? 0, s >= 0 && s < 1 ? s : -1);
+
+      card.visible = !!v && e > 0;
+      if (v && card.visible) {
+        tileAt(v.post, p).multiplyScalar(TALL);
+        card.position.set(mix(p.x, 0, e), mix(p.y, 0, e), FRONT * TALL + 0.006 + Math.sin(Math.PI * e) * 0.3);
+        card.show(v.post, mix(TILE.w * TALL, EDIT.w, e), mix(TILE.h * TALL, EDIT.h, e), smooth(ramp(e, 0.08, 0.4)));
       }
-      flip(raw, t - beat(13.4), beat(14.85) - beat(13.4));
-      flip(cut, t - beat(14.2), beat(14.85) - beat(14.2));
+      const here = follow(k, tall, va);
+      way.set(PHONE[0] - here.pos[0], 0, PHONE[2] - here.pos[2]).normalize();
+      glow.position.set(PHONE[0], PHONE[1] + 0.3, PHONE[2]).addScaledVector(way, 3);
+      glow.rotation.y = Math.atan2(-way.x, -way.z);
+      glow.material.uniforms.uP.value = 0.05 * smooth(ramp(k, LANDS, 14.5)) * (1 - smooth(ramp(e, 0.5, 0.9)));
+      wet.run(k, clock, tall, va, spot);
 
-      const under = PAIRS.reduce((x, p) => x + hit(t, mix(p.dive, p.on, 0.36), 9), 0), on = PAIRS.reduce((x, p) => x + hit(t, p.on, 7), 0), done = LANDS.reduce((x, l) => x + hit(t, l.k, 7), 0);
-      fx.water = k < DARK ? 1 : 0;
+      const full = smooth(ramp(e, 0.9, 1)), land = VISITS.reduce((x, o) => x + hit(t, o.full, 7), 0);
+      fx.water = 1;
       fx.sky = 0.85 * dim;
-      fx.env = 1.05 * dim + 0.02 + (k > FIRST ? 0.3 : 0);
-      fx.turn = 2.2 + (beat(OUT) - beat(3)) * 0.16;
-      fx.rain = k < FALLS ? 0.012 : k < FIRST + 0.3 ? mix(0.02, 1.2, smooth(ramp(k, FALLS, FALLS + 0.3))) : 1.2 * (1 - smooth(ramp(k, FIRST + 0.3, FIRST + 0.7)));
-      /* The same picture is on the water one moment and standing up the next. The camera jumps between the two, and that must not smear. */
-      const jumped = PAIRS.some((p) => [p.from, p.on + STAYS].some((x) => k >= x && k < x + 0.06));
-      fx.blur = jumped ? 0 : deep > 0 && deep < 1 ? 0.7 : 0.35;
-      fx.bloom = 0.36;
-      fx.flash = hit(t, OUT, 7) * 0.1 + done * 0.03 + under * 0.1 + on * 0.1 + into(ramp(k, 25.5, 26), 2) * 0.35;
-      fx.split = hit(t, OUT, 5) * 0.8 + done * 0.3 + on * 0.8;
-      fx.zoom = hit(t, OUT, 9) * 0.08 + on * 0.05;
+      fx.env = mix(0.85, 1.05, dim);
+      fx.turn = 2.2 + (Math.min(t, beat(15)) - beat(3)) * 0.16;
+      /* The little beads let go along with the big drop, and that is the last of the rain. */
+      fx.rain = k < FALLS ? 0.012 : 0.05 + 1.1 * into(ramp(k, FALLS, LANDS), 1.6);
+      fx.wet = 1 - smooth(ramp(k, LANDS, 13.8));
+      fx.tint = mix(0.04, 1, dim);
+      fx.swell = mix(0.45, 1, dim);
+      fx.clean = tall ? 0 : full;
+      fx.blur = mix(0.4, 0.3, full);
+      fx.bloom = mix(0.36, 0.03, full);
+      fx.flash = hit(t, OUT, 7) * 0.1 + hit(t, LANDS, 7) * 0.05 + land * 0.07;
+      fx.split = (hit(t, OUT, 5) * 0.8 + hit(t, LANDS, 6) * 0.4) * (1 - full);
+      fx.zoom = hit(t, OUT, 9) * 0.08;
+      fx.rings.push({ x: HERO[0], z: HERO[2], age: t - beat(LANDS), power: 0.8 }, { x: HERO[0], z: HERO[2], age: t - beat(LANDS + 0.4), power: 0.5 }, { x: HERO[0], z: HERO[2], age: t - beat(LANDS + 0.9), power: 0.35 });
     },
   };
 }

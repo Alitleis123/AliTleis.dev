@@ -207,12 +207,13 @@ export class Rain {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 20;
   }
-  step(dt: number, speed: number) {
+  step(dt: number, speed: number, left: number) {
     this.fall = (this.fall + dt * speed * 9) % 9000;
     const u = this.mesh.material.uniforms;
     u.uFall.value = this.fall;
     u.uLen.value = speed * 0.2;
     u.uGain.value = Math.min(1, 0.35 + speed) + (speed < 0.2 ? 0.3 : 0);
+    u.uGain.value *= left;
   }
 }
 

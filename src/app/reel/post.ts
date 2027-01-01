@@ -29,7 +29,7 @@ void main(){
    light shafts, bloom, and a grade that leaves screens and footage their own colours. */
 const LAST = `${HEAD}
 uniform sampler2D uTex, uDepth, uGlow, uSoft; uniform mat4 uBack; uniform vec2 uRes, uRayAt;
-uniform float uZoom, uSplit, uRays, uBloom, uFlash, uDark, uT; uniform vec2 uPush;
+uniform float uZoom, uSplit, uRays, uBloom, uFlash, uDark, uT, uClean; uniform vec2 uPush;
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 void main(){
   float z = texture(uDepth, v).r;
@@ -39,7 +39,7 @@ void main(){
   vel += (v - .5) * uZoom + uPush;
   float len = length(vel * uRes), cap = uRes.y * .4;
   if (len > cap) vel *= cap / len;
-  vec2 fringe = (v - .5) * dot(v - .5, v - .5) * .008 * (1. + uSplit * 7.) + vel * .07 * (1. + uSplit);
+  vec2 fringe = (v - .5) * dot(v - .5, v - .5) * .008 * (1. - uClean + uSplit * 7.) + vel * .07 * (1. + uSplit);
   vec3 c = vec3(0.);
   if (len < .7) {
     c = vec3(texture(uTex, v - fringe).r, texture(uTex, v).g, texture(uTex, v + fringe).b);
@@ -62,12 +62,12 @@ void main(){
   }
   c *= 1. - uDark;
   c = c * (1. + uFlash * 3.) + vec3(1., .52, .16) * uFlash * uFlash * .55;
-  vec2 q = v - .5; c *= 1. - dot(q, q) * .8 * (1. - uFlash);
-  vec3 over = max(c - .72, 0.);
-  c = min(c, .72) + .28 * (1. - exp(-over / .28));
+  vec2 q = v - .5; c *= 1. - dot(q, q) * .8 * (1. - uFlash) * (1. - uClean);
+  float knee = mix(.72, .96, uClean); vec3 over = max(c - knee, 0.);
+  c = min(c, knee) + (1. - knee) * (1. - exp(-over / (1. - knee)));
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
   float g = ign(gl_FragCoord.xy * 1.37 + fract(uT * 3.1) * 311.) + ign(gl_FragCoord.yx * 1.11 + fract(uT * 2.3) * 173.) - 1.;
-  c += g * .021;
+  c += g * mix(.021, .004, uClean);
   o = vec4(c, 1.);
 }`;
 
@@ -94,7 +94,7 @@ export class Post {
     this.up = make(UP, { uTex: null, uPx: new Vector2(), uGain: 1 }, true);
     this.last = make(LAST, {
       uTex: this.rt.texture, uDepth: depth, uGlow: this.chain[0].texture, uSoft: this.chain[1].texture, uBack: new Matrix4(), uRes: new Vector2(), uRayAt: new Vector2(),
-      uZoom: 0, uSplit: 0, uRays: 0, uBloom: 0.5, uFlash: 0, uDark: 0, uT: 0, uPush: new Vector2(),
+      uZoom: 0, uSplit: 0, uRays: 0, uBloom: 0.5, uFlash: 0, uDark: 0, uT: 0, uClean: 0, uPush: new Vector2(),
     });
     this.quad = new Mesh(new PlaneGeometry(2, 2), this.last);
     this.quad.frustumCulled = false;
@@ -142,7 +142,7 @@ export class Post {
     const at = fx.raysAt.clone().project(camera);
     (u.uRayAt.value as Vector2).set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5);
     u.uZoom.value = fx.zoom; u.uSplit.value = fx.split; u.uRays.value = at.z < 1 ? fx.rays : 0; u.uBloom.value = fx.bloom;
-    u.uFlash.value = fx.flash; u.uDark.value = fx.dark; u.uT.value = now % 60;
+    u.uFlash.value = fx.flash; u.uDark.value = fx.dark; u.uT.value = now % 60; u.uClean.value = fx.clean;
     r.setScissorTest(!!only);
     if (only) r.setScissor(...only);
     this.pass(this.last, null);
