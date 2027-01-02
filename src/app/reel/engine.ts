@@ -33,6 +33,8 @@ export class Clip {
   private want = false;
   /** Some phones won't play anything by themselves, to save power. There it is moved along by hand. */
   private stuck = false;
+  /** How much faster or slower it is going to get back in step. */
+  private chase = 0;
   constructor(private src: string) {
     const el = document.createElement("video");
     el.muted = el.playsInline = true;
@@ -53,8 +55,9 @@ export class Clip {
     this.el.src = this.src;
   }
   /**
-   * `at` is where the clip should be. While the reel plays, so does the clip, a touch faster or slower when the two drift
-   * apart, because a jump would show. Scrolling by hand goes both ways and at any speed, so there it is put in place.
+   * `at` is where the clip should be. While the reel plays, so does the clip. A jump would show, so when the two are apart
+   * it goes a touch faster or slower, at one speed until it is there, because every change of speed can cost a picture.
+   * Scrolling by hand goes both ways and at any speed, so there it is put in place.
    */
   run(on: boolean, at: number, playing: boolean) {
     const el = this.el, go = on && playing && !this.stuck;
@@ -67,8 +70,11 @@ export class Clip {
     if (el.readyState < 1 || el.seeking) return;
     if (!on) { if (at < 0 && el.currentTime > 0.05) el.currentTime = 0; return; }
     const off = clamp(at, 0, el.duration - 0.05) - el.currentTime;
-    if (Math.abs(off) > (go ? 0.3 : 0.01)) { el.currentTime += off; return; }
-    if (go) { const pace = Math.abs(off) < 0.02 ? 1 : 1 + clamp(off * 0.9, -0.12, 0.12); if (Math.abs(pace - el.playbackRate) > 0.015) el.playbackRate = pace; }
+    if (!go) { if (Math.abs(off) > 0.01) el.currentTime += off; return; }
+    if (Math.abs(off) > 0.3) { el.currentTime += off; this.chase = 0; }
+    else if (this.chase ? off * this.chase > 0 : Math.abs(off) < 0.03) return;
+    else this.chase = this.chase ? 0 : clamp(off, -0.12, 0.12);
+    if (el.playbackRate !== 1 + this.chase) el.playbackRate = 1 + this.chase;
   }
   /** Phones only let a video start from a tap, so every clip gets started on the first one. */
   wake() { this.stuck = false; this.play(); }
