@@ -23,6 +23,9 @@ The OpenAI project uses its organization's API balance. Check
 [credit grants](https://platform.openai.com/settings/organization/billing/credit-grants)
 before enabling it. Requests can use paid credits once a grant runs out.
 
+It answers questions about Ali and the portfolio only. Anything else gets the
+one sentence in `OFF_TOPIC`, which sits next to the rules in `api/ask.js`.
+
 ## Deploying
 
 The Vercel project is `alitleis-ask` on the Hobby plan, at
