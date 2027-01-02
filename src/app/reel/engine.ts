@@ -1,6 +1,6 @@
 import {
-  Color, Euler, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene as World, TextureLoader, Vector3, Vector4, VideoTexture, WebGLRenderer,
-  type Group, type MeshStandardMaterial, type Object3D, type Texture,
+  Color, Euler, ImageBitmapLoader, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene as World, Texture, TextureLoader, Vector3, Vector4, VideoTexture, WebGLRenderer,
+  type Group, type MeshStandardMaterial, type Object3D,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -140,7 +140,10 @@ export class Reel {
     let done = 0;
     const tick = <T,>(p: Promise<T>) => p.then((v) => { this.progress = ++done / steps; return v; });
     const pictures = new TextureLoader();
-    const picture = (name: string, src: string) => tick(pictures.loadAsync(`${base}${src}`).then((t) => {
+    /* Chrome decodes a picture all over again when it goes to the graphics card, with the page waiting. One that comes ready made only has to be copied. */
+    const bitmaps = "userAgentData" in navigator ? new ImageBitmapLoader().setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" }) : undefined;
+    const copied = (b: ImageBitmap) => Object.assign(new Texture(b), { flipY: false, onUpdate: () => b.close(), needsUpdate: true });
+    const picture = (name: string, src: string, plain = false) => tick((bitmaps && !plain ? bitmaps.loadAsync(`${base}${src}`).then(copied) : pictures.loadAsync(`${base}${src}`)).then((t) => {
       t.colorSpace = SRGBColorSpace;
       t.minFilter = LinearMipmapLinearFilter;
       t.anisotropy = 8;
@@ -153,7 +156,7 @@ export class Reel {
     clip("making", `/reel/making${this.small ? "-s" : ""}.mp4`);
     const [face, sky] = await Promise.all([
       tick(fetch(`${base}/reel/serif.json`).then((r) => r.json())),
-      picture("sky", "/reel/sky.webp"),
+      picture("sky", "/reel/sky.webp", true),
       picture("gallop", "/reel/gallop.webp"),
       picture("drawing", "/reel/drawing.webp"),
       picture("source", "/reel/source.webp"),
@@ -165,7 +168,7 @@ export class Reel {
       picture("desk", "/reel/desk.webp"),
       picture("host", "/projects/em-host.webp"),
       picture("tasks", "/reel/clawtrate.webp"),
-      picture("bots", "/reel/bots.webp"),
+      picture("bots", "/reel/bots.webp", true),
       ...["headphones", "key", "ipad", "monitor"].map(model),
     ] as [Promise<Parameters<typeof typeSetter>[0]>, Promise<Texture>, ...Promise<unknown>[]]);
     if (this.dead) return;
