@@ -8,7 +8,7 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 
 - `/` is the portfolio as a 75-second reel. It opens on Ali's fogged window in Boston, where moving the pointer wipes the glass. "Play the reel" runs a real-time 3D edit cut to the beat of the song, with a chapter each for Ali, the edits, Upflow2x, EternalMonitor, Clawtrate and Lincoln Lab. Scrolling moves through the same reel by hand, and the timeline along the bottom jumps to a chapter or scrubs when dragged. Without WebGL or JavaScript, or with reduced motion on, each chapter is a still picture with the same words.
 - `/galaxy/` is the recruiter view, one scrolling page with Intro, Experience and education, Projects, Skills, Video editing, Resume and Contact. Its command palette searches the site and holds the Ask panel.
-- `/studio/` sends old links to the matching chapter, so `/studio/?c=projects` opens the projects.
+- `/studio/` is a video editor that runs in the browser. It opens on the raw shots of the Attack on Titan edit, cut to the song, with seven tracks, effects, transitions, text, keyframes and speed ramps. Visitors can add their own files, compare their version with the finished edit and save it as an MP4. Nothing is uploaded. Links with an old reel chapter in them, like `/studio/?c=projects`, go to that chapter on the home page.
 - `/mediapool/` is the owner's way into Media Pool, his own app, where the log of visits and Ask questions is read. It sends a browser that can reach the app on to it, shows anyone else a lock, and asks search engines not to index it.
 
 ## Stack
@@ -20,6 +20,7 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 - **three.js** for the reel and plain WebGL 2 for the fogged window
 - **Geist** Sans / Mono and Instrument Serif Italic
 - **react-icons** for stack and social glyphs
+- **Mediabunny** for reading and writing video in the editor
 
 ## Local development
 
@@ -49,7 +50,7 @@ src/app/
   night/                   # the window, handwriting, sound, timeline and layout
   reel/                    # the 3D reel: cuts.ts holds the timing, scenes/ one file per chapter
   galaxy/                  # the recruiter view
-  studio/                  # sends old suite links to the reel, and holds the old suite
+  studio/                  # the video editor
   mediapool/               # the lock in front of Media Pool
   ask-context.txt/         # plain-text profile the Ask backend reads
   opengraph-image.png      # 1200x630 share card (+ .alt.txt for alt text)
@@ -74,6 +75,17 @@ Edit the experience entries, projects, skills and social links in `src/app/data.
 `isCurrentEntry` checks each role's start and end months against the build month in `NEXT_PUBLIC_NOW_SORTKEY`. Leave `endKey` out for an ongoing role.
 
 The share card is a static `opengraph-image.png` rather than a generated route. GitHub Pages sets `Content-Type` from the file extension, so an extensionless `/opengraph-image` route gets served as `application/octet-stream` and scrapers like LinkedIn reject it.
+
+### The editor
+
+Everything is in `src/app/studio/`.
+
+- `project.ts` holds clips and the changes you can make to them, as plain functions. `saved.ts` reads autosaved projects and drops anything broken. `npm run test:editor` tests both and the beat finder, and needs Node 22.6 or newer.
+- `presets.ts` holds the projects and the files in the media panel.
+- `gl/` draws a frame from a list of layers with WebGL2. To add an effect, describe it in `gl/fx.ts` and write its shader in `gl/shaders.ts`. Its card comes from `public/studio/effect-cards.webp`, six across in the order of `FX` and then `CUTS`.
+- `player.ts` plays the timeline and `save.ts` exports it. Both use the same drawing code and the same sound mix. Browsers that can't pack AAC sound load `@mediabunny/aac-encoder` when somebody saves.
+- `scripts/make-editor-sounds.py` makes six of the sound effects. Press and Thud are CC0 recordings.
+- `public/studio/eyes-720.mp4` is the finished edit with its song, for comparing. The home page plays the 1080p `eyes.mp4` with the song beside it.
 
 ## Deployment
 
