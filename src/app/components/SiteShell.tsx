@@ -4,8 +4,7 @@ import { MotionConfig } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { BUILD_YEAR, withBasePath } from "../data";
-import Backdrop from "./Backdrop";
-import Glass from "./Glass";
+import BackgroundRings from "./BackgroundRings";
 import NavBar from "./NavBar";
 import CommandPalette from "./CommandPalette";
 import { askEndpoint } from "../lib/askApi";
@@ -15,6 +14,24 @@ let firstView = true;
 
 export default function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
+  // Link prefetch gets the route code, but not the artwork in its first frame.
+  useEffect(() => {
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+    if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
+
+    const covers = pathname === "/"
+      ? ["/portrait/ali.webp", "/studio/featured-poster.webp"]
+      : pathname.startsWith("/studio") && !new URLSearchParams(location.search).has("c")
+        ? ["/studio/boston.webp"]
+        : [];
+    for (const cover of covers) {
+      const image = new Image();
+      image.fetchPriority = "low";
+      image.src = withBasePath(cover);
+      void image.decode().catch(() => {});
+    }
+  }, [pathname]);
 
   // Counts each page view for the Site screen in Media Pool, Ali's own app,
   // which reads the log. Opening the site once with ?notrack stops counting
@@ -53,9 +70,10 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
     firstView = false;
   }, [pathname]);
 
-  // Three routes bring their own frame. The home page has its own header over
-  // one moving picture, the Media Pool door is a full screen, and /studio only
-  // sends old links on to the home page.
+  // Three routes bring their own frame. The suite and the Media Pool door are
+  // full viewport screens, and the chooser is a single screen that would
+  // look absurd under a nav offering to take you to the page you are choosing
+  // between.
   const bare =
     pathname?.startsWith("/studio") ||
     pathname?.startsWith("/mediapool") ||
@@ -69,17 +87,15 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
   // through Framer Motion, and none of it checked the preference before.
   return (
     <MotionConfig reducedMotion="user">
-      <Backdrop />
-      <Glass />
+      <BackgroundRings />
       <NavBar />
 
       <main className="relative z-10 overflow-x-clip pt-16">
         {children}
       </main>
 
-      <footer className="river">
-        <img src={withBasePath("/night/river.webp")} alt="" width={1600} height={675} loading="lazy" />
-        <div className="relative mx-auto flex max-w-[1120px] items-center justify-between gap-4 px-5 py-6 text-sm text-white/80 sm:px-8">
+      <footer className="relative z-10 border-t border-[var(--border-hairline)]">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-8 text-sm text-white/65">
           <span>&copy; {BUILD_YEAR} Ali Tleis</span>
           <a className="py-2 hover:text-white" href="#about">Back to top &uarr;</a>
         </div>

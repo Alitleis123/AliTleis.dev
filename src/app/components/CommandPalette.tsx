@@ -6,7 +6,6 @@ import {
   LuArrowUp, LuBriefcase, LuChevronDown, LuClapperboard, LuCornerDownLeft, LuFileText,
   LuFolder, LuLayers, LuList, LuMail, LuMessageCircle, LuSparkles, LuUser, LuX,
 } from "react-icons/lu";
-import { useRouter } from "next/navigation";
 import { withBasePath } from "../data";
 import { scrollBehavior } from "../lib/animations";
 import { useFocusTrap } from "../lib/useFocusTrap";
@@ -153,9 +152,6 @@ function namedProject(q: string, hits: Hit[]): Hit[] {
 /** Below this the span is noise, so the passages answer instead. */
 const ANSWER_FLOOR = 0.22;
 
-/** What the home page calls the same places. */
-const HOME_IDS: Record<string, string> = { "#projects": "upflow2x", "#offclock": "edits", "#resume": "contact", "#contact": "contact" };
-
 const SECTIONS = [
   { id: "about", label: "About", icon: LuUser },
   { id: "timeline", label: "Experience", icon: LuBriefcase, aliases: ["education", "work"] },
@@ -195,7 +191,6 @@ export default function CommandPalette() {
   const [waiting, setWaiting] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const router = useRouter();
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, open);
   const threadRef = useRef<HTMLDivElement>(null);
@@ -550,14 +545,9 @@ export default function CommandPalette() {
     setQuery("");
     setShowSections(false);
     setOpen(false);
-    if (HOME_IDS[href] && document.querySelector("[data-night]")) {
-      window.dispatchEvent(new CustomEvent("night:go", { detail: HOME_IDS[href] }));
-      return;
-    }
     const el = document.querySelector(href);
     if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
-    // The reel has no Skills or About, so the recruiter view opens for those.
-    else router.push(`/galaxy/${href}`);
+    else window.location.assign(href);
   }
 
   return (

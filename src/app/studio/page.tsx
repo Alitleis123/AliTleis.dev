@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
-import { SITE_URL } from "../data";
-import Moved from "./Moved";
+import { Suspense } from "react";
+import Studio from "./Studio";
+import FeaturedEdit from "./FeaturedEdit";
 
-/** The editing suite is part of the home page now. Links people saved still get there. */
 export const metadata: Metadata = {
   title: "Ali Tleis · Editing suite",
-  robots: { index: false },
-  alternates: { canonical: `${SITE_URL}/` },
+  description:
+    "Watch Ali Tleis's Attack on Titan edit, compare it with the source shots, or play a 75-second portfolio reel with seven chapters.",
+  alternates: { canonical: "/studio/" },
 };
 
 export default function StudioPage() {
-  return <Moved />;
+  return (
+    <Suspense fallback={<FeaturedEdit />}>
+      <Studio />
+    </Suspense>
+  );
 }
