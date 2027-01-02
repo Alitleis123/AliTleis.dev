@@ -9,8 +9,8 @@
     "postbuild": "node scripts/fix-prefetch-paths.mjs",
     "start": "next start",
     "lint": "eslint",
+    "test:editor": "node --test --experimental-strip-types src/app/studio/project.test.ts",
     "optimize:images": "node scripts/optimize-images.mjs",
-    "grade:plates": "node scripts/grade-studio-plates.mjs",
     "build:search": "node --experimental-strip-types scripts/build-search-index.mjs",
     "stats:tiktok": "node scripts/fetch-tiktok-stats.mjs"
   },
