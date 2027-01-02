@@ -39,9 +39,9 @@ export const STRIPS = { [SHOTS_FILE]: { src: at("source-strip.webp"), w: 128, h:
 function eyes(): Clip[] {
   const shots = SHOTS.map(([a, b], i) => clip({ track: "V1", at: a, len: b - a, media: `shot-${i}`, from: a / FPS }));
   const on = (i: number, c: Partial<Clip>) => { shots[i] = { ...shots[i], ...c }; };
-  on(1, { cut: { id: "zoom", len: 14 } });
-  on(2, { cut: { id: "flash", len: 10 }, fx: [newFx("glow"), newFx("punch")] });
-  on(3, { cut: { id: "left", len: 12 }, fx: [newFx("shake")] });
+  on(1, { auto: true, cut: { id: "zoom", len: 14 } });
+  on(2, { auto: true, cut: { id: "flash", len: 10 }, fx: [newFx("glow"), newFx("punch")] });
+  on(3, { auto: true, cut: { id: "left", len: 12 }, fx: [newFx("shake")] });
   return [...shots, clip({ track: "A1", at: 0, len: SHOTS[SHOTS.length - 1][1], media: "eyes" })];
 }
 

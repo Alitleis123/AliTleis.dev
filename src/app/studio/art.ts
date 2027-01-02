@@ -4,7 +4,7 @@ import { FPS, clamp, end, keysOf, timeAt, type Clip, type TrackId } from "./proj
 
 export const RULER = 26;
 export type Row = { track: TrackId; top: number; h: number };
-const AMBER = "#ffba76";
+const AMBER = "#f2a93b";
 
 const thumb = (x: CanvasRenderingContext2D, s: Strip, t: number, left: number, top: number, w: number, h: number) => {
   const i = clamp(Math.floor(t / s.gap), 0, s.n - 1);
@@ -29,9 +29,9 @@ export function drawTracks(x: CanvasRenderingContext2D, o: { clips: Clip[]; lib:
 
   /* The beats of the song, so a cut can be put on one by eye. */
   if (o.beats.length && (o.beats[1] - o.beats[0]) * zoom > 5) {
-    x.fillStyle = "#ffba7626";
+    x.fillStyle = "#f2a93b26";
     for (const b of o.beats) { const px = X(b); if (px > -1 && px < w) x.fillRect(Math.round(px), RULER, 1, h); }
-    x.fillStyle = "#ffba76b0";
+    x.fillStyle = "#f2a93bb0";
     for (const b of o.beats) { const px = X(b); if (px > -1 && px < w) x.fillRect(Math.round(px) - 1, RULER - 2, 3, 2); }
   }
 
@@ -57,7 +57,7 @@ export function drawTracks(x: CanvasRenderingContext2D, o: { clips: Clip[]; lib:
     }
     if (!sound && m) { const g = x.createLinearGradient(0, top + high * 0.35, 0, top + high); g.addColorStop(0, "#100b0800"); g.addColorStop(1, "#100b08d9"); x.fillStyle = g; x.fillRect(from, top, to - from, high); }
     if (b - a > 26) {
-      x.fillStyle = picked ? "#ffcf99" : "#fffdf8"; x.font = `500 11px ${o.mono}`; x.textBaseline = sound ? "top" : "alphabetic";
+      x.fillStyle = picked ? "#ffc36b" : "#fffdf8"; x.font = `500 11px ${o.mono}`; x.textBaseline = sound ? "top" : "alphabetic";
       const name = c.words ? c.words.text.replace(/\n/g, " ") : m?.name ?? (c.media ? "Missing file" : "Adjustment"), speed = Math.abs(c.speed - 1) > 0.01 || c.back ? ` ${c.back ? "-" : ""}${Math.round(c.speed * 100)}%` : "";
       x.fillText(name + speed, Math.max(a, 0) + 7, sound ? top + 5 : top + high - (picked && keysOf(c).length ? 16 : 7));
     }
@@ -73,7 +73,7 @@ export function drawTracks(x: CanvasRenderingContext2D, o: { clips: Clip[]; lib:
     if (c.track !== r.track || !c.cut) continue;
     const wide = Math.max(9, c.cut.len * zoom), px = X(c.at) - wide / 2, top = r.top + 3;
     if (px > w || px + wide < 0) continue;
-    x.fillStyle = "#ffba76d9"; x.beginPath(); x.roundRect(px, top, wide, 12, 3); x.fill();
+    x.fillStyle = "#f2a93bd9"; x.beginPath(); x.roundRect(px, top, wide, 12, 3); x.fill();
     x.fillStyle = "#1b110a"; x.beginPath(); const mid = px + wide / 2; x.moveTo(mid - 4, top + 3); x.lineTo(mid, top + 6); x.lineTo(mid - 4, top + 9); x.moveTo(mid + 4, top + 3); x.lineTo(mid, top + 6); x.lineTo(mid + 4, top + 9); x.fill();
   }
 }

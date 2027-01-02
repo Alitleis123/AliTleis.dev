@@ -4,11 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
 import {
-  LuArrowUpRight, LuCopy, LuDownload, LuFilm, LuMagnet, LuMousePointer2, LuMoveHorizontal, LuPlus, LuRedo2, LuRotateCcw, LuScissors, LuSlidersHorizontal, LuSquareSplitHorizontal, LuTrash2, LuUndo2, LuZoomIn, LuZoomOut,
+  LuArrowLeft, LuCopy, LuDownload, LuFilm, LuMagnet, LuMousePointer2, LuMoveHorizontal, LuPlus, LuRedo2, LuRotateCcw, LuScissors, LuSlidersHorizontal, LuSquareSplitHorizontal, LuTrash2, LuUndo2, LuZap, LuZoomIn, LuZoomOut,
 } from "react-icons/lu";
 import ViewSwitch from "../components/ViewSwitch";
 import Wordmark from "../components/Wordmark";
-import { socials, withBasePath } from "../data";
+import { withBasePath } from "../data";
 import { App, useApp } from "./app";
 import type { Tool } from "./editor";
 import Inspector from "./Inspector";
@@ -19,24 +19,23 @@ import SaveDialog from "./SaveDialog";
 import Timeline from "./Timeline";
 import styles from "./suite.module.css";
 
-const POST = `${socials.tiktok}/video/7677287806443539743`;
 const PROJECTS: [ProjectId, string, typeof LuFilm][] = [["eyes", "Attack on Titan edit", LuFilm], ["blank", "Blank project", LuPlus]];
 const TOOLS: [Tool, string, string, typeof LuFilm][] = [["pick", "Move", "V", LuMousePointer2], ["cut", "Cut", "C", LuScissors], ["stretch", "Stretch", "R", LuMoveHorizontal]];
 const SHAPES: [string, [number, number]][] = [["16:9", [1280, 720]], ["9:16", [720, 1280]], ["1:1", [960, 960]]];
 
 /** What you see before you touch anything. */
-function Poster({ start, watch }: { start: () => void; watch: () => void }) {
+function Poster({ hype, start, watch }: { hype: () => void; start: () => void; watch: () => void }) {
   return (
     <div className={styles.poster}>
       <Image fill priority sizes="100vw" src={withBasePath("/studio/featured-poster.webp")} alt="" />
       <div>
         <span className={styles.kicker}>Attack on Titan <i /> 2026</span>
-        <h1>Recut <em>my edit</em></h1>
-        <p>This is the raw footage from my edit with 2.3M views, cut to the song. Move it around, put effects on it, then compare it to mine.</p>
+        <h1>Recut my edit</h1>
+        <p>This is the raw footage from my edit with 2.3M views, cut to the song. One press puts effects on the beat for you. Or do it all yourself and compare it to mine.</p>
         <div className={styles.start}>
-          <button type="button" className={styles.primary} onClick={start}><LuScissors aria-hidden /> Start editing</button>
+          <button type="button" className={styles.primary} onClick={hype}><LuZap aria-hidden /> Make it hit</button>
+          <button type="button" className={styles.second} onClick={start}><LuScissors aria-hidden /> Edit it myself</button>
           <button type="button" onClick={watch}>Watch my version</button>
-          <a href={POST} target="_blank" rel="noopener noreferrer">TikTok <LuArrowUpRight aria-hidden /></a>
         </div>
         <small>Flashing images. Works best on a computer.</small>
       </div>
@@ -52,6 +51,7 @@ function Toolbar({ app }: { app: App }) {
   const { ed } = app;
   return (
     <div className={styles.toolbar} role="toolbar" aria-label="Editing">
+      <div><button type="button" className={styles.hype} title="Put effects on the beat of the song. Every press is another mix" onClick={() => void app.hype()}><LuZap aria-hidden /><span>Make it hit</span></button></div>
       <div className={styles.tools}>
         {TOOLS.map(([id, name, key, Icon]) => <button key={id} type="button" aria-pressed={ed.tool === id} title={`${name} (${key})`} onClick={() => app.use(id)}><Icon aria-hidden /><span>{name}</span></button>)}
       </div>
@@ -77,7 +77,7 @@ function Toolbar({ app }: { app: App }) {
   );
 }
 
-function Editor({ app, poster, leave }: { app: App; poster: boolean; leave: () => void }) {
+function Editor({ app, poster, leave }: { app: App; poster: boolean; leave: (quiet?: boolean) => void }) {
   useApp(app);
   const [saving, setSaving] = useState(false), [watching, setWatching] = useState(false), { ed } = app;
 
@@ -123,7 +123,7 @@ function Editor({ app, poster, leave }: { app: App; poster: boolean; leave: () =
       onClick={(e) => { if (e.detail) (e.target as HTMLElement).closest("button")?.blur(); }}
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void app.bring(e.dataTransfer.files); }}>
       <header className={styles.top}>
-        <Link href="/" aria-label="Ali Tleis, home"><Wordmark /></Link>
+        <Link href="/#edits" className={styles.back}><LuArrowLeft aria-hidden /><Wordmark /><span>Back to the reel</span></Link>
         <nav aria-label="Projects">
           {PROJECTS.map(([id, name, Icon]) => <button key={id} type="button" aria-current={app.id === id ? "page" : undefined} onClick={() => { leave(); setWatching(false); if (app.id !== id) app.open(id); }}><Icon aria-hidden /><span>{name}</span></button>)}
         </nav>
@@ -135,7 +135,7 @@ function Editor({ app, poster, leave }: { app: App; poster: boolean; leave: () =
       <main className={styles.desk}>
         <Side app={app} />
         <Monitor app={app}>
-          {poster && !watching && <Poster start={leave} watch={() => setWatching(true)} />}
+          {poster && !watching && <Poster hype={() => { leave(true); void app.hype(); }} start={() => leave()} watch={() => setWatching(true)} />}
           {watching && <Watch app={app} close={() => { setWatching(false); leave(); }} />}
         </Monitor>
         <Inspector app={app} />
@@ -182,5 +182,5 @@ export default function Suite() {
     </main>
   );
   if (!app) return <main className={`st-root ${styles.suite}`} data-poster aria-busy />;
-  return <Editor app={app} poster={poster && app.id === "eyes"} leave={() => { if (poster && app.id === "eyes") app.say(matchMedia("(hover: hover)").matches ? "Space plays it. Click a clip to change it." : "Tap a clip to change it."); setPoster(false); }} />;
+  return <Editor app={app} poster={poster && app.id === "eyes"} leave={(quiet) => { if (poster && !quiet && app.id === "eyes") app.say(matchMedia("(hover: hover)").matches ? "Space plays it. Click a clip to change it." : "Tap a clip to change it."); setPoster(false); }} />;
 }

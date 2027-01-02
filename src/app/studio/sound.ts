@@ -1,4 +1,4 @@
-import type { Library } from "./media";
+import { peakAt, type Library } from "./media";
 import { FPS, clamp, end, num, timeAt, type Clip, type Num, type TrackId } from "./project";
 
 /** The frame each beat falls on. They follow the song, so moving or cutting it moves them too. */
@@ -10,6 +10,17 @@ export function beatsOf(clips: Clip[], lib: Library): number[] {
     for (let t = b.first + Math.ceil((c.from - b.first) / b.gap - 1e-6) * b.gap; t < timeAt(c, c.len); t += b.gap) out.push(c.at + ((t - c.from) / c.speed) * FPS);
   }
   return out.sort((a, b) => a - b);
+}
+
+/** How loud it is over the sixth of a second that starts at frame `f`. */
+export function loudAt(clips: Clip[], lib: Library, off: Set<TrackId>, f: number) {
+  let sum = 0;
+  for (const c of clips) {
+    const s = lib.has(c.media);
+    if (!s?.peaks || off.has(c.track)) continue;
+    for (let i = 0; i < 15; i++) { const x = f + i / 3 - c.at; if (x >= 0 && x < c.len) sum += peakAt(s, timeAt(c, x)) * num(c.gain, x); }
+  }
+  return sum;
 }
 
 /** Frames since the last beat. */

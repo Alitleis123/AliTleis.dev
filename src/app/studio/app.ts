@@ -5,7 +5,8 @@ import { Library, type Media } from "./media";
 import { Player } from "./player";
 import { FINAL, MEDIA, PROJECTS, STRIPS, type ProjectId } from "./presets";
 import { FPS, clamp, end, keysOf, newFx, place, remove, retime, split, swap, total, trim, type Clip, type TrackId } from "./project";
-import { beatsOf } from "./sound";
+import { MIXES, firstHit, mix } from "./mix";
+import { beatsOf, loudAt } from "./sound";
 import { allFiles, dropFile, keepFile } from "./files";
 
 export type Panel = "media" | "fx" | "cuts" | "words" | "clip";
@@ -151,6 +152,24 @@ export class App {
     ed.picked = new Set(twins.map((c) => c.id)); ed.edit(place(ed.clips, twins));
   }
 
+  private presses = 0;
+  /** Puts effects and transitions on the song, all through the timeline, and plays it. Every press is another look. */
+  async hype() {
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!this.ed.clips.some((c) => c.media && c.track[0] === "V")) return this.say("Add a few clips first.");
+    /* Browsers only let sound start from a press, so it plays before the song is here. */
+    if (!calm && !this.playing) void this.player?.play();
+    const { ed } = this;
+    await Promise.all(ed.clips.map((c) => this.lib.get(c.media)).filter((m) => m?.kind === "audio").map((m) => this.lib.load(m!).catch(() => {})));
+    if (ed !== this.ed) return;
+    const look = MIXES[this.presses++ % MIXES.length], next = mix(ed.clips, look, (c) => loudAt(ed.clips, this.lib, ed.off, c.at));
+    if (next === ed.clips) return this.say("You've changed every clip yourself, so they stay as they are.");
+    ed.edit(next);
+    this.say(`${look.name} mix. Press it again for another one.`);
+    const at = firstHit(next);
+    if (calm && at !== undefined) this.seek(at);
+  }
+
   addFx(type: string, id = this.ed.target?.id) {
     if (!id) return this.say("Move the line over a clip first.");
     this.ed.addFx(id, type);
@@ -220,11 +239,11 @@ export class App {
       ed.picked = new Set([c.id]);
       return place(ed.clips, [c]);
     }
-    if (kind === "fx") { const c = h.clip; if (!c || c.track[0] === "A") return; ed.picked = new Set([c.id]); return ed.clips.map((x) => (x.id === c.id ? { ...x, fx: [...x.fx, newFx(id)] } : x)); }
+    if (kind === "fx") { const c = h.clip; if (!c || c.track[0] === "A") return; ed.picked = new Set([c.id]); return ed.clips.map((x) => (x.id === c.id ? { ...x, auto: undefined, fx: [...x.fx, newFx(id)] } : x)); }
     const c = h.cut ?? h.clip;
     if (!c || c.track[0] === "A") return;
     ed.picked = new Set([c.id]);
-    return ed.clips.map((x) => (x.id === c.id ? { ...x, cut: { id, len: ed.cutLength(id) } } : x));
+    return ed.clips.map((x) => (x.id === c.id ? { ...x, auto: undefined, cut: { id, len: ed.cutLength(id) } } : x));
   }
 
   async bring(files: Iterable<File>) {

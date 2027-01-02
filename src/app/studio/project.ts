@@ -45,6 +45,8 @@ export type Clip = {
   fx: Fx[];
   /** The transition out of whatever comes right before it. */
   cut?: { id: string; len: number };
+  /** The "Make it hit" button did the look of this one, so it may do it again. */
+  auto?: boolean;
 };
 
 export type Project = { id: string; name: string; size: [number, number]; clips: Clip[] };

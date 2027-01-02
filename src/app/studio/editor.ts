@@ -88,7 +88,8 @@ export class Editor {
   use(tool: Tool) { this.tool = tool; this.tell(); }
   toggle(t: TrackId) { if (!this.off.delete(t)) this.off.add(t); this.off = new Set(this.off); this.tell(); }
 
-  change(id: string, f: (c: Clip) => Clip, what = "") { this.edit(this.clips.map((c) => (c.id === id ? f(c) : c)), what && what + id); }
+  /** Changes one clip by hand, which makes its look yours to keep. */
+  change(id: string, f: (c: Clip) => Clip, what = "") { this.edit(this.clips.map((c) => (c.id === id ? { ...f(c), auto: undefined } : c)), what && what + id); }
 
   /** The clip that effects go to: the one you picked, or the picture under the line. */
   get target() {

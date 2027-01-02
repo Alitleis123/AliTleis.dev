@@ -35,7 +35,7 @@ function readClip(x: unknown): Clip[] {
     words: text(x.words), x: number(x.x, 0), y: number(x.y, 0), scale: number(x.scale, 1), rot: number(x.rot, 0), opacity: number(x.opacity, 1), gain: number(x.gain, 1),
     blend: one(x.blend, ["normal", "add", "screen", "multiply", "overlay", "difference"], "normal"), fit: one(x.fit, ["cover", "contain"], "cover"), flip: x.flip === true,
     crop: d.crop.map((_, i) => (Array.isArray(x.crop) && real(x.crop[i]) ? Math.min(0.95, Math.max(0, x.crop[i])) : 0)) as Clip["crop"],
-    fadeIn: whole(x.fadeIn, 0), fadeOut: whole(x.fadeOut, 0), fx: Array.isArray(x.fx) ? x.fx.flatMap(effect) : [], cut: cut && { id: cut.id as string, len: whole(cut.len, 12, 2) },
+    fadeIn: whole(x.fadeIn, 0), fadeOut: whole(x.fadeOut, 0), fx: Array.isArray(x.fx) ? x.fx.flatMap(effect) : [], cut: cut && { id: cut.id as string, len: whole(cut.len, 12, 2) }, auto: x.auto === true || undefined,
   }];
 }
 
