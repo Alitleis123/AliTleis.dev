@@ -1,6 +1,7 @@
 import { CUTS } from "./gl/cuts";
 import { FX } from "./gl/fx";
 import type { Library, Media } from "./media";
+import { readSaved } from "./saved";
 import { clip, end, place, swap, uid, type Clip, type Fx, type Project, type TrackId } from "./project";
 
 export type Tool = "pick" | "cut" | "stretch";
@@ -32,10 +33,10 @@ export class Editor {
   version = 0;
 
   constructor(readonly project: Project, private lib: Library) {
-    let kept: { clips: Clip[]; size: [number, number] } | undefined;
-    try { kept = JSON.parse(localStorage.getItem(KEEP + project.id) ?? "null") ?? undefined; } catch { /* Start fresh. */ }
-    /* Files from a visitor's device may be gone. */
-    this.clips = kept?.clips.filter((c) => !c.media || lib.get(c.media)) ?? project.clips;
+    let kept: ReturnType<typeof readSaved>;
+    try { kept = readSaved(localStorage.getItem(KEEP + project.id)); } catch { /* Not allowed to look. */ }
+    /* A visitor's own files open a little later, so clips that use them stay even when they aren't there yet. */
+    this.clips = kept?.clips ?? project.clips;
     this.size = kept?.size ?? project.size;
   }
 
@@ -74,6 +75,13 @@ export class Editor {
     this.tell();
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => { try { localStorage.setItem(KEEP + this.project.id, JSON.stringify({ clips: this.clips, size: this.size })); } catch { /* Full, or not allowed. */ } }, 300);
+  }
+  /** Takes a file out of the project for good, out of the undo steps too. */
+  forget(media: string) {
+    if (![this.clips, ...this.past, ...this.future].some((l) => l.some((c) => c.media === media))) return;
+    const without = (clips: Clip[]) => clips.filter((c) => c.media !== media);
+    this.past = this.past.map(without); this.future = this.future.map(without); this.clips = without(this.clips);
+    this.keep();
   }
   /** Puts it back the way it came. It can be undone. */
   reset() { this.picked.clear(); this.edit(this.project.clips); }

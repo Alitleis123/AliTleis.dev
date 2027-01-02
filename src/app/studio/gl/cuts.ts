@@ -1,4 +1,4 @@
-import type { CutDef } from "./types";
+import type { CutDef } from "./types.ts";
 
 export const CUTS: CutDef[] = [
   { id: "dissolve", name: "Dissolve", both: true, frames: 18, blurb: "Fade one shot into the next" },

@@ -107,6 +107,8 @@ export class Library {
     return s;
   }
 
+  forget(id: string) { this.list = this.list.filter((m) => m.id !== id); this.files.delete(id); this.open.delete(id); this.blobs.delete(id); this.changed(); }
+
   /** Opens a file from the visitor's device. Nothing is uploaded. */
   async bring(file: Blob, name: string, id: string): Promise<Media> {
     const kind = file.type.startsWith("image/") ? "image" : file.type.startsWith("audio/") ? "audio" : "video";

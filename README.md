@@ -78,10 +78,10 @@ The share card is a static `opengraph-image.png` rather than a generated route. 
 
 Everything is in `src/app/studio/`.
 
-- `project.ts` holds clips and the changes you can make to them, as plain functions. `npm run test:editor` tests it and needs Node 22.6 or newer.
+- `project.ts` holds clips and the changes you can make to them, as plain functions. `saved.ts` reads autosaved projects and drops anything broken. `npm run test:editor` tests both and the beat finder, and needs Node 22.6 or newer.
 - `presets.ts` holds the three projects and the files in the media panel.
 - `gl/` draws a frame from a list of layers with WebGL2. To add an effect, describe it in `gl/fx.ts` and write its shader in `gl/shaders.ts`. Its card comes from `public/studio/effect-cards.webp`, six across in the order of `FX` and then `CUTS`.
-- `player.ts` plays the timeline and `save.ts` exports it. Both use the same drawing code and the same sound mix.
+- `player.ts` plays the timeline and `save.ts` exports it. Both use the same drawing code and the same sound mix. Browsers that can't pack AAC sound load `@mediabunny/aac-encoder` when somebody saves.
 - `scripts/make-editor-sounds.py` makes six of the sound effects. Press and Thud are CC0 recordings.
 
 ## Deployment

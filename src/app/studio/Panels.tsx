@@ -56,24 +56,27 @@ function MediaPanel({ app }: { app: App }) {
       {target && <p className={styles.hint}>Click a shot to swap it into <b>{app.lib.get(target.media)?.name}</b>.</p>}
       {!app.ed.clips.length && <p className={styles.hint}>Drag something onto the timeline, or click it to add it at the line.</p>}
       {groups.map((g) => {
-        const list = app.lib.list.filter((m) => m.group === g), sound = list[0].kind === "audio";
+        const list = app.lib.list.filter((m) => m.group === g), sounds = list.filter((m) => m.kind === "audio"), shots = list.filter((m) => m.kind !== "audio");
         return (
           <section key={g}>
             <h3>{g} <small>{list.length}</small></h3>
-            <div className={sound ? styles.sounds : styles.shots}>
-              {list.map((m) => sound ? (
+            {!!sounds.length && <div className={styles.sounds}>
+              {sounds.map((m) => (
                 <div key={m.id} className={styles.sound}>
                   <button type="button" aria-label={heard === m.id ? `Stop ${m.name}` : `Listen to ${m.name}`} onClick={() => listen(m)}>{heard === m.id ? <LuSquare fill="currentColor" /> : <LuPlay fill="currentColor" />}</button>
                   <button type="button" onPointerDown={(e) => app.lift(e, { kind: "media", id: m.id, name: m.name })} onClick={() => void app.addMedia(m)} title="Add at the line">{m.name}<span>{length(m)}</span></button>
                 </div>
-              ) : (
+              ))}
+            </div>}
+            {!!shots.length && <div className={styles.shots}>
+              {shots.map((m) => (
                 <button key={m.id} type="button" className={styles.shot} title={target ? "Swap it into the clip you picked" : "Add at the line"}
                   onPointerDown={(e) => app.lift(e, { kind: "media", id: m.id, name: m.name })}
                   onClick={() => { if (target) { void app.lib.load(m).then(() => app.ed.swapMedia(target.id, m)); app.hide(); } else void app.addMedia(m); }}>
                   <Thumb app={app} m={m} /><span>{m.name}</span><small>{length(m)}</small>
                 </button>
               ))}
-            </div>
+            </div>}
           </section>
         );
       })}

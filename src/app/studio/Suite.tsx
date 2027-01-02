@@ -92,6 +92,8 @@ function Editor({ app, poster, leave }: { app: App; poster: boolean; leave: () =
     else if (mod && k === "d") app.copy();
     else if (mod && k === "a") ed.pick(ed.clips.map((c) => c.id));
     else if (mod && (k === "b" || k === "k")) app.cutHere();
+    else if (!mod && (e.code === "BracketLeft" || e.code === "BracketRight")) app.edge(e.code === "BracketLeft" ? "start" : "end", e.altKey);
+    else if (!mod && e.altKey && (k === "arrowleft" || k === "arrowright")) app.nudge((k === "arrowleft" ? -1 : 1) * (e.shiftKey ? 10 : 1));
     else if (mod || e.altKey) return;
     else if (k === "k") app.toggle();
     else if (k === "s") app.cutHere();

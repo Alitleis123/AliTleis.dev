@@ -1,4 +1,4 @@
-import type { FxDef, Param } from "./types";
+import type { FxDef, Param } from "./types.ts";
 
 function slider(id: string, name: string, def: number, min = 0, max = 1, step = 0.01, unit?: string): Param {
   return { id, name, min, max, step, def, unit };

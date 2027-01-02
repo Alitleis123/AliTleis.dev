@@ -49,10 +49,12 @@ export default function Monitor({ app, children }: { app: App; children?: React.
 
   /* Dragging the picture moves the clip that is picked, if it is one you would want to move. */
   function drag(e: React.PointerEvent) {
+    if (e.button || !e.isPrimary) return;
     const c = app.ed.chosen.find((k) => k.track !== "V1" && k.track[0] === "V" && (k.media || k.words) && k.at <= app.frame && app.frame < end(k));
     const from = [e.clientX, e.clientY], b = canvas.current!.getBoundingClientRect(), base = app.ed.clips;
     let next = base, moved = false;
     const move = (p: PointerEvent) => {
+      if (p.pointerId !== e.pointerId) return;
       if (!c || (!moved && Math.hypot(p.clientX - from[0], p.clientY - from[1]) < 4)) return;
       moved = true;
       const f = clamp(app.frame - c.at, 0, c.len - 1), set = (n: typeof c.x, by: number) => { const v = num(n, f) + by; return setNum(n, f, app.ed.snap && Math.abs(v) < 0.012 ? 0 : v); };

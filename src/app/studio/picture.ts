@@ -2,7 +2,7 @@ import type { VideoSample, VideoSampleSink } from "mediabunny";
 import { CUTS } from "./gl/cuts";
 import type { Compositor, Layer, Tex } from "./gl/types";
 import type { Library } from "./media";
-import { FPS, before, clamp, end, envelope, num, timeAt, type Clip, type TrackId } from "./project";
+import { FPS, before, clamp, end, envelope, joined, num, timeAt, type Clip, type TrackId } from "./project";
 import { beatsOf, sinceBeat } from "./sound";
 import { drawWords, stage } from "./words";
 
@@ -16,7 +16,8 @@ const both = new Set(CUTS.filter((c) => c.both).map((c) => c.id));
 export function plan(clips: Clip[], lib: Library, off: Set<TrackId>, f: number): Shot[] {
   const out: Shot[] = [];
   const add = (clip: Clip, slot: string, cut?: Layer["cut"]) => {
-    const n = f - clip.at, span = lib.spans(clip.media ?? ""), inside = clamp(n, 0, clip.len), t = clip.ramp === "even" ? timeAt(clip, n) : timeAt(clip, inside);
+    /* Backwards, a frame ends where it started. Past its ends a ramp would run off at full speed, so it holds. */
+    const n = f - clip.at, span = lib.spans(clip.media ?? ""), x = clip.back ? n + 1 : n, t = timeAt(clip, clip.ramp === "even" ? x : clamp(x, 0, clip.len));
     /* Past the footage it holds the last picture. The small step keeps it off the edge between two frames. */
     const time = span ? clamp(t + 0.004, span.from, span.to - 0.5 / FPS) : 0;
     out.push({ clip, f: n, key: `${lib.get(clip.media)?.file} ${clip.track} ${slot}`, time, cut });
@@ -24,13 +25,13 @@ export function plan(clips: Clip[], lib: Library, off: Set<TrackId>, f: number):
   for (const track of BOTTOM_UP) {
     if (off.has(track)) continue;
     const row = clips.filter((c) => c.track === track), on = row.find((c) => c.at <= f && f < end(c));
-    /* The transition into this clip, or the one out of it into the next. */
-    const near = (c?: Clip) => { if (!c?.cut) return; const p = (f - c.at) / c.cut.len + 0.5; return p >= 0 && p < 1 ? { c, id: c.cut.id, p } : undefined; };
-    const go = near(on) ?? near(on ? row.find((c) => c.at === end(on)) : undefined);
-    if (!go) { if (on) add(on, "a"); continue; }
-    const last = before(row, go.c);
-    if (both.has(go.id)) { if (last) add(last, "b", { id: go.id, side: "out", p: go.p }); add(go.c, "a", { id: go.id, side: "in", p: go.p }); }
-    else if (on) add(on, "a", { id: go.id, side: on === go.c ? "in" : "out", p: go.p });
+    if (!on) continue;
+    /* The transition this frame is in. The clips on either side may have been cut again since, so it looks past cuts that touch. */
+    const go = row.map((c) => ({ c, p: c.cut ? (f - c.at) / c.cut.len + 0.5 : -1 })).filter(({ c, p }) => p >= 0 && p < 1 && (f < c.at ? joined(row, on, c) : joined(row, c, on))).sort((a, b) => Math.abs(a.p - 0.5) - Math.abs(b.p - 0.5))[0];
+    if (!go) { add(on, "a"); continue; }
+    const { id } = go.c.cut!, p = go.p, past = f >= go.c.at;
+    if (both.has(id)) { const last = past ? before(row, go.c) : on; if (last) add(last, "b", { id, side: "out", p }); add(past ? on : go.c, "a", { id, side: "in", p }); }
+    else add(on, "a", { id, side: past ? "in" : "out", p });
   }
   return out;
 }
@@ -53,7 +54,7 @@ export class Painter {
     const since = sinceBeat(this.beats, f), layers: Layer[] = [];
     for (const s of shots) {
       const c = s.clip, m = this.lib.get(c.media), n = clamp(s.f, 0, c.len - 1);
-      const tex = c.words ? this.words(c, n, f) : m?.kind === "image" ? this.photo(m.id) : m ? video(s) : null;
+      const tex = c.words ? this.words(c, n, f) : m?.kind === "image" ? this.photo(m.id) : m ? video(s) : c.media ? undefined : null;
       if (tex === undefined) continue;
       const fade = Math.min(1, c.fadeIn ? (n + 1) / c.fadeIn : 1, c.fadeOut ? (c.len - n) / c.fadeOut : 1);
       layers.push({
@@ -77,12 +78,12 @@ export class Painter {
 
   private words(c: Clip, n: number, f: number) {
     const { width, height } = this.comp.canvas, w = c.words!, cv = this.pad.canvas;
-    const beat = w.enter === "beat" ? this.beats.filter((b) => b >= c.at - 1.5 && b <= f + 0.5).length : 0;
-    const was = JSON.stringify([w, stage(w, n, beat), width, height]);
+    const late = w.late ?? 0, beat = w.enter === "beat" ? this.beats.filter((b) => b >= c.at - late - 1.5 && b <= f + 0.5).length : 0;
+    const was = JSON.stringify([w, stage(w, n + late, beat), width, height]);
     let t = this.texts.get(c.id);
     if (t?.was === was) return t.tex;
     if (cv.width !== width || cv.height !== height) { cv.width = width; cv.height = height; }
-    drawWords(this.pad, w, n, beat);
+    drawWords(this.pad, w, n + late, beat);
     t = { tex: t?.tex ?? this.comp.tex(), was };
     this.comp.put(t.tex, cv, width, height);
     this.texts.set(c.id, t);
@@ -116,7 +117,7 @@ function* wanted(clips: Clip[], lib: Library, off: Set<TrackId>, key: string, f:
 export class Feed {
   private ready: { f: number; tex: Tex }[] = [];
   private spare: Tex[] = [];
-  private bell?: () => void;
+  private bells: (() => void)[] = [];
   private over = false;
   private halted = false;
   constructor(private comp: Compositor, sink: VideoSampleSink, frames: Iterable<{ f: number; time: number }>, private limit: number, private ahead = 8) { void this.run(sink, frames); }
@@ -127,7 +128,7 @@ export class Feed {
     try {
       for await (const s of sink.samplesAtTimestamps(times())) {
         const f = order.shift()!;
-        while (this.ready.length >= this.ahead && !this.halted) await new Promise<void>((r) => { this.bell = r; });
+        while (this.ready.length >= this.ahead && !this.halted) await this.news();
         if (this.halted) { s?.close(); break; }
         if (!s) continue;
         const tex = this.spare.pop() ?? this.comp.tex();
@@ -138,19 +139,21 @@ export class Feed {
     } catch { /* A file that breaks halfway keeps its last picture. */ }
     this.over = true; this.ring();
   }
-  private ring() { const b = this.bell; this.bell = undefined; b?.(); }
+  private ring() { const b = this.bells; this.bells = []; b.forEach((f) => f()); }
+  private news() { return new Promise<void>((r) => { this.bells.push(r); }); }
 
   /** The newest picture that is due. */
   at(f: number) {
     while (this.ready.length > 1 && this.ready[1].f <= f) { this.spare.push(this.ready.shift()!.tex); this.ring(); }
     return this.ready[0]?.f <= f ? this.ready[0].tex : undefined;
   }
-  /** Waits for the picture of exactly this frame, for an export. */
+  /** Waits for the picture of exactly this frame, for an export. A frame the file can't give keeps the one before it. */
   async exact(f: number) {
     for (;;) {
       const tex = this.at(f);
-      if (this.over || this.ready[0]?.f === f) return tex ?? this.ready[0]?.tex;
-      await new Promise<void>((r) => { this.bell = r; });
+      if (this.halted) return;
+      if (this.over || this.ready.some((r) => r.f >= f)) return tex ?? this.ready[0]?.tex;
+      await this.news();
     }
   }
   get primed() { return this.over || this.ready.length > 2; }

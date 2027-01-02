@@ -10,7 +10,7 @@ import { loadFonts } from "./words";
 export type View = { clips: Clip[]; off: Set<TrackId> };
 
 /** The parts of a clip that decide which pictures and sounds have to be ready. */
-const timing = (clips: Clip[], off: Set<TrackId>) => JSON.stringify([[...off], clips.map((c) => [c.track, c.at, c.len, c.media, c.from, c.speed, c.ramp, c.back, c.cut, c.track[0] === "A" || c.gain, c.fadeIn, c.fadeOut, c.track[0] === "A" && c.gain])]);
+const timing = (clips: Clip[], off: Set<TrackId>, lib: Library) => JSON.stringify([[...off], clips.map((c) => [!!lib.has(c.media), c.track, c.at, c.len, c.media, c.from, c.speed, c.ramp, c.part, c.back, c.cut, c.track[0] === "A" || c.gain, c.fadeIn, c.fadeOut, c.track[0] === "A" && c.gain])]);
 const LIMIT = 1280;
 
 export class Player {
@@ -56,7 +56,7 @@ export class Player {
   changed() {
     if (!this.playing) return void this.refresh();
     const { clips, off } = this.view();
-    if (timing(clips, off) !== this.was) { this.halt(); void this.play(); }
+    if (timing(clips, off, this.lib) !== this.was) { this.halt(); void this.play(); }
   }
 
   /** Draws the frame it is stopped on. If it moved while the pictures were on their way, it goes again. */
@@ -89,9 +89,10 @@ export class Player {
   async play() {
     const { clips, off } = this.view(), stop = total(clips), comp = this.paint?.comp;
     if (!stop || !comp) return;
+    if (this.playing) this.halt();
     if (this.frame >= stop - 1) this.frame = 0;
     const turn = ++this.plays, from = this.frame;
-    this.playing = true; this.was = timing(clips, off); this.tick();
+    this.playing = true; this.was = timing(clips, off, this.lib); this.tick();
     /* Browsers only let sound start from a press, and this is called by one. */
     this.ctx ??= new AudioContext({ latencyHint: "interactive" });
     void this.ctx.resume();

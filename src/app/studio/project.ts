@@ -14,7 +14,7 @@ export type Num = number | Key[];
 
 export type Fx = { id: string; type: string; when: When; /** Frames a hit takes to fade. */ fade: number; off?: boolean; v: Record<string, Num> };
 export type Font = "sans" | "serif" | "mono";
-export type Words = { text: string; font: Font; size: number; color: string; outline: boolean; enter: "cut" | "type" | "rise" | "beat" };
+export type Words = { text: string; font: Font; size: number; color: string; outline: boolean; enter: "cut" | "type" | "rise" | "beat"; /** Frames that ran before this clip, when it is the second half of a cut. */ late?: number };
 /** How a clip spreads its speed: the same all through, fast then slow, slow then fast, or fast at both ends. */
 export type Ramp = "even" | "burst" | "rush" | "dip";
 
@@ -30,6 +30,8 @@ export type Clip = {
   /** Seconds of the file for each second on the timeline. */
   speed: number;
   ramp: Ramp;
+  /** The stretch of the ramp it plays, from 0 to 1. None is all of it. */
+  part?: [number, number];
   back: boolean;
   words?: Words;
   x: Num; y: Num; scale: Num; rot: Num; opacity: Num; gain: Num;
@@ -103,12 +105,25 @@ const RAMPS: Record<Ramp, (u: number) => number> = {
   dip: (u) => 0.16 * u + 0.84 * (0.5 + 4 * (u - 0.5) ** 3),
 };
 
+/** Before its start and past its end a ramp carries on at the speed it had there. */
+function curve(r: Ramp, u: number) {
+  const g = RAMPS[r], edge = { even: [1, 1], burst: [2.68, 0.16], rush: [0.16, 2.68], dip: [2.68, 2.68] }[r];
+  return u < 0 ? edge[0] * u : u > 1 ? 1 + edge[1] * (u - 1) : g(u);
+}
+
 /** How much of the file it runs through, in seconds. */
 export const used = (c: Clip) => (c.len / FPS) * c.speed;
 /** Which moment of its file shows at frame `f` of the clip. */
 export function timeAt(c: Clip, f: number) {
-  const u = RAMPS[c.ramp](f / c.len);
+  const [a, b] = c.part ?? [0, 1], low = curve(c.ramp, a), u = (curve(c.ramp, a + ((b - a) * f) / c.len) - low) / (curve(c.ramp, b) - low);
   return c.from + used(c) * (c.back ? 1 - u : u);
+}
+
+/** The same clip from its frame `a` to its frame `b`, either of which can be outside of it. Every frame keeps its picture. */
+function piece(c: Clip, a: number, b: number): Clip {
+  const len = b - a, x = timeAt(c, a), y = timeAt(c, b), [p, q] = c.part ?? [0, 1], at = (f: number) => p + ((q - p) * f) / c.len;
+  if (c.ramp === "even") return { ...c, len, from: Math.min(x, y) };
+  return { ...c, len, from: Math.min(x, y), speed: (Math.abs(y - x) * FPS) / len, part: [at(a), at(b)] };
 }
 
 /** Splits every clip the line `f` goes through, out of the ones in `ids`. */
@@ -116,12 +131,11 @@ export function split(clips: Clip[], f: number, ids?: Set<string>): Clip[] {
   return clips.flatMap((c) => {
     const n = f - c.at;
     if (n <= 0 || n >= c.len || (ids && !ids.has(c.id))) return [c];
-    const mid = timeAt(c, n), stop = c.from + used(c), rest = c.len - n;
-    const [a, b] = c.back ? [[mid, stop], [c.from, mid]] : [[c.from, mid], [mid, stop]];
-    const part = ([from, to]: number[], len: number) => ({ from, len, speed: ((to - from) * FPS) / len });
+    const late = c.words && { ...c.words, late: (c.words.late ?? 0) + n };
     return [
-      { ...c, ...part(a, n), fadeOut: 0 },
-      { ...shiftKeys(c, n), ...part(b, rest), id: uid(), at: f, fadeIn: 0, cut: undefined, fx: shiftKeys(c, n).fx.map((e) => ({ ...e, id: uid() })) },
+      { ...piece(c, 0, n), fadeOut: 0 },
+      /* Text that was halfway in stays halfway in, and a hit at the start doesn't hit again. */
+      { ...shiftKeys(piece(c, n, c.len), n), id: uid(), at: f, fadeIn: 0, cut: undefined, words: late, fx: shiftKeys(c, n).fx.filter((e) => e.when !== "hit").map((e) => ({ ...e, id: uid() })) },
     ];
   });
 }
@@ -133,18 +147,28 @@ export function trim(c: Clip, side: "start" | "end", f: number, spans: Spans, st
   if (stretch) {
     if (!span) return trim(c, side, f, spans);
     const secs = used(c);
-    len = clamp(len, Math.ceil((secs * FPS) / 8), Math.floor((secs * FPS) / 0.1));
+    len = clamp(len, Math.max(1, Math.ceil((secs * FPS) / 8)), Math.max(1, Math.floor((secs * FPS) / 0.1)));
     const out = { ...c, len, speed: (secs * FPS) / len };
     return side === "start" ? { ...out, at: end(c) - len } : out;
   }
-  /* The side of the file that is being opened up. */
-  const low = (side === "start") !== c.back;
-  if (span) {
-    const room = low ? c.from - span.from : span.to - (c.from + used(c));
-    len = Math.min(len, c.len + Math.floor((Math.max(0, room) * FPS) / c.speed + 1e-6));
-  }
-  const grew = len - c.len, from = low ? c.from - (grew / FPS) * c.speed : c.from;
-  return side === "start" ? { ...shiftKeys(c, -grew), len, from, at: c.at - grew } : { ...c, len, from };
+  const cutTo = (n: number) => (side === "start" ? piece(c, c.len - n, c.len) : piece(c, 0, n));
+  const fits = (n: number) => { const p = cutTo(n); return !span || (p.from > span.from - 1e-6 && p.from + used(p) < span.to + 1e-6); };
+  while (len > c.len && !fits(len)) len--;
+  const out = cutTo(len), grew = len - c.len;
+  return side === "start" ? { ...shiftKeys(out, -grew), at: c.at - grew } : out;
+}
+
+/** Plays a clip at another speed without moving its cuts. It uses less or more of the footage, and only gets shorter when the footage runs out. */
+export function retime(c: Clip, speed: number, spans: Spans): Clip {
+  const span = c.media ? spans(c.media) : undefined, stop = c.from + used(c), want = (c.len / FPS) * speed;
+  const have = Math.min(want, !span ? want : c.back ? stop - span.from : span.to - c.from), len = Math.max(1, Math.round((have * FPS) / speed));
+  return { ...c, len, speed, from: c.back ? Math.max(span?.from ?? 0, stop - (len / FPS) * speed) : c.from };
+}
+
+/** Moves every key on frame `f` to frame `to`. */
+export function moveKeys(c: Clip, f: number, to: number): Clip {
+  const go = (n: Num): Num => (typeof n === "number" || !n.some((k) => k.f === f) ? n : [...n.filter((k) => k.f !== to || k.f === f).map((k) => (k.f === f ? { ...k, f: to } : k))].sort((a, b) => a.f - b.f));
+  return { ...c, ...Object.fromEntries(NUMS.map((k) => [k, go(c[k])])), fx: c.fx.map((e) => ({ ...e, v: Object.fromEntries(Object.entries(e.v).map(([k, n]) => [k, go(n)])) })) };
 }
 
 /** Puts clips down. Whatever was under them on the same track is cut away. */
@@ -169,7 +193,7 @@ export function remove(clips: Clip[], ids: Set<string>, close = false): Clip[] {
 /** Puts other footage in a clip and keeps its length, place, effects and transition. Footage that is too short slows down to fill it. */
 export function swap(c: Clip, media: string, span: Span | undefined): Clip {
   const have = span ? span.to - span.from : Infinity;
-  return { ...c, media, from: span?.from ?? 0, back: false, words: undefined, ramp: span ? c.ramp : "even", speed: Math.min(1, (have * FPS) / c.len) };
+  return { ...c, media, from: span?.from ?? 0, back: false, words: undefined, ramp: span ? c.ramp : "even", part: undefined, speed: Math.min(1, (have * FPS) / c.len) };
 }
 
 /** The closest of `points` to any of `edges`, as how far to move. Nothing within reach is 0. */
@@ -177,6 +201,13 @@ export function snap(edges: number[], points: number[], reach: number) {
   let best = 0, near = reach;
   for (const e of edges) for (const p of points) if (Math.abs(p - e) < near) { near = Math.abs(p - e); best = p - e; }
   return { by: best, to: near < reach ? points.find((p) => edges.some((e) => Math.abs(p - e - best) < 1e-6)) : undefined };
+}
+
+/** Whether nothing but clips that touch lies between these two, so one runs on into the other. */
+export function joined(row: Clip[], a: Clip, b: Clip): boolean {
+  let c: Clip | undefined = a;
+  while (c && c !== b) { const stop: number = end(c); c = row.find((x) => x.at === stop); }
+  return c === b;
 }
 
 /** The clip right before this one, touching it. */

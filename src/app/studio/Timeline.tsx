@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LuEye, LuEyeOff, LuVolume2, LuVolumeX } from "react-icons/lu";
 import { clock, useApp, type App, type Hit } from "./app";
 import { RULER, drawTracks, type Row } from "./art";
-import { FPS, TRACKS, end, place, snap, split, trim, uid, type Clip } from "./project";
+import { FPS, TRACKS, clamp, end, keysOf, moveKeys, place, snap, split, trim, uid, type Clip } from "./project";
 import styles from "./suite.module.css";
 
 /** The tracks that are in use, and one more to put something on. */
@@ -25,7 +25,7 @@ function rowsOf(clips: Clip[], small: boolean, room: number): Row[] {
 export default function Timeline({ app }: { app: App }) {
   useApp(app);
   const { ed, zoom } = app, clips = ed.shown;
-  const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), art = useRef<HTMLCanvasElement>(null), needle = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), art = useRef<HTMLCanvasElement>(null), ruler = useRef<HTMLDivElement>(null), needle = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ left: 0, w: 0, small: false, room: 0 });
   const [line, setLine] = useState<number>();
   /* While something is dragged the tracks stay put under the pointer. */
@@ -60,6 +60,7 @@ export default function Timeline({ app }: { app: App }) {
     const move = () => {
       const el = box.current, x = app.frame * app.zoom;
       if (needle.current) needle.current.style.transform = `translateX(${x}px)`;
+      ruler.current?.setAttribute("aria-valuenow", `${app.frame}`); ruler.current?.setAttribute("aria-valuetext", clock(app.frame));
       if (!el || !app.playing) return;
       if (x > el.scrollLeft + el.clientWidth * 0.86 || x < el.scrollLeft) el.scrollLeft = x - el.clientWidth * 0.14;
     };
@@ -93,13 +94,16 @@ export default function Timeline({ app }: { app: App }) {
   });
 
   function down(e: React.PointerEvent) {
-    if (e.button) return;
+    if (e.button || !e.isPrimary) return;
     const el = e.target as HTMLElement, id = el.closest<HTMLElement>("[data-clip]")?.dataset.clip, c = ed.clips.find((k) => k.id === id), touch = e.pointerType !== "mouse";
     const startX = e.clientX, startY = e.clientY, f0 = frameAt(e.clientX);
     const follow = (move: (p: PointerEvent) => void, up?: (p: PointerEvent, moved: boolean) => void) => {
       let moved = false;
       const go = (p: PointerEvent) => { if (p.pointerId !== e.pointerId) return; if (!moved && Math.hypot(p.clientX - startX, p.clientY - startY) < (touch ? 7 : 4)) return; moved = true; move(p); };
-      const stop = (p: PointerEvent) => { if (p.pointerId !== e.pointerId) return; window.removeEventListener("pointermove", go); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); setLine(undefined); up?.(p, moved && p.type === "pointerup"); };
+      const stop = (p: PointerEvent) => { if (p.pointerId !== e.pointerId) return; window.removeEventListener("pointermove", go); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); window.removeEventListener("pointerdown", second); setLine(undefined); up?.(p, moved && p.type === "pointerup"); };
+      /* A second finger means a pinch, so whatever the first one was doing is off. */
+      const second = (p: PointerEvent) => { if (p.pointerId !== e.pointerId) { const was = Object.create(p, { pointerId: { value: e.pointerId }, type: { value: "pointercancel" } }) as PointerEvent; stop(was); } };
+      window.addEventListener("pointerdown", second);
       window.addEventListener("pointermove", go); window.addEventListener("pointerup", stop); window.addEventListener("pointercancel", stop);
     };
 
@@ -122,6 +126,16 @@ export default function Timeline({ app }: { app: App }) {
     if (e.shiftKey || e.metaKey || e.ctrlKey) return ed.pick([c.id], true);
     if (!ed.picked.has(c.id)) ed.pick([c.id]);
 
+    if (el.dataset.key) {
+      const was = +el.dataset.key, base = ed.clips;
+      let to = was;
+      return follow((p) => {
+        const want = c.at + was + frameAt(p.clientX) - f0, s = ed.snap ? snap([want], points(new Set()), reach) : { by: 0, to: undefined };
+        to = clamp(Math.round(want + s.by) - c.at, 0, c.len - 1);
+        setLine(s.to); ed.attempt(base.map((k) => (k.id === c.id ? moveKeys(k, was, to) : k)));
+      }, (_, done) => { if (done && to !== was) ed.edit(base.map((k) => (k.id === c.id ? moveKeys(k, was, to) : k))); else ed.attempt(); app.player?.pause(); app.seek(c.at + to); });
+    }
+
     const side = el.dataset.side as "start" | "end" | undefined, base = ed.clips;
     if (side) {
       const from = side === "start" ? c.at : end(c);
@@ -134,12 +148,14 @@ export default function Timeline({ app }: { app: App }) {
     }
 
     const going = base.filter((k) => ed.picked.has(k.id)), ids = new Set(going.map((k) => k.id)), first = Math.min(...going.map((k) => k.at)), order = rows.map((r) => r.track);
+    /* Everything of the same kind goes up or down together, and stops when one of them runs out of tracks. */
+    const mine = order.filter((t) => t[0] === c.track[0]).map((t) => order.indexOf(t)), on = going.filter((k) => k.track[0] === c.track[0]).map((k) => order.indexOf(k.track));
     let next = base;
     follow((p) => {
       const copies = p.altKey, want = Math.max(-first, frameAt(p.clientX) - f0);
       const s = ed.snap ? snap(going.flatMap((k) => [k.at + want, end(k) + want]), points(copies ? new Set() : ids), reach) : { by: 0, to: undefined };
-      const by = Math.max(-first, Math.round(want + s.by)), up = order.indexOf(rowAt(p.clientY).track) - order.indexOf(c.track);
-      const moved = going.map((k) => { const t = order[order.indexOf(k.track) + up]; return { ...k, at: k.at + by, track: t && t[0] === k.track[0] ? t : k.track, id: copies ? `${k.id}+` : k.id }; });
+      const by = Math.max(-first, Math.round(want + s.by)), up = clamp(order.indexOf(rowAt(p.clientY).track) - order.indexOf(c.track), mine[0] - Math.min(...on), mine[mine.length - 1] - Math.max(...on));
+      const moved = going.map((k) => { return { ...k, at: k.at + by, track: k.track[0] === c.track[0] ? order[order.indexOf(k.track) + up] : k.track, id: copies ? `${k.id}+` : k.id }; });
       setLine(s.to); next = place(base, moved); ed.attempt(next);
       const el2 = box.current!, b = el2.getBoundingClientRect();
       if (p.clientX > b.right - 30) el2.scrollLeft += 14; else if (p.clientX < b.left + 30) el2.scrollLeft -= 14;
@@ -168,18 +184,19 @@ export default function Timeline({ app }: { app: App }) {
       <div className={styles.scroll} ref={box} data-tool={ed.tool}>
         <div className={styles.inner} ref={inner} style={{ width: wide, height: h }} onPointerDown={down}>
           <canvas ref={art} className={styles.art} style={{ width: view.w || "100%", height: h }} aria-hidden />
-          <div className={styles.ruler} role="slider" tabIndex={0} aria-label="Playhead" aria-valuemin={0} aria-valuemax={app.stop} aria-valuenow={Math.min(app.frame, app.stop)} aria-valuetext={clock(app.frame)}
+          <div ref={ruler} className={styles.ruler} role="slider" tabIndex={0} aria-label="Playhead" aria-valuemin={0} aria-valuemax={app.stop} aria-valuenow={Math.min(app.frame, app.stop)} aria-valuetext={clock(app.frame)}
             onKeyDown={(e) => { if (e.key === "Home") app.seek(0); if (e.key === "End") app.seek(app.stop); }} />
           {clips.map((c) => {
             const r = rows.find((k) => k.track === c.track);
             if (!r || (end(c) * zoom < view.left - 200) || (c.at * zoom > view.left + view.w + 200)) return null;
-            const on = ed.picked.has(c.id), name = c.words?.text ?? app.lib.get(c.media)?.name ?? "Adjustment";
+            const on = ed.picked.has(c.id), name = c.words?.text ?? app.lib.get(c.media)?.name ?? (c.media ? "Missing file" : "Adjustment");
             return (
               <div key={c.id} data-clip={c.id} data-on={on} className={styles.clip} role="button" tabIndex={0} aria-pressed={on}
                 aria-label={`${name}, ${c.track}, starts at ${clock(c.at)}, ${(c.len / FPS).toFixed(1)} seconds`}
                 onKeyDown={(e) => { if (e.key === "Enter") ed.pick([c.id], e.shiftKey); }}
                 style={{ left: c.at * zoom, top: r.top, width: Math.max(3, c.len * zoom), height: r.h }}>
                 <i data-side="start" /><i data-side="end" />
+                {on && ed.picked.size === 1 && keysOf(c).map((f) => <b key={f} data-key={f} title="Keyframe" style={{ left: f * zoom }} />)}
               </div>
             );
           })}

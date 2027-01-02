@@ -1,5 +1,5 @@
 import type { Library } from "./media";
-import { FPS, end, num, timeAt, used, type Clip, type Num, type TrackId } from "./project";
+import { FPS, clamp, end, num, timeAt, type Clip, type Num, type TrackId } from "./project";
 
 /** The frame each beat falls on. They follow the song, so moving or cutting it moves them too. */
 export function beatsOf(clips: Clip[], lib: Library): number[] {
@@ -7,7 +7,7 @@ export function beatsOf(clips: Clip[], lib: Library): number[] {
   for (const c of clips) {
     const b = lib.get(c.media)?.beat;
     if (!b || c.back) continue;
-    for (let t = b.first + Math.ceil((c.from - b.first) / b.gap - 1e-6) * b.gap; t < c.from + used(c); t += b.gap) out.push(c.at + ((t - c.from) / c.speed) * FPS);
+    for (let t = b.first + Math.ceil((c.from - b.first) / b.gap - 1e-6) * b.gap; t < timeAt(c, c.len); t += b.gap) out.push(c.at + ((t - c.from) / c.speed) * FPS);
   }
   return out.sort((a, b) => a - b);
 }
@@ -37,17 +37,26 @@ export function schedule(ctx: BaseAudioContext, out: AudioNode, clips: Clip[], l
   const going: AudioBufferSourceNode[] = [];
   for (const c of clips) {
     const s = lib.has(c.media), a = s?.sound;
-    if (!a || off.has(c.track) || end(c) <= f || c.ramp !== "even") continue;
+    if (!a || off.has(c.track) || end(c) <= f) continue;
     const skip = Math.max(0, f - c.at), start = when + (c.at + skip - f) / FPS, len = (c.len - skip) / FPS;
     const src = new AudioBufferSourceNode(ctx, { buffer: c.back ? reversed(a) : a, playbackRate: c.speed }), gain = new GainNode(ctx, { gain: 0 });
     const level = (x: number) => num(c.gain, x) * Math.min(1, c.fadeIn ? x / c.fadeIn : 1, c.fadeOut ? (c.len - x) / c.fadeOut : 1);
     const at = (x: number) => start + (x - skip) / FPS;
-    const stops = [...new Set([c.fadeIn, c.len - c.fadeOut, c.len, ...points(c.gain).flatMap((k) => [k - 6, k, k + 6])])].filter((x) => x > skip && x <= c.len).sort((p, q) => p - q);
+    /* Two fades that overlap meet somewhere in the middle. */
+    const meet = c.fadeIn + c.fadeOut > c.len ? [(c.len * c.fadeIn) / (c.fadeIn + c.fadeOut)] : [];
+    const stops = [...new Set([c.fadeIn, c.len - c.fadeOut, c.len, ...meet, ...points(c.gain).flatMap((k) => [k - 6, k, k + 6])])].filter((x) => x > skip && x <= c.len).sort((p, q) => p - q);
     gain.gain.setValueAtTime(level(skip), start);
     for (const x of stops) gain.gain.linearRampToValueAtTime(Math.max(0, level(x)), at(x));
+    /* A ramp changes the speed from frame to frame, and the pitch goes with it, like tape. */
+    if (c.ramp !== "even") {
+      const rate = (x: number) => clamp(Math.abs(timeAt(c, x + 0.5) - timeAt(c, x - 0.5)) * FPS, 0.01, 64);
+      src.playbackRate.setValueAtTime(rate(skip), start);
+      for (let x = Math.floor(skip) + 1; x <= c.len; x++) src.playbackRate.linearRampToValueAtTime(rate(x), at(x));
+    }
     const t = timeAt(c, skip);
     src.connect(gain).connect(out);
-    src.start(start, Math.max(0, c.back ? a.duration - t : t), len * c.speed);
+    src.start(start, Math.max(0, c.back ? a.duration - t : t), c.ramp === "even" ? len * c.speed : undefined);
+    src.stop(start + len);
     going.push(src);
   }
   return () => going.forEach((s) => { try { s.stop(); } catch { /* It never started. */ } s.disconnect(); });

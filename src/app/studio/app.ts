@@ -4,9 +4,9 @@ import type { When } from "./gl/types";
 import { Library, type Media } from "./media";
 import { Player } from "./player";
 import { FINAL, MEDIA, PROJECTS, STRIPS, type ProjectId } from "./presets";
-import { FPS, clamp, end, place, remove, split, swap, total, type Clip, type TrackId } from "./project";
+import { FPS, clamp, end, keysOf, place, remove, retime, split, swap, total, trim, type Clip, type TrackId } from "./project";
 import { beatsOf } from "./sound";
-import { allFiles, keepFile } from "./files";
+import { allFiles, dropFile, keepFile } from "./files";
 
 export type Panel = "media" | "fx" | "cuts" | "words" | "clip";
 /** Something on its way from a panel to the timeline. */
@@ -33,6 +33,8 @@ export class App {
   beats: number[] = [];
   /** The timeline says what is under a point on the screen. */
   hit: (x: number, y: number) => Hit | undefined = () => undefined;
+  /** Whether the visitor's own files from last time are back. */
+  private restored = false;
   private heard = new Set<() => void>();
   private ticks = new Set<() => void>();
   private stopEd = () => {};
@@ -45,8 +47,7 @@ export class App {
     this.open(id);
     void allFiles().then(async (files) => {
       for (const f of files) await this.lib.bring(f.file, f.name, f.id).catch(() => {});
-      /* A project that uses those files was opened without them. */
-      if (files.length) { this.open(this.id); }
+      this.restored = true; this.tell();
     });
   }
 
@@ -70,7 +71,7 @@ export class App {
   }
   /** Opens every file the timeline uses. */
   load() { for (const c of this.ed.clips) { const m = this.lib.get(c.media); if (m) void this.lib.load(m).catch(() => this.say(`${m.name} didn't load. Check your connection.`)); } }
-  get loading() { return this.ed.clips.some((c) => c.media && !this.lib.has(c.media)); }
+  get loading() { return this.ed.clips.some((c) => c.media && !this.lib.has(c.media) && (this.lib.get(c.media) || !this.restored)); }
 
   attach(canvas: HTMLCanvasElement) {
     const p = new Player(canvas, this.lib, () => ({ clips: this.ed.shown, off: this.ed.off }));
@@ -107,12 +108,36 @@ export class App {
     if (to !== undefined) this.seek(to);
   }
 
-  /** Cuts whatever is picked at the line, or everything under it when nothing is. */
+  /** Cuts whatever is picked at the line, or the pictures under it when nothing there is. Sound is only cut when it is picked, so the song stays whole. */
   cutHere() {
-    const { ed } = this, f = this.frame, picked = ed.chosen.filter((c) => c.at < f && end(c) > f);
-    const next = split(ed.clips, f, new Set((picked.length ? picked : ed.clips).map((c) => c.id)));
-    if (next.length === ed.clips.length) return this.say("Move the line over a clip to cut it.");
-    ed.edit(next);
+    const { ed } = this, f = this.frame, under = ed.clips.filter((c) => c.at < f && end(c) > f), picked = under.filter((c) => ed.picked.has(c.id));
+    const cut = picked.length ? picked : under.filter((c) => c.track[0] === "V");
+    if (!cut.length) return this.say(under.length ? "Pick the sound first to cut it." : "Move the line over a clip to cut it.");
+    ed.edit(split(ed.clips, f, new Set(cut.map((c) => c.id))));
+  }
+  /** Brings the start or the end of what is picked to the line, or trims it there. The bracket keys do this in After Effects. */
+  edge(side: "start" | "end", cut: boolean) {
+    const { ed } = this, f = this.frame, on = ed.chosen.length ? ed.chosen : ed.target ? [ed.target] : [];
+    if (!on.length) return this.say("Pick a clip first.");
+    if (cut) return ed.edit(place(ed.clips, on.filter((c) => (side === "start" ? f < end(c) : f > c.at)).map((c) => trim(c, side, f, this.lib.spans))));
+    this.nudge(f - (side === "start" ? Math.min(...on.map((c) => c.at)) : Math.max(...on.map(end))), on);
+  }
+  nudge(by: number, on = this.ed.chosen) {
+    if (!on.length) return this.say("Pick a clip first.");
+    const go = Math.max(by, -Math.min(...on.map((c) => c.at)));
+    if (go) this.ed.edit(place(this.ed.clips, on.map((c) => ({ ...c, at: c.at + go }))), "nudge");
+  }
+  /** Every step of a slider starts from the clip as it was, so going faster and back again leaves it alone. */
+  private pace?: { was: Clip; is: Clip };
+  speed(c: Clip, v: number) {
+    const was = this.pace?.is === c ? this.pace.was : c, is = retime(was, v, this.lib.spans);
+    this.pace = { was, is };
+    this.ed.edit(this.ed.clips.map((k) => (k.id === c.id ? is : k)), `speed${c.id}`);
+  }
+  /** Goes to the key before or after the line. */
+  key(c: Clip, way: 1 | -1) {
+    const f = this.frame - c.at, keys = keysOf(c).sort((a, b) => a - b), to = way > 0 ? keys.find((k) => k > f) : keys.findLast((k) => k < f);
+    if (to !== undefined) { this.player?.pause(); this.seek(c.at + to); }
   }
   remove(close = false) {
     const { ed } = this;
@@ -136,9 +161,10 @@ export class App {
   demo(c: Clip, when: When) { if (when !== "hold") this.glance(c.at - 6, Math.min(end(c), c.at + (when === "hit" ? 24 : 50)), c.at + 1); }
   /** Plays a short part and comes back. */
   private glance(from: number, to: number, back: number) {
-    this.seek(Math.max(0, from));
-    void this.player?.play();
     this.unglance();
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { this.player?.pause(); return this.seek(back); }
+    this.player?.pause(); this.seek(Math.max(0, from));
+    void this.player?.play();
     const stop = this.onTick(() => { if (!this.playing) stop(); else if (this.frame > to) { stop(); this.player?.pause(); this.seek(back); } });
     this.unglance = stop;
   }
@@ -161,6 +187,7 @@ export class App {
   /** Follows the pointer from a card to the timeline. A press that goes nowhere is a click, and the card deals with that. */
   lift(e: React.PointerEvent, item: Pick<Carry, "kind" | "id" | "name">) {
     if (e.button || e.pointerType !== "mouse") return;
+    this.made = undefined;
     const from = [e.clientX, e.clientY];
     const move = (p: PointerEvent) => {
       if (!this.carry && Math.hypot(p.clientX - from[0], p.clientY - from[1]) < 6) return;
@@ -179,7 +206,8 @@ export class App {
     };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
   }
-  private made = new Map<string, Clip>();
+  /** The clip on its way. It keeps its name while it moves about. */
+  private made?: Clip;
   private drop({ kind, id }: Pick<Carry, "kind" | "id">, h: Hit): Clip[] | undefined {
     const { ed } = this;
     if (kind === "media") {
@@ -187,8 +215,7 @@ export class App {
       if (sound !== (h.track[0] === "A")) return;
       /* Onto a clip it takes its place and keeps its length, so the cut stays on the beat. */
       if (h.clip && !sound && h.clip.media) { const at = h.clip.id; return ed.clips.map((c) => (c.id === at ? swap(c, id, this.lib.spans(id)) : c)); }
-      const fresh = this.made.get(id) ?? ed.make(m, h.frame, h.track);
-      this.made = new Map([[id, fresh]]);
+      const fresh = this.made ??= ed.make(m, h.frame, h.track);
       const c = { ...fresh, at: h.frame, track: h.track };
       ed.picked = new Set([c.id]);
       return place(ed.clips, [c]);
@@ -210,6 +237,13 @@ export class App {
 
   /** Corrects the beat found in a visitor's own song. */
   tempo(id: string, bpm: number) { const m = this.lib.get(id); if (m?.beat) { m.beat = { ...m.beat, gap: 60 / bpm }; this.beatsFor = undefined; this.ed.edit([...this.ed.clips], `tempo${id}`); } }
+
+  /** Lets go of a visitor's file, in every project. */
+  forget(m: Media) {
+    for (const id of Object.keys(PROJECTS) as ProjectId[]) (id === this.id ? this.ed : new Editor(PROJECTS[id](), this.lib)).forget(m.id);
+    this.lib.forget(m.id); void dropFile(m.id);
+    this.say(`${m.name} is out of the editor.`);
+  }
 
   scale(zoom: number) { this.zoom = clamp(zoom, 0.25, 26); this.tell(); }
   use(t: Tool) { this.ed.use(t); }

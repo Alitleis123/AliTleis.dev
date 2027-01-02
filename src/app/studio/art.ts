@@ -58,8 +58,8 @@ export function drawTracks(x: CanvasRenderingContext2D, o: { clips: Clip[]; lib:
     if (!sound && m) { const g = x.createLinearGradient(0, top + high * 0.35, 0, top + high); g.addColorStop(0, "#100b0800"); g.addColorStop(1, "#100b08d9"); x.fillStyle = g; x.fillRect(from, top, to - from, high); }
     if (b - a > 26) {
       x.fillStyle = picked ? "#ffcf99" : "#fffdf8"; x.font = `500 11px ${o.mono}`; x.textBaseline = sound ? "top" : "alphabetic";
-      const name = c.words ? c.words.text.replace(/\n/g, " ") : m?.name ?? "Adjustment", speed = Math.abs(c.speed - 1) > 0.01 || c.back ? ` ${c.back ? "-" : ""}${Math.round(c.speed * 100)}%` : "";
-      x.fillText(name + speed, Math.max(a, 0) + 7, sound ? top + 5 : top + high - 7);
+      const name = c.words ? c.words.text.replace(/\n/g, " ") : m?.name ?? (c.media ? "Missing file" : "Adjustment"), speed = Math.abs(c.speed - 1) > 0.01 || c.back ? ` ${c.back ? "-" : ""}${Math.round(c.speed * 100)}%` : "";
+      x.fillText(name + speed, Math.max(a, 0) + 7, sound ? top + 5 : top + high - (picked && keysOf(c).length ? 16 : 7));
     }
     if (c.fx.length && b - a > 34) { x.fillStyle = "#17100b"; x.beginPath(); x.roundRect(b - 23, top + high - 18, 18, 13, 3); x.fill(); x.fillStyle = AMBER; x.font = `600 9px ${o.mono}`; x.textBaseline = "middle"; x.fillText("fx", b - 19.5, top + high - 11.5); }
     x.fillStyle = "#0009";

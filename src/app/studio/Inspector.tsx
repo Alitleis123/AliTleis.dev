@@ -1,13 +1,12 @@
 "use client";
 
-import { LuArrowDown, LuArrowUp, LuArrowUpRight, LuDiamond, LuEye, LuEyeOff, LuFlipHorizontal2, LuRewind, LuSlidersHorizontal, LuSparkles, LuTrash2, LuType, LuX } from "react-icons/lu";
+import { LuArrowDown, LuArrowUp, LuArrowUpRight, LuChevronLeft, LuChevronRight, LuDiamond, LuEye, LuEyeOff, LuFlipHorizontal2, LuRewind, LuSlidersHorizontal, LuSparkles, LuTrash2, LuType, LuX } from "react-icons/lu";
 import { useApp, useFrame, type App } from "./app";
-import { dropFile } from "./files";
 import { CUTS } from "./gl/cuts";
 import { FX } from "./gl/fx";
 import type { Blend, Param, When } from "./gl/types";
 import { KIND } from "./Panels";
-import { FPS, clamp, num, setNum, toggleKey, trim, type Clip, type Fx, type Num, type Ramp, type Words } from "./project";
+import { FPS, clamp, num, setNum, toggleKey, type Clip, type Fx, type Num, type Ramp, type Words } from "./project";
 import styles from "./suite.module.css";
 
 type Look = { unit?: string; /** What one on the slider reads as. */ by?: number; digits?: number };
@@ -24,9 +23,13 @@ function Slide({ app, c, name, value, min, max, step = 0.01, unit = "%", by = 10
       </label>
       <input type="number" aria-label={`${name}, exact`} value={show} step={step * by} onChange={(e) => { const n = e.target.valueAsNumber; if (Number.isFinite(n)) set(setNum(value, f, clamp(n / by, min, max)), name); }} />
       <em aria-hidden>{unit}</em>
-      {!still && <button type="button" data-on={keyed} aria-pressed={here} aria-label={`${name}: ${here ? "take the keyframe off" : "add a keyframe here"}`} title={here ? "Take this keyframe off" : "Keyframe here"} onClick={() => { app.player?.pause(); set(toggleKey(value, clamp(app.frame - c.at, 0, c.len - 1)), ""); }}>
+      {!still && <span className={styles.keys}>
+      {keyed && <button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={() => app.key(c, -1)}><LuChevronLeft /></button>}
+      <button type="button" data-on={keyed} aria-pressed={here} aria-label={`${name}: ${here ? "take the keyframe off" : "add a keyframe here"}`} title={here ? "Take this keyframe off" : "Keyframe here"} onClick={() => { app.player?.pause(); set(toggleKey(value, clamp(app.frame - c.at, 0, c.len - 1)), ""); }}>
         <LuDiamond fill={here ? "currentColor" : "none"} />
-      </button>}
+      </button>
+      {keyed && <button type="button" aria-label="Next keyframe" title="Next keyframe" onClick={() => app.key(c, 1)}><LuChevronRight /></button>}
+      </span>}
     </div>
   );
 }
@@ -76,12 +79,11 @@ function Settings({ app, c }: { app: App; c: Clip }) {
   const put = (f: Partial<Clip>, what = "") => ed.change(c.id, (k) => ({ ...k, ...f }), what);
   const words = (w: Partial<Words>, what = "") => ed.change(c.id, (k) => ({ ...k, words: { ...k.words!, ...w } }), what);
   const cut = c.cut && CUTS.find((x) => x.id === c.cut!.id);
-  /* Another speed keeps the footage and changes how long the clip is. */
-  const speed = (v: number) => { const end = c.at + Math.round((c.len * c.speed) / v); ed.edit(ed.clips.map((k) => (k.id === c.id ? trim(k, "end", end, lib.spans, true) : k)), `speed${c.id}`); };
+  const speed = (v: number) => app.speed(c, v);
   return (
     <>
       <div className={styles.about}>
-        <Icon aria-hidden /><div><b>{c.words ? "Text" : m?.name ?? "Adjustment layer"}</b><small>{(c.len / FPS).toFixed(2)}s on {c.track}</small></div>
+        <Icon aria-hidden /><div><b>{c.words ? "Text" : m?.name ?? (c.media ? "Missing file" : "Adjustment layer")}</b><small>{(c.len / FPS).toFixed(2)}s on {c.track}</small></div>
         {c.link && <a href={c.link.href} target="_blank" rel="noopener noreferrer">{c.link.label} <LuArrowUpRight aria-hidden /></a>}
       </div>
 
@@ -104,7 +106,7 @@ function Settings({ app, c }: { app: App; c: Clip }) {
         <section>
           <h3>Speed</h3>
           <Slide still app={app} c={c} name="Speed" value={c.speed} min={0.1} max={4} step={0.05} set={(n) => speed(num(n, 0))} />
-          {video && <Pick name="Ramp" value={c.ramp} of={RAMPS} set={(ramp) => put({ ramp })} />}
+          {video && <Pick name="Ramp" value={c.ramp} of={RAMPS} set={(ramp) => put({ ramp, part: undefined })} />}
           <div className={styles.chips}>
             {[0.25, 0.5, 1, 2].map((v) => <button key={v} type="button" className={styles.chip} aria-pressed={Math.abs(c.speed - v) < 0.01} onClick={() => speed(v)}>{v * 100}%</button>)}
             <button type="button" className={styles.chip} aria-pressed={c.back} onClick={() => put({ back: !c.back })}><LuRewind aria-hidden /> Reverse</button>
@@ -164,12 +166,12 @@ function Settings({ app, c }: { app: App; c: Clip }) {
         <h3>Fade</h3>
         {(["fadeIn", "fadeOut"] as const).map((k) => <Slide key={k} still app={app} c={c} name={k === "fadeIn" ? "In" : "Out"} value={c[k]} min={0} max={Math.min(150, c.len)} step={1} by={1 / FPS} digits={2} unit="s" set={(n) => put({ [k]: num(n, 0) }, k)} />)}
       </section>
-      {m?.own && <button type="button" className={styles.wideButton} onClick={() => { void dropFile(m.id); app.remove(); }}><LuTrash2 aria-hidden /> Forget this file</button>}
+      {m?.own && <button type="button" className={styles.wideButton} onClick={() => app.forget(m)}><LuTrash2 aria-hidden /> Take this file out of the editor</button>}
     </>
   );
 }
 
-const KEYS = (mac: boolean) => [["Space", "Play"], ["C", "Cutting tool"], ["S", "Cut at the line"], ["Delete", "Remove a clip"], [mac ? "⌘ Z" : "Ctrl Z", "Undo"], [mac ? "⌥ drag" : "Alt drag", "Copy a clip"]];
+const KEYS = (mac: boolean) => [["Space", "Play"], ["C", "Cutting tool"], ["S", "Cut at the line"], ["[  ]", "Move the start or end here"], [mac ? "⌥ [  ]" : "Alt [  ]", "Trim to the line"], ["Delete", "Remove a clip"], [mac ? "⌘ Z" : "Ctrl Z", "Undo"], [mac ? "⌥ drag" : "Alt drag", "Copy a clip"]];
 
 export default function Inspector({ app }: { app: App }) {
   useApp(app);
