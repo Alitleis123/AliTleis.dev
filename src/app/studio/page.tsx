@@ -1,19 +1,12 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import Studio from "./Studio";
-import FeaturedEdit from "./FeaturedEdit";
+import Suite from "./Suite";
 
 export const metadata: Metadata = {
   title: "Ali Tleis · Editing suite",
-  description:
-    "Watch Ali Tleis's Attack on Titan edit, compare it with the source shots, or play a 75-second portfolio reel with seven chapters.",
+  description: "A video editor that runs in your browser. Recut the raw footage from Ali Tleis's Attack on Titan edit, add effects, compare it to the original and save it as a video.",
   alternates: { canonical: "/studio/" },
 };
 
 export default function StudioPage() {
-  return (
-    <Suspense fallback={<FeaturedEdit />}>
-      <Studio />
-    </Suspense>
-  );
+  return <Suite />;
 }
