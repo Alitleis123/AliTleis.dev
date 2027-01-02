@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
-import { SITE_URL } from "../data";
-import Moved from "./Moved";
+import Suite from "./Suite";
 
-/** The editing suite is part of the home page now. Links people saved still get there. */
 export const metadata: Metadata = {
   title: "Ali Tleis · Editing suite",
-  robots: { index: false },
-  alternates: { canonical: `${SITE_URL}/` },
+  description: "A video editor that runs in your browser. Recut the raw footage from Ali Tleis's Attack on Titan edit, add effects, compare it to the original and save it as a video.",
+  alternates: { canonical: "/studio/" },
 };
 
 export default function StudioPage() {
-  return <Moved />;
+  return <Suite />;
 }
