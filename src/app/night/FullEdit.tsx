@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LuPause, LuPlay, LuX } from "react-icons/lu";
+import Link from "next/link";
+import { LuPause, LuPlay, LuScissors, LuX } from "react-icons/lu";
 import { socials, withBasePath } from "../data";
 import styles from "./night.module.css";
 
@@ -34,6 +35,7 @@ export default function FullEdit({ id, from, onClose }: Showing & { onClose: () 
   const source = useRef<HTMLVideoElement>(null);
   const song = useRef<HTMLAudioElement>(null);
   const bar = useRef<HTMLDivElement>(null);
+  const key = useRef<HTMLButtonElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [split, setSplit] = useState(0);
@@ -60,6 +62,7 @@ export default function FullEdit({ id, from, onClose }: Showing & { onClose: () 
   useEffect(() => {
     const d = box.current!, s = song.current, big = screen.current!;
     d.showModal();
+    key.current!.focus();
     play();
     /* It grows out of the post that was tapped. */
     if (from) {
@@ -104,6 +107,7 @@ export default function FullEdit({ id, from, onClose }: Showing & { onClose: () 
       <div className={styles.fullBox}>
         <div className={styles.fullTop}>
           <h2>{edit.name}</h2>
+          {edit.source && <Link className={styles.recut} href="/studio/"><LuScissors aria-hidden /> Recut it<span> yourself</span></Link>}
           <button type="button" aria-label="Close" onClick={() => box.current!.close()}><LuX aria-hidden /></button>
         </div>
         <div ref={screen} className={styles.screen} style={{ "--split": `${split}%` } as React.CSSProperties}>
@@ -115,7 +119,7 @@ export default function FullEdit({ id, from, onClose }: Showing & { onClose: () 
         </div>
         {failed && <p>The edit did not load here. <a href={`${socials.tiktok}/video/${edit.post}`} target="_blank" rel="noopener noreferrer">It is on TikTok too.</a></p>}
         <div className={styles.fullKeys}>
-          <button type="button" className={styles.play} aria-label={playing ? "Pause" : "Play"} onClick={toggle}>{playing ? <LuPause aria-hidden /> : <LuPlay aria-hidden />}</button>
+          <button ref={key} type="button" className={styles.play} aria-label={playing ? "Pause" : "Play"} onClick={toggle}>{playing ? <LuPause aria-hidden /> : <LuPlay aria-hidden />}</button>
           <div ref={bar} className={styles.film} role="slider" tabIndex={0} aria-label="Position in the edit" aria-valuemin={0} aria-valuemax={Math.round(edit.length)} aria-valuenow={Math.round(time)} aria-valuetext={clock(time)}
             style={{ backgroundImage: `url(${withBasePath(edit.strip)})` }} onPointerDown={scrub} onPointerMove={scrub}
             onKeyDown={(e) => {

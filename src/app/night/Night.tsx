@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { LuPause, LuPlay, LuSparkles, LuVolume2, LuVolumeX } from "react-icons/lu";
+import { LuPause, LuPlay, LuScissors, LuSparkles, LuVolume2, LuVolumeX } from "react-icons/lu";
 import CommandPalette, { OPEN_EVENT } from "../components/CommandPalette";
 import Wordmark from "../components/Wordmark";
 import { RESUME_HREF, socials, withBasePath } from "../data";
@@ -688,6 +688,7 @@ export default function NightPage() {
               <a className={styles.mail} href={`mailto:${socials.email}`}>{socials.email}</a>
               <div className={styles.links}>
                 <button type="button" onClick={() => window.dispatchEvent(new Event(EDIT_EVENT))}><LuPlay aria-hidden /> Watch the whole edit</button>
+                <Link href="/studio/"><LuScissors aria-hidden /> Recut it yourself</Link>
                 <Out href={socials.github}>GitHub</Out>
                 <Out href={socials.linkedin}>LinkedIn</Out>
                 <Out href={socials.tiktok}>TikTok</Out>

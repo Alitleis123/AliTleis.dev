@@ -47,7 +47,8 @@ export default function OffClock() {
           </div>
           <p className="text-base leading-[1.7] text-white/85">
             For fun, I cut anime clips to music in After Effects and DaVinci Resolve.
-            The reel on the home page opens two of them.
+            The reel on the home page opens two of them. You can also take one apart
+            in <Link href="/studio/" className="text-[#ffc36b] underline underline-offset-4 hover:text-white">the editor I built</Link>.
           </p>
           <motion.div className="mt-5 grid grid-cols-3 gap-2" variants={staggerParent}
             initial="hidden" whileInView="visible" viewport={{ once: true, amount: .2 }}>
