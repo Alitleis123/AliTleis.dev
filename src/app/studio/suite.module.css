@@ -193,7 +193,7 @@
 .toolbar .hype { padding: 0 12px; background: var(--amber); color: #18110e; font-weight: 600; }
 .suite[data-poster=true] .toolbar > div:first-child { display: none; }
 .suite[data-poster=true] .toolbar > div:nth-child(2) { padding-left: 0; border: 0; }
-.toolbar .hype:hover { background: #ffc36b; }
+.toolbar .hype:hover:not(:disabled) { background: #ffc36b; }
 .push { margin-left: auto; }
 .push select { margin-right: 6px; }
 .timeline { display: flex; height: min(var(--h), 38dvh); overflow: hidden auto; scrollbar-width: none; padding-bottom: env(safe-area-inset-bottom); box-sizing: content-box; }
