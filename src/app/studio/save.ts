@@ -7,7 +7,7 @@ import { loadFonts } from "./words";
 
 /** Draws every frame in order, mixes the sound and packs both into an MP4, all in the browser. */
 export async function save(clips: Clip[], lib: Library, off: Set<TrackId>, [w, h]: [number, number], progress: (p: number) => void, signal: AbortSignal): Promise<Blob> {
-  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec } = await import("mediabunny");
+  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, QUALITY_VERY_HIGH, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec } = await import("mediabunny");
   const stop = total(clips), secs = stop / FPS, canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   const video = await getFirstEncodableVideoCodec(["avc", "hevc", "av1", "vp9"], { width: w, height: h });
@@ -16,7 +16,7 @@ export async function save(clips: Clip[], lib: Library, off: Set<TrackId>, [w, h
 
   const comp = createCompositor(canvas), paint = new Painter(comp, lib), feeds = new Feeds(comp, clips, lib, off, 0, stop, Math.max(w, h));
   const out = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
-  const pictures = new CanvasSource(canvas, { codec: video, bitrate: QUALITY_HIGH, keyFrameInterval: 2 });
+  const pictures = new CanvasSource(canvas, { codec: video, bitrate: QUALITY_VERY_HIGH, keyFrameInterval: 2 });
   out.addVideoTrack(pictures, { frameRate: FPS });
   try {
     comp.size(w, h);

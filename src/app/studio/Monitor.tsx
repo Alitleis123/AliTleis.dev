@@ -86,7 +86,7 @@ export default function Monitor({ app, children }: { app: App; children?: React.
         </div>
         <div>
           {app.final && <button type="button" className={styles.label} aria-pressed={app.comparing} title="Wipe between your version and mine" onClick={() => app.compare()}><LuColumns2 aria-hidden /> <span>Compare to mine</span></button>}
-          <button type="button" aria-label="Full screen" title="Full screen" onClick={() => { const el = stage.current!; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => {}); }}><LuMaximize /></button>
+          {document.fullscreenEnabled && <button type="button" aria-label="Full screen" title="Full screen" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void stage.current!.requestFullscreen().catch(() => {}); }}><LuMaximize /></button>}
         </div>
       </div>
     </section>

@@ -177,5 +177,5 @@ export default function Suite() {
     </main>
   );
   if (!app) return <main className={`st-root ${styles.suite}`} data-poster aria-busy />;
-  return <Editor app={app} poster={poster && app.id === "eyes"} leave={() => setPoster(false)} />;
+  return <Editor app={app} poster={poster && app.id === "eyes"} leave={() => { if (poster && app.id === "eyes") app.say(matchMedia("(hover: hover)").matches ? "Space plays it. Click a clip to change it." : "Tap a clip to change it."); setPoster(false); }} />;
 }

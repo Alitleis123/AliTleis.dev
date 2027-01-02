@@ -48,7 +48,7 @@
 .bring svg { color: var(--amber); font-size: 18px; flex-shrink: 0; }
 .bring small { display: block; margin-top: 1px; color: #a9a6ab; font-size: 11.5px; }
 .bring:hover, .bring[data-over=true] { border-color: var(--amber); background: #ffba7610; }
-.shots, .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 9px 8px; }
+.shots, .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 9px 8px; }
 .shot { position: relative; text-align: left; font-size: 11.5px; color: #dbdadd; border-radius: 5px; }
 .shot canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #271d17; border-radius: 5px; outline: 1px solid #ffffff1f; outline-offset: -1px; }
 .shot span { display: block; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
