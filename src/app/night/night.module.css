@@ -153,6 +153,8 @@
 .fullBox { width: min(1180px, 100vw - 32px, (100dvh - 220px) * 16 / 9); min-width: min(320px, 100vw - 24px); }
 .fullTop { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 8px; }
 .fullTop h2 { font-family: "Instrument Serif", serif; font-style: italic; font-size: clamp(26px, 2.6vw, 38px); letter-spacing: -.01em; }
+.recut { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-left: auto; padding: 0 16px; border-radius: 7px; background: var(--signal); color: #14100a; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.recut:hover { background: #ffc36b; }
 .fullTop button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; font-size: 24px; }
 .screen { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; background: #000; }
 .screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -197,6 +199,8 @@
   .doors > * { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0 8px; gap: 8px; font-size: 16px; white-space: nowrap; }
   .small { margin-top: 11px; font-size: 14px; }
   .fullNotes input { width: 120px; }
+  .recut { padding: 0 13px; }
+  .recut span { display: none; }
 }
 @media (max-height: 640px) and (min-aspect-ratio: 1/1) {
   .night { --low: calc(var(--dock) + 24px); --dock: 40px; }

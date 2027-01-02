@@ -54,8 +54,7 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   // Three routes bring their own frame. The home page has its own header over
-  // one moving picture, the Media Pool door is a full screen, and /studio only
-  // sends old links on to the home page.
+  // one moving picture, and the editor and the Media Pool door fill the screen.
   const bare =
     pathname?.startsWith("/studio") ||
     pathname?.startsWith("/mediapool") ||

@@ -1,5 +1,6 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
-import { LuGithub, LuPlay } from "react-icons/lu";
+import { LuGithub, LuPlay, LuScissors } from "react-icons/lu";
 import { featuredProjects, followerLabel, socials } from "../data";
 import { CHAPTERS } from "./cuts";
 
@@ -40,7 +41,7 @@ export const captions: Caption[] = [
       [31.3, "Together the two have 3.2M views."],
     ],
     body: `I'm Lightt on TikTok, where ${followerLabel} people follow what I cut. The reel opens two of my posts. The Attack on Titan one has 2.3M views, and the One Piece one took me 20+ hours and has 913K.`,
-    links: <><Watch id="aot">Watch the whole Attack on Titan edit</Watch><Watch id="piece">Watch the whole One Piece edit</Watch><Out href={socials.tiktok}>TikTok</Out></>,
+    links: <><Watch id="aot">Watch the whole Attack on Titan edit</Watch><Link href="/studio/"><LuScissors aria-hidden /> Recut it yourself</Link><Watch id="piece">Watch the whole One Piece edit</Watch><Out href={socials.tiktok}>TikTok</Out></>,
     hint: <><span>Drag the phone to spin it.</span> <span>Tap a post to watch it.</span></>,
   },
   {
