@@ -8,8 +8,8 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 
 - `/` is a chooser between the two views below.
 - `/galaxy/` is the reading view, one scrolling page with Intro, Experience and education, Projects, Skills, Video editing, Resume and Contact. Its command palette searches the site and holds the Ask panel.
-- `/studio/` opens the featured edit. Scrub the filmstrip, use the arrow keys to step through frames or select a cut to compare the source and final shots. The player loads video on demand.
-- `/studio/?c=intro` opens the 75-second portfolio reel. Choose a clip in Chapters or on V1. Drag on the ruler or waveform to scrub, use the arrow keys to jump between chapters, or press comma and period to step through frames. K toggles playback. The URL follows the chapter, so `/studio/?c=projects` opens Projects directly.
+- `/studio/` is a video editor that runs in the browser. It opens on the raw shots of the Attack on Titan edit, cut to the song, with seven tracks, effects, transitions, text, keyframes and speed ramps. Visitors can add their own files, compare their version with the finished edit and save it as an MP4. Nothing is uploaded.
+- `/studio/?c=intro` opens the portfolio reel as an editable timeline. The other chapters are `projects`, `timeline`, `stack`, `offclock`, `resume` and `contact`.
 - `/mediapool/` is the owner's way into Media Pool, his own app, where the log of visits and Ask questions is read. It sends a browser that can reach the app on to it, shows anyone else a lock, and asks search engines not to index it.
 
 ## Stack
@@ -20,6 +20,7 @@ Ali Tleis's portfolio. A Next.js site statically exported to GitHub Pages, with 
 - **Framer Motion** for scroll and stagger animations
 - **Geist** Sans / Mono and Instrument Serif Italic
 - **react-icons** for stack and social glyphs
+- **Mediabunny** for reading and writing video in the editor
 
 ## Local development
 
@@ -67,11 +68,21 @@ public/
 
 ### Editing content
 
-Edit the experience entries, projects, skills and social links in `src/app/data.ts`. The reading view and reel share these records. For a featured project, add its short description in `components/sections/Projects.tsx` and reel copy in `studio/Studio.tsx`. The reel uses `studio/comps.ts` for chapter start times.
+Edit the experience entries, projects, skills and social links in `src/app/data.ts`. The reading view and reel share these records. For a featured project, add its short description in `components/sections/Projects.tsx` and its line in the reel in `studio/presets.ts`, which also holds the chapter start times.
 
 `isCurrentEntry` checks each role's start and end months against the build month in `NEXT_PUBLIC_NOW_SORTKEY`. Leave `endKey` out for an ongoing role.
 
 The share card is a static `opengraph-image.png` rather than a generated route. GitHub Pages sets `Content-Type` from the file extension, so an extensionless `/opengraph-image` route gets served as `application/octet-stream` and scrapers like LinkedIn reject it.
+
+### The editor
+
+Everything is in `src/app/studio/`.
+
+- `project.ts` holds clips and the changes you can make to them, as plain functions. `npm run test:editor` tests it and needs Node 22.6 or newer.
+- `presets.ts` holds the three projects and the files in the media panel.
+- `gl/` draws a frame from a list of layers with WebGL2. To add an effect, describe it in `gl/fx.ts` and write its shader in `gl/shaders.ts`. Its card comes from `public/studio/effect-cards.webp`, six across in the order of `FX` and then `CUTS`.
+- `player.ts` plays the timeline and `save.ts` exports it. Both use the same drawing code and the same sound mix.
+- `scripts/make-editor-sounds.py` makes six of the sound effects. Press and Thud are CC0 recordings.
 
 ## Deployment
 

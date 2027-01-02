@@ -38,7 +38,7 @@ export default function Choose() {
         <div className={styles.copy}>
           <span><LuClapperboard aria-hidden /> The creative one</span>
           <h2><span>The</span> <span>editing</span> <span>suite</span></h2>
-          <p id="suite-summary">Watch my edit, compare it with the original footage, or scrub through my portfolio reel.</p>
+          <p id="suite-summary">Recut my Attack on Titan edit in a real editor. Move the shots, add effects, and save your own version.</p>
           <strong id="open-suite">
             <svg aria-hidden viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M2 8v4" /><path d="M6 4v12" /><path d="M10 2v16" /><path d="M14 6v8" /><path d="M18 8v4" />

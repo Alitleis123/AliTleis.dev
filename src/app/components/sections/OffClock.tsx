@@ -21,7 +21,7 @@ export default function OffClock() {
       <div className="grid items-center gap-7 md:grid-cols-2 md:gap-12">
         <Link href="/studio/" className="group block">
           <div className="relative aspect-video overflow-hidden rounded-xl border border-white/15">
-            <Image src={withBasePath("/switch/studio.webp")} alt="Featured edit player with a filmstrip and waveform"
+            <Image src={withBasePath("/switch/studio.webp")} alt="The editor with the Attack on Titan shots on its timeline and a green glow on a pair of eyes"
               fill sizes="(min-width: 768px) 480px, 90vw"
               className="object-cover motion-safe:transition-transform motion-safe:duration-700 group-hover:scale-105" />
           </div>
