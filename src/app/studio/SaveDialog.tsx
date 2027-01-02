@@ -17,14 +17,13 @@ export default function SaveDialog({ app, close }: { app: App; close: () => void
   useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
 
   async function go() {
-    stop.current = new AbortController();
+    const mine = stop.current = new AbortController(), now = (f: () => void) => { if (stop.current === mine && !mine.signal.aborted) f(); };
     setWrong(""); setDone(0); app.player?.pause();
     try {
-      const blob = await save(app.ed.clips, app.lib, app.ed.off, [w * by, h * by], setDone, stop.current.signal);
+      const blob = await save(app.ed.clips, app.lib, app.ed.off, [w * by, h * by], (p) => now(() => setDone(p)), mine.signal);
       const name = `${app.ed.project.name.toLowerCase().replace(/\s+/g, "-")}.mp4`;
-      setFile({ url: URL.createObjectURL(blob), file: new File([blob], name, { type: "video/mp4" }) });
-    } catch (e) { if (!stop.current.signal.aborted) setWrong(e instanceof Error ? e.message : "That didn't work."); }
-    setDone(undefined);
+      now(() => { setFile({ url: URL.createObjectURL(blob), file: new File([blob], name, { type: "video/mp4" }) }); setDone(undefined); });
+    } catch (e) { now(() => { setWrong(e instanceof Error ? e.message : "That didn't work."); setDone(undefined); }); }
   }
   const share = file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file.file] }) && matchMedia("(pointer: coarse)").matches;
 
